@@ -1,0 +1,5 @@
+{
+  "extends": "../../../../tsconfig.pure-packages.json",
+  "include": ["**/*.ts", "../pure-package-globals.d.ts"],
+  "exclude": []
+}

@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": [
+    "packages/game-core/src/**/*.ts",
+    "packages/game-economy/src/**/*.ts",
+    "packages/game-save/src/**/*.ts",
+    "packages/game-anti-cheat/src/**/*.ts",
+    "packages/catalog/src/**/*.ts",
+    "packages/analytics/src/**/*.ts",
+    "tools/policy/isolated/pure-package-globals.d.ts"
+  ],
+  "exclude": ["**/*.test.ts", "**/*.spec.ts"]
+}
