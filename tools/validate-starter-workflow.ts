@@ -90,7 +90,6 @@ const requiredFiles = [
   '.agents/skills/create-game-block/SKILL.md',
   '.agents/skills/evolve-phaser-starter/SKILL.md',
   '.agents/skills/add-platform-adapter/SKILL.md',
-  '.agents/skills/validate-agentic-game-workflow/SKILL.md',
   'docs/AGENTIC_GAME_WORKFLOW.md',
   'examples/phaser-starter/AGENTS.md',
   'examples/phaser-starter/agent/brief.template.md',
@@ -144,7 +143,6 @@ const devvitMcpLaunch = [
   devvitMcpPackage,
 ] as const;
 const devvitMcpLaunchDocs = [
-  'AGENTS.md',
   'apps/target-devvit/README.md',
   'packages/cli/templates/phaser-game/apps/target-devvit/README.md',
 ] as const;

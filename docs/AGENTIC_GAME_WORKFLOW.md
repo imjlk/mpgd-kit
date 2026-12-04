@@ -53,7 +53,6 @@ Repository skills live in `.agents/skills`:
 - `create-game-block`
 - `evolve-phaser-starter`
 - `add-platform-adapter`
-- `validate-agentic-game-workflow`
 
 These skills are intentionally procedural. They tell an agent which files to touch, which boundaries to preserve, and which checks to run.
 

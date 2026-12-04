@@ -34,9 +34,7 @@ Use this skill when adding a reusable gameplay block to mpgd-kit or a game repo 
    - asset requirements
    - per-frame allocation risks
 
-6. Do not import platform SDKs.
-
-7. Run the smallest relevant checks.
+6. Run the smallest relevant checks.
    - `pnpm validate:starter-workflow`
    - `pnpm --dir examples/phaser-starter check`
    - `pnpm --dir examples/phaser-starter build`
