@@ -102,14 +102,15 @@ export function isPlatformSdkHost(directory: string): boolean {
 const devvitUploadPattern = /\bdevvit (?:upload|publish)\b/;
 const devvitCheckPrefix = 'pnpm run check:sdk && ';
 const devvitCheckCommand = /^(?:pnpm (?:exec |--dir \S+ ))?mpgd kit devvit-check(?:\s|$)/;
-// `||`, `;`, a pipe or a background `&` would let the script go on after a
-// failed check.
-const failureHidingOperator = /\|\||;|(?<![&|])[&|](?![&|])/;
+// The script is read as plain commands joined by `&&`. Anything else that can
+// end or skip a command (`||`, `;`, a newline, a pipe, a background `&`, a `#`
+// comment, a substitution or a redirect) is refused rather than interpreted.
+const unsupportedShellSyntax = /[\n\r;#`$()<>]|\|\||(?<![&|])[&|](?![&|])/;
 
 /** The checker is its own `&&` step, so a failed check fails the script. */
 function runsDevvitCheck(command: string): boolean {
   return (
-    !failureHidingOperator.test(command)
+    !unsupportedShellSyntax.test(command)
     && command.split('&&').some((step) => devvitCheckCommand.test(step.trim()))
   );
 }
@@ -136,8 +137,8 @@ function validateDevvitUploadScripts(manifest: PackageManifest): string[] {
   if (!runsDevvitCheck(scripts['check:sdk'] ?? '')) {
     errors.push(
       `${manifest.file}: scripts.check:sdk must run "mpgd kit devvit-check" as its own step, `
-        + 'for example "pnpm exec mpgd kit devvit-check --project .", with nothing that lets '
-        + 'the script continue after the check fails.',
+        + 'for example "pnpm exec mpgd kit devvit-check --project .". Join steps with "&&" '
+        + 'only: other shell syntax could let the script continue after the check fails.',
     );
   }
   return errors;

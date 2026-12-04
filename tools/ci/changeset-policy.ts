@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 // A change to a publishable package ships in its next release, so the pull
 // request either adds a Sampo changeset for it or says why none is needed.
@@ -29,6 +30,8 @@ export interface ChangesetPolicyInput {
   readonly changedFiles: readonly ChangedFile[];
   readonly publishablePackages: readonly PublishablePackage[];
   readonly addedChangesets: readonly AddedChangeset[];
+  /** Changed package.json paths that pass {@link isReleaseManifestEdit}. */
+  readonly releaseManifests: readonly string[];
   /** The pull request description and the commit messages under review. */
   readonly statements: readonly string[];
 }
@@ -89,7 +92,7 @@ export function evaluateChangesetPolicy(input: ChangesetPolicyInput): ChangesetP
   const packages = [...input.publishablePackages].sort(
     (left, right) => right.directory.length - left.directory.length,
   );
-  // Release-relevant paths per package, relative to the package directory.
+  // Release-relevant paths per package.
   const affected = new Map<string, string[]>();
   for (const { path } of input.changedFiles) {
     const owner = packages.find((entry) => path.startsWith(`${entry.directory}/`));
@@ -98,7 +101,7 @@ export function evaluateChangesetPolicy(input: ChangesetPolicyInput): ChangesetP
     }
     const pathInPackage = path.slice(owner.directory.length + 1);
     if (isReleaseRelevant(pathInPackage)) {
-      affected.set(owner.name, [...(affected.get(owner.name) ?? []), pathInPackage]);
+      affected.set(owner.name, [...(affected.get(owner.name) ?? []), path]);
     }
   }
   const affectedPackages = [...affected.keys()].sort();
@@ -107,13 +110,14 @@ export function evaluateChangesetPolicy(input: ChangesetPolicyInput): ChangesetP
   }
 
   // A Sampo release deletes the changesets it consumed and, in each package,
-  // rewrites only the version in package.json and the changelog. Deleting a
-  // changeset next to a source change is an ordinary pull request.
+  // rewrites only the changelog and the versions in package.json. Deleting a
+  // changeset next to any other package change is an ordinary pull request.
   const consumed = input.changedFiles.some(
     ({ status, path }) => status === 'D' && changesetPattern.test(path),
   );
+  const releaseManifests = new Set(input.releaseManifests);
   const versionsOnly = [...affected.values()].every((paths) =>
-    paths.every((path) => path === 'package.json'),
+    paths.every((path) => releaseManifests.has(path)),
   );
   if (consumed && versionsOnly && input.addedChangesets.length === 0) {
     return {
@@ -158,6 +162,49 @@ export function evaluateChangesetPolicy(input: ChangesetPolicyInput): ChangesetP
   };
 }
 
+const dependencySections = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+] as const;
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Whether a package.json changed only the way a release writes it: its own
+ * version, and the ranges of the workspace packages it already depends on.
+ */
+export function isReleaseManifestEdit(
+  before: unknown,
+  after: unknown,
+  workspacePackages: ReadonlySet<string>,
+): boolean {
+  const withoutVersions = (manifest: unknown): unknown => {
+    if (!isRecord(manifest)) {
+      return manifest;
+    }
+    return Object.fromEntries(
+      Object.entries(manifest)
+        .filter(([field]) => field !== 'version')
+        .map(([field, value]) => {
+          const isSection = dependencySections.some((section) => section === field);
+          if (!isSection || !isRecord(value)) {
+            return [field, value];
+          }
+          const ranges = Object.entries(value).map(([name, range]) => [
+            name,
+            workspacePackages.has(name) ? '' : range,
+          ]);
+          return [field, Object.fromEntries(ranges)];
+        }),
+    );
+  };
+  return isDeepStrictEqual(withoutVersions(before), withoutVersions(after));
+}
+
 function git(root: string, args: readonly string[]): string {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
@@ -179,7 +226,17 @@ function readChangedFiles(root: string, mergeBase: string): ChangedFile[] {
 
 function readPublishablePackages(root: string): PublishablePackage[] {
   const packages: PublishablePackage[] = [];
-  for (const file of git(root, ['ls-files', '-z', '--', '*package.json']).split('\0')) {
+  // Untracked manifests count, so a new package is seen before its first commit.
+  const listed = git(root, [
+    'ls-files',
+    '-z',
+    '--cached',
+    '--others',
+    '--exclude-standard',
+    '--',
+    '*package.json',
+  ]);
+  for (const file of listed.split('\0')) {
     // The index still lists a manifest that was deleted and not yet staged.
     if (!file.endsWith('/package.json') || !existsSync(resolve(root, file))) {
       continue;
@@ -209,10 +266,26 @@ export function checkChangesetPolicy(
       path,
       packages: parseChangesetPackages(readFileSync(resolve(root, path), 'utf8')),
     }));
+  const publishablePackages = readPublishablePackages(root);
+  const workspacePackages = new Set(publishablePackages.map(({ name }) => name));
+  const manifests = new Set(
+    publishablePackages.map(({ directory }) => `${directory}/package.json`),
+  );
+  const releaseManifests = changedFiles
+    .filter(({ status, path }) => status === 'M' && manifests.has(path))
+    .filter(({ path }) =>
+      isReleaseManifestEdit(
+        JSON.parse(git(root, ['show', `${mergeBase}:${path}`])) as unknown,
+        JSON.parse(readFileSync(resolve(root, path), 'utf8')) as unknown,
+        workspacePackages,
+      ),
+    )
+    .map(({ path }) => path);
   return evaluateChangesetPolicy({
     changedFiles,
-    publishablePackages: readPublishablePackages(root),
+    publishablePackages,
     addedChangesets,
+    releaseManifests,
     statements: [
       env['CHANGESET_PR_BODY'] ?? '',
       git(root, ['log', '--format=%B', `${mergeBase}..HEAD`]),

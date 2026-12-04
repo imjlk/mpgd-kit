@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   evaluateChangesetPolicy,
   findChangesetWaiver,
+  isReleaseManifestEdit,
   isReleaseRelevant,
   parseChangesetPackages,
   type ChangesetPolicyInput,
@@ -19,6 +20,7 @@ const input = (overrides: Partial<ChangesetPolicyInput>): ChangesetPolicyInput =
   changedFiles: [],
   publishablePackages,
   addedChangesets: [],
+  releaseManifests: [],
   statements: [],
   ...overrides,
 });
@@ -149,16 +151,20 @@ await test('a stated reason in the description or a commit message waives the ch
 });
 
 await test('a release pull request consumes changesets and adds none', () => {
+  const changedFiles = [
+    ...modified('packages/cli/package.json', 'packages/cli/CHANGELOG.md'),
+    { status: 'D', path: '.sampo/changesets/routes.md' },
+  ];
   const result = evaluateChangesetPolicy(
-    input({
-      changedFiles: [
-        ...modified('packages/cli/package.json', 'packages/cli/CHANGELOG.md'),
-        { status: 'D', path: '.sampo/changesets/routes.md' },
-      ],
-    }),
+    input({ changedFiles, releaseManifests: ['packages/cli/package.json'] }),
   );
   assert.equal(result.ok, true);
   assert.match(result.summary, /Release pull request/);
+
+  // The same paths with a manifest edit a release does not make.
+  const edited = evaluateChangesetPolicy(input({ changedFiles }));
+  assert.equal(edited.ok, false);
+  assert.match(edited.summary, /without a changeset: @mpgd\/cli/);
 });
 
 await test('deleting a changeset next to a source change is not a release', () => {
@@ -168,10 +174,39 @@ await test('deleting a changeset next to a source change is not a release', () =
         ...modified('packages/platform/src/routes.ts', 'packages/platform/package.json'),
         { status: 'D', path: '.sampo/changesets/stale.md' },
       ],
+      releaseManifests: ['packages/platform/package.json'],
     }),
   );
   assert.equal(result.ok, false);
   assert.match(result.summary, /without a changeset: @mpgd\/platform/);
+});
+
+await test('a release edits only versions in a package manifest', () => {
+  const workspace = new Set(['@mpgd/platform', '@mpgd/bridge']);
+  const before = {
+    name: '@mpgd/capacitor-storekit',
+    version: '0.7.7',
+    scripts: { build: 'ttsc' },
+    dependencies: { '@capacitor/core': '^8.5.1', '@mpgd/platform': '^0.37.0' },
+    peerDependencies: { '@mpgd/bridge': '^0.20.0' },
+  };
+  const released = {
+    ...before,
+    version: '0.7.8',
+    dependencies: { '@mpgd/platform': '^0.38.0', '@capacitor/core': '^8.5.1' },
+    peerDependencies: { '@mpgd/bridge': '^0.21.0' },
+  };
+  assert.equal(isReleaseManifestEdit(before, released, workspace), true);
+  for (const edited of [
+    { ...released, dependencies: { ...released.dependencies, '@capacitor/core': '^9.0.0' } },
+    { ...released, dependencies: { ...released.dependencies, '@mpgd/analytics': '^1.0.0' } },
+    { ...released, dependencies: { '@capacitor/core': '^8.5.1' } },
+    { ...released, scripts: { build: 'ttsc --emit' } },
+    { ...released, private: true },
+  ]) {
+    assert.equal(isReleaseManifestEdit(before, edited, workspace), false, JSON.stringify(edited));
+  }
+  assert.equal(isReleaseManifestEdit(null, released, workspace), false);
 });
 
 await test('changeset frontmatter yields its package names', () => {

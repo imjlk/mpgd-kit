@@ -155,6 +155,10 @@ await test('the SDK check script has to execute the checker and keep its failure
     'pnpm exec mpgd kit devvit-check --project . || true',
     'pnpm exec mpgd kit devvit-check --project . ; true',
     'pnpm exec mpgd kit devvit-check --project . | cat',
+    'pnpm exec mpgd kit devvit-check --project .\ntrue',
+    'true # && pnpm exec mpgd kit devvit-check --project .',
+    'pnpm exec mpgd kit devvit-check --project . & true',
+    'echo $(pnpm exec mpgd kit devvit-check --project .) && true',
     'pnpm exec mpgd kit devvit-check-skip',
   ]) {
     assert.match(checkErrors(rejected).join('\n'), /scripts\.check:sdk must run/, rejected);
