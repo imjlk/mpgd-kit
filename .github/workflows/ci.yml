@@ -410,9 +410,12 @@ jobs:
       # A publishable package change needs a Sampo changeset or a written
       # `Changeset: none — <reason>`. The description comes from the event
       # payload, so an edit to it takes effect on the next push, not on a re-run;
-      # a commit message carries the same statement without that delay.
+      # a commit message carries the same statement without that delay. This
+      # also runs for a metadata-only pull request: the check itself tells a
+      # release (consumed changesets, version-only manifests) from a manifest
+      # edit that needs a changeset.
       - name: Require a changeset for publishable package changes
-        if: ${{ github.event_name == 'pull_request' && steps.release-pr-meta.outputs.enabled != 'true' && steps.release-pr-meta.outputs.docs_only != 'true' }}
+        if: ${{ github.event_name == 'pull_request' && steps.release-pr-meta.outputs.docs_only != 'true' }}
         env:
           CHANGESET_BASE_REF: origin/${{ github.event.pull_request.base.ref }}
           CHANGESET_PR_BODY: ${{ github.event.pull_request.body }}
