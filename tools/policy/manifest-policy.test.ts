@@ -146,7 +146,7 @@ await test('the SDK check script has to execute the checker and keep its failure
     'pnpm exec mpgd kit devvit-check --project .',
     'pnpm --dir ../.. mpgd kit devvit-check --project apps/target-devvit',
     'mpgd kit devvit-check',
-    'pnpm install --frozen-lockfile && pnpm exec mpgd kit devvit-check --project .',
+    'pnpm exec mpgd kit devvit-check --project . && pnpm run build',
   ]) {
     assert.deepEqual(checkErrors(accepted), [], accepted);
   }
@@ -160,6 +160,12 @@ await test('the SDK check script has to execute the checker and keep its failure
     'pnpm exec mpgd kit devvit-check --project . & true',
     'echo $(pnpm exec mpgd kit devvit-check --project .) && true',
     'pnpm exec mpgd kit devvit-check-skip',
+    "echo '&& pnpm exec mpgd kit devvit-check --project .'",
+    'echo "&& pnpm exec mpgd kit devvit-check --project ."',
+    'echo \\&& pnpm exec mpgd kit devvit-check --project .',
+    'exit 0 && pnpm exec mpgd kit devvit-check --project .',
+    'pnpm exec mpgd kit devvit-check --project . &&',
+    '',
   ]) {
     assert.match(checkErrors(rejected).join('\n'), /scripts\.check:sdk must run/, rejected);
   }

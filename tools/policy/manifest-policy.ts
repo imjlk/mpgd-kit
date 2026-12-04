@@ -102,17 +102,19 @@ export function isPlatformSdkHost(directory: string): boolean {
 const devvitUploadPattern = /\bdevvit (?:upload|publish)\b/;
 const devvitCheckPrefix = 'pnpm run check:sdk && ';
 const devvitCheckCommand = /^(?:pnpm (?:exec |--dir \S+ ))?mpgd kit devvit-check(?:\s|$)/;
-// The script is read as plain commands joined by `&&`. Anything else that can
-// end or skip a command (`||`, `;`, a newline, a pipe, a background `&`, a `#`
-// comment, a substitution or a redirect) is refused rather than interpreted.
-const unsupportedShellSyntax = /[\n\r;#`$()<>]|\|\||(?<![&|])[&|](?![&|])/;
+// The script is read as plain commands joined by `&&`: a step may hold only
+// word characters, spaces and `. / : @ = , + -`. Quotes, comments, newlines,
+// `;`, `|`, `&`, substitutions and redirects are refused rather than
+// interpreted, since each can end, skip or neutralize a command.
+const plainStep = /^[\w ./:@=,+-]+$/;
 
-/** The checker is its own `&&` step, so a failed check fails the script. */
+/**
+ * The checker is the first `&&` step: nothing before it can end the script
+ * early, and nothing after it runs unless the check passed.
+ */
 function runsDevvitCheck(command: string): boolean {
-  return (
-    !unsupportedShellSyntax.test(command)
-    && command.split('&&').some((step) => devvitCheckCommand.test(step.trim()))
-  );
+  const steps = command.split('&&').map((step) => step.trim());
+  return steps.every((step) => plainStep.test(step)) && devvitCheckCommand.test(steps[0] ?? '');
 }
 
 /**
@@ -136,9 +138,10 @@ function validateDevvitUploadScripts(manifest: PackageManifest): string[] {
     );
   if (!runsDevvitCheck(scripts['check:sdk'] ?? '')) {
     errors.push(
-      `${manifest.file}: scripts.check:sdk must run "mpgd kit devvit-check" as its own step, `
-        + 'for example "pnpm exec mpgd kit devvit-check --project .". Join steps with "&&" '
-        + 'only: other shell syntax could let the script continue after the check fails.',
+      `${manifest.file}: scripts.check:sdk must run "mpgd kit devvit-check" as its first step, `
+        + 'for example "pnpm exec mpgd kit devvit-check --project .". Later steps join with '
+        + '"&&"; quotes, comments and other shell syntax are not accepted, since they could '
+        + 'let the script succeed without the check.',
     );
   }
   return errors;
