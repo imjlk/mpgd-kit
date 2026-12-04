@@ -197,6 +197,10 @@ await test('a release edits only versions in a package manifest', () => {
     peerDependencies: { '@mpgd/bridge': '^0.21.0' },
   };
   assert.equal(isReleaseManifestEdit(before, released, workspace), true);
+  assert.equal(isReleaseManifestEdit(before, { ...before, version: '0.7.8' }, workspace), true);
+  // A workspace range moved while the package kept its version: not a release.
+  assert.equal(isReleaseManifestEdit(before, { ...released, version: '0.7.7' }, workspace), false);
+  assert.equal(isReleaseManifestEdit(before, before, workspace), false);
   for (const edited of [
     { ...released, dependencies: { ...released.dependencies, '@capacitor/core': '^9.0.0' } },
     { ...released, dependencies: { ...released.dependencies, '@mpgd/analytics': '^1.0.0' } },

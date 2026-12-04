@@ -174,8 +174,9 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 }
 
 /**
- * Whether a package.json changed only the way a release writes it: its own
- * version, and the ranges of the workspace packages it already depends on.
+ * Whether a package.json changed only the way a release writes it: a new
+ * version of its own, and with it the ranges of the workspace packages it
+ * already depends on. A range change without a version change is an edit.
  */
 export function isReleaseManifestEdit(
   before: unknown,
@@ -202,7 +203,14 @@ export function isReleaseManifestEdit(
         }),
     );
   };
-  return isDeepStrictEqual(withoutVersions(before), withoutVersions(after));
+  if (!isRecord(before) || !isRecord(after)) {
+    return false;
+  }
+  const released =
+    typeof before['version'] === 'string'
+    && typeof after['version'] === 'string'
+    && before['version'] !== after['version'];
+  return released && isDeepStrictEqual(withoutVersions(before), withoutVersions(after));
 }
 
 function git(root: string, args: readonly string[]): string {
