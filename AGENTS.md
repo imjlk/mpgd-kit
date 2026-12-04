@@ -8,7 +8,7 @@
 - `pnpm format` fixes format diagnostics.
 - `pnpm test:tooling` after changing `tools/`, lint configuration or CI.
 - Target, catalog or ad changes: `pnpm validate:targets`, `pnpm validate:target-config`, `pnpm validate:effective-config`, `pnpm validate:catalog`, `pnpm validate:ads`. Builds: `pnpm build:web`, `pnpm build:ait`.
-- `pnpm validate:changeset` before opening a pull request. It says whether the branch needs a Sampo changeset or a `Changeset: none — <reason>` line. Docs-only, private-app and CI-only changes need neither.
+- `pnpm validate:changeset` before opening a pull request. It says whether the branch needs a Sampo changeset or a `Changeset: none — <reason>` line. Docs-only, private-app and CI-only changes need neither; Markdown inside a shipped template is a package change.
 
 ## Rules no check covers
 
