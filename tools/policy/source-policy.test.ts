@@ -135,3 +135,26 @@ await test('the pure-package project compiles exactly the packages lint treats a
 await test('the stripped-call lint rule covers every call strip.config.js removes', () => {
   assert.deepEqual([...strippedCalls], stripConfig.calls);
 });
+
+await test('pnpm check runs the lint rules over the packages and the adapters', () => {
+  // The rules apply only where a root project compiles the file: a workspace's
+  // own `ttsc --noEmit` script does not load @ttsc/lint.
+  const manifest = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as {
+    readonly scripts: Readonly<Record<string, string>>;
+  };
+  assert.ok(
+    (manifest.scripts['check'] ?? '').split(' && ').includes('ttsc --noEmit -p tsconfig.tools.json'),
+    'pnpm check must compile tsconfig.tools.json',
+  );
+  const project = JSON.parse(readFileSync(resolve(repoRoot, 'tsconfig.tools.json'), 'utf8')) as {
+    readonly include: readonly string[];
+    readonly exclude: readonly string[];
+  };
+  for (const pattern of ['packages/**/*.ts', 'adapters/**/*.ts']) {
+    assert.ok(project.include.includes(pattern), `tsconfig.tools.json must include ${pattern}`);
+  }
+  assert.deepEqual(
+    project.exclude.filter((pattern) => !/dist|templates|tools\/policy\/isolated/.test(pattern)),
+    [],
+  );
+});

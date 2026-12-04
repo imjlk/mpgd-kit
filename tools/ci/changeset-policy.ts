@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,7 +40,7 @@ export interface ChangesetPolicyResult {
 }
 
 const changesetPattern = /^\.sampo\/changesets\/[^/]+\.md$/;
-const waiverPattern = /^[ \t>*-]*changeset:\s*(?:none|not needed)\b(.*)$/imu;
+const waiverPattern = /^[ \t>*-]*changeset:\s*(?:none|not needed)\b(.*)$/gimu;
 
 /** Files in a package that do not reach its published behavior. */
 export function isReleaseRelevant(pathInPackage: string): boolean {
@@ -72,13 +72,13 @@ export function parseChangesetPackages(source: string): string[] {
 /** The reason from a `Changeset: none — <reason>` line, if a statement has one. */
 export function findChangesetWaiver(statements: readonly string[]): string | undefined {
   for (const statement of statements) {
-    // Drop the separator after "none"; what is left must say something.
-    const reason = waiverPattern
-      .exec(statement)?.[1]
-      ?.replace(/^[\s:,.()—–-]+/u, '')
-      .trim();
-    if (reason !== undefined && /[\p{L}\p{N}]/u.test(reason)) {
-      return reason;
+    // A bare "Changeset: none" may precede the line that gives the reason.
+    for (const match of statement.matchAll(waiverPattern)) {
+      // Drop the separator after "none"; what is left must say something.
+      const reason = (match[1] ?? '').replace(/^[\s:,.()—–-]+/u, '').trim();
+      if (/[\p{L}\p{N}]/u.test(reason)) {
+        return reason;
+      }
     }
   }
   return undefined;
@@ -89,22 +89,33 @@ export function evaluateChangesetPolicy(input: ChangesetPolicyInput): ChangesetP
   const packages = [...input.publishablePackages].sort(
     (left, right) => right.directory.length - left.directory.length,
   );
-  const affected = new Set<string>();
+  // Release-relevant paths per package, relative to the package directory.
+  const affected = new Map<string, string[]>();
   for (const { path } of input.changedFiles) {
     const owner = packages.find((entry) => path.startsWith(`${entry.directory}/`));
-    if (owner !== undefined && isReleaseRelevant(path.slice(owner.directory.length + 1))) {
-      affected.add(owner.name);
+    if (owner === undefined) {
+      continue;
+    }
+    const pathInPackage = path.slice(owner.directory.length + 1);
+    if (isReleaseRelevant(pathInPackage)) {
+      affected.set(owner.name, [...(affected.get(owner.name) ?? []), pathInPackage]);
     }
   }
-  const affectedPackages = [...affected].sort();
+  const affectedPackages = [...affected.keys()].sort();
   if (affectedPackages.length === 0) {
     return { ok: true, summary: 'No publishable package changed.', affectedPackages };
   }
 
+  // A Sampo release deletes the changesets it consumed and, in each package,
+  // rewrites only the version in package.json and the changelog. Deleting a
+  // changeset next to a source change is an ordinary pull request.
   const consumed = input.changedFiles.some(
     ({ status, path }) => status === 'D' && changesetPattern.test(path),
   );
-  if (consumed && input.addedChangesets.length === 0) {
+  const versionsOnly = [...affected.values()].every((paths) =>
+    paths.every((path) => path === 'package.json'),
+  );
+  if (consumed && versionsOnly && input.addedChangesets.length === 0) {
     return {
       ok: true,
       summary: 'Release pull request: it consumes changesets instead of adding one.',
@@ -112,9 +123,11 @@ export function evaluateChangesetPolicy(input: ChangesetPolicyInput): ChangesetP
     };
   }
 
+  // Packages release independently, so each changed one needs its own entry.
   const named = new Set(input.addedChangesets.flatMap((changeset) => changeset.packages));
   const covered = affectedPackages.filter((name) => named.has(name));
-  if (covered.length > 0) {
+  const uncovered = affectedPackages.filter((name) => !named.has(name));
+  if (uncovered.length === 0) {
     return {
       ok: true,
       summary: `Changeset covers ${covered.join(', ')}.`,
@@ -124,20 +137,23 @@ export function evaluateChangesetPolicy(input: ChangesetPolicyInput): ChangesetP
 
   const waiver = findChangesetWaiver(input.statements);
   if (waiver !== undefined) {
-    return { ok: true, summary: `No changeset, as stated: ${waiver}`, affectedPackages };
+    const summary = covered.length > 0
+      ? `Changeset covers ${covered.join(', ')}; none for ${uncovered.join(', ')}, as stated: ${waiver}`
+      : `No changeset, as stated: ${waiver}`;
+    return { ok: true, summary, affectedPackages };
   }
 
-  const stray = input.addedChangesets.length > 0
+  const stray = covered.length === 0 && input.addedChangesets.length > 0
     ? ` The added changeset names ${[...named].sort().join(', ') || 'no package'}, none of which changed.`
     : '';
   return {
     ok: false,
     summary:
-      `Publishable packages changed without a changeset: ${affectedPackages.join(', ')}.${stray} `
-      + 'Add one with `pnpm sampo:add` (it must name a changed package), or, if the change does '
-      + 'not alter a published API, runtime behavior, package metadata or integration contract, '
-      + 'write `Changeset: none — <reason>` on its own line in the pull request description or '
-      + 'a commit message.',
+      `Publishable packages changed without a changeset: ${uncovered.join(', ')}.${stray} `
+      + 'Add one with `pnpm sampo:add` (it must name each changed package), or, if the change '
+      + 'does not alter a published API, runtime behavior, package metadata or integration '
+      + 'contract, write `Changeset: none — <reason>` on its own line in the pull request '
+      + 'description or a commit message.',
     affectedPackages,
   };
 }
@@ -164,7 +180,8 @@ function readChangedFiles(root: string, mergeBase: string): ChangedFile[] {
 function readPublishablePackages(root: string): PublishablePackage[] {
   const packages: PublishablePackage[] = [];
   for (const file of git(root, ['ls-files', '-z', '--', '*package.json']).split('\0')) {
-    if (!file.endsWith('/package.json')) {
+    // The index still lists a manifest that was deleted and not yet staged.
+    if (!file.endsWith('/package.json') || !existsSync(resolve(root, file))) {
       continue;
     }
     const manifest: unknown = JSON.parse(readFileSync(resolve(root, file), 'utf8'));

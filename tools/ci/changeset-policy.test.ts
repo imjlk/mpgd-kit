@@ -99,6 +99,36 @@ await test('a changeset that names a changed package passes; one for another doe
   assert.match(wrong.summary, /names @mpgd\/cli, none of which changed/);
 });
 
+await test('every changed package needs a changeset entry or the stated reason', () => {
+  const partial = input({
+    changedFiles: [
+      ...modified('packages/platform/src/routes.ts', 'adapters/ait/src/index.ts'),
+      { status: 'A', path: '.sampo/changesets/routes.md' },
+    ],
+    addedChangesets: [{ path: '.sampo/changesets/routes.md', packages: ['@mpgd/platform'] }],
+  });
+  const missing = evaluateChangesetPolicy(partial);
+  assert.equal(missing.ok, false);
+  assert.match(missing.summary, /without a changeset: @mpgd\/adapter-ait\. Add one/);
+  assert.doesNotMatch(missing.summary, /none of which changed/);
+
+  const waived = evaluateChangesetPolicy({
+    ...partial,
+    statements: ['Changeset: none — the adapter change renames a private helper.'],
+  });
+  assert.equal(waived.ok, true);
+  assert.match(waived.summary, /covers @mpgd\/platform; none for @mpgd\/adapter-ait, as stated/);
+
+  const complete = evaluateChangesetPolicy({
+    ...partial,
+    addedChangesets: [
+      { path: '.sampo/changesets/routes.md', packages: ['@mpgd/platform', '@mpgd/adapter-ait'] },
+    ],
+  });
+  assert.equal(complete.ok, true);
+  assert.match(complete.summary, /covers @mpgd\/adapter-ait, @mpgd\/platform\./);
+});
+
 await test('a stated reason in the description or a commit message waives the changeset', () => {
   const changedFiles = modified('packages/cli/src/index.ts');
   for (const statement of [
@@ -111,6 +141,10 @@ await test('a stated reason in the description or a commit message waives the ch
     assert.match(result.summary, /as stated/);
   }
   assert.equal(findChangesetWaiver(['Changeset: none', 'changeset: none —  ']), undefined);
+  assert.equal(
+    findChangesetWaiver(['Changeset: none\n\nChangeset: none — internal helper rename\n']),
+    'internal helper rename',
+  );
   assert.equal(findChangesetWaiver(['This adds a changeset: none of the old ones apply']), undefined);
 });
 
@@ -125,6 +159,19 @@ await test('a release pull request consumes changesets and adds none', () => {
   );
   assert.equal(result.ok, true);
   assert.match(result.summary, /Release pull request/);
+});
+
+await test('deleting a changeset next to a source change is not a release', () => {
+  const result = evaluateChangesetPolicy(
+    input({
+      changedFiles: [
+        ...modified('packages/platform/src/routes.ts', 'packages/platform/package.json'),
+        { status: 'D', path: '.sampo/changesets/stale.md' },
+      ],
+    }),
+  );
+  assert.equal(result.ok, false);
+  assert.match(result.summary, /without a changeset: @mpgd\/platform/);
 });
 
 await test('changeset frontmatter yields its package names', () => {

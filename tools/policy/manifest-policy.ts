@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,7 +15,10 @@ import { platformSdkHosts, platformSdks, purePackages } from '../../lint.source.
 export interface PackageManifest {
   /** Repository-relative path of the package.json. */
   readonly file: string;
-  /** Names from every dependency section. */
+  /**
+   * Names from every dependency section, plus the package each `npm:` alias
+   * resolves to, since that is the package pnpm installs.
+   */
   readonly dependencies: readonly string[];
   readonly scripts?: Readonly<Record<string, string>>;
 }
@@ -98,6 +101,18 @@ export function isPlatformSdkHost(directory: string): boolean {
 
 const devvitUploadPattern = /\bdevvit (?:upload|publish)\b/;
 const devvitCheckPrefix = 'pnpm run check:sdk && ';
+const devvitCheckCommand = /^(?:pnpm (?:exec |--dir \S+ ))?mpgd kit devvit-check(?:\s|$)/;
+// `||`, `;`, a pipe or a background `&` would let the script go on after a
+// failed check.
+const failureHidingOperator = /\|\||;|(?<![&|])[&|](?![&|])/;
+
+/** The checker is its own `&&` step, so a failed check fails the script. */
+function runsDevvitCheck(command: string): boolean {
+  return (
+    !failureHidingOperator.test(command)
+    && command.split('&&').some((step) => devvitCheckCommand.test(step.trim()))
+  );
+}
 
 /**
  * A Devvit upload must first prove its SDK and CLI pins are the current stable
@@ -118,8 +133,12 @@ function validateDevvitUploadScripts(manifest: PackageManifest): string[] {
         `${manifest.file}: scripts.${name} uploads to Devvit and must start with `
         + `"${devvitCheckPrefix.trim()}" so stale SDK or CLI pins stop the upload.`,
     );
-  if (!/\bmpgd kit devvit-check\b/.test(scripts['check:sdk'] ?? '')) {
-    errors.push(`${manifest.file}: scripts.check:sdk must run "mpgd kit devvit-check".`);
+  if (!runsDevvitCheck(scripts['check:sdk'] ?? '')) {
+    errors.push(
+      `${manifest.file}: scripts.check:sdk must run "mpgd kit devvit-check" as its own step, `
+        + 'for example "pnpm exec mpgd kit devvit-check --project .", with nothing that lets '
+        + 'the script continue after the check fails.',
+    );
   }
   return errors;
 }
@@ -167,23 +186,35 @@ const dependencySections = [
   'optionalDependencies',
 ] as const;
 
-function readManifest(root: string, file: string): PackageManifest {
-  const parsed: unknown = JSON.parse(readFileSync(resolve(root, file), 'utf8'));
+/** `npm:eslint@9` and `npm:@eslint/js@9` name the package an alias installs. */
+function aliasTarget(specification: unknown): string | undefined {
+  if (typeof specification !== 'string' || !specification.startsWith('npm:')) {
+    return undefined;
+  }
+  const target = specification.slice('npm:'.length);
+  const versionAt = target.indexOf('@', 1);
+  return versionAt === -1 ? target : target.slice(0, versionAt);
+}
+
+/** Reduces a parsed package.json to what the policy reads. */
+export function parseManifest(file: string, parsed: unknown): PackageManifest {
   const names = new Set<string>();
+  const scripts: Record<string, string> = {};
   if (typeof parsed === 'object' && parsed !== null) {
     const sections = parsed as Readonly<Record<string, unknown>>;
     for (const section of dependencySections) {
       const entries = sections[section];
       if (typeof entries === 'object' && entries !== null) {
-        for (const name of Object.keys(entries)) {
+        for (const [name, specification] of Object.entries(entries)) {
           names.add(name);
+          const target = aliasTarget(specification);
+          if (target !== undefined) {
+            names.add(target);
+          }
         }
       }
     }
-  }
-  const scripts: Record<string, string> = {};
-  if (typeof parsed === 'object' && parsed !== null) {
-    const entries = (parsed as Readonly<Record<string, unknown>>)['scripts'];
+    const entries = sections['scripts'];
     if (typeof entries === 'object' && entries !== null) {
       for (const [name, command] of Object.entries(entries)) {
         if (typeof command === 'string') {
@@ -202,8 +233,14 @@ export function checkManifestPolicy(root: string): void {
     { cwd: root, encoding: 'utf8' },
   )
     .split('\0')
-    .filter((file) => file === 'package.json' || file.endsWith('/package.json'));
-  const errors = validateManifestPolicy(files.map((file) => readManifest(root, file)));
+    .filter((file) => file === 'package.json' || file.endsWith('/package.json'))
+    // The index still lists a manifest that was deleted and not yet staged.
+    .filter((file) => existsSync(resolve(root, file)));
+  const errors = validateManifestPolicy(
+    files.map((file) =>
+      parseManifest(file, JSON.parse(readFileSync(resolve(root, file), 'utf8')) as unknown),
+    ),
+  );
   assert.deepEqual(errors, [], errors.join('\n'));
   console.info(`Manifest policy checked: ${files.length} package manifests.`);
 }
