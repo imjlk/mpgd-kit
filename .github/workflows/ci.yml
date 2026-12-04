@@ -404,6 +404,17 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-
 
+      # A publishable package change needs a Sampo changeset or a written
+      # `Changeset: none — <reason>`. The description comes from the event
+      # payload, so an edit to it takes effect on the next push, not on a re-run;
+      # a commit message carries the same statement without that delay.
+      - name: Require a changeset for publishable package changes
+        if: ${{ github.event_name == 'pull_request' && steps.release-pr-meta.outputs.enabled != 'true' && steps.release-pr-meta.outputs.docs_only != 'true' }}
+        env:
+          CHANGESET_BASE_REF: origin/${{ github.event.pull_request.base.ref }}
+          CHANGESET_PR_BODY: ${{ github.event.pull_request.body }}
+        run: pnpm validate:changeset
+
       - name: Validate release PR package metadata
         if: ${{ steps.release-pr-meta.outputs.enabled == 'true' && steps.release-pr-meta.outputs.docs_only != 'true' }}
         run: pnpm validate:public && pnpm pack:packages
