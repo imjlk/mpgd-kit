@@ -170,3 +170,30 @@ await test('the SDK check script has to execute the checker and keep its failure
     assert.match(checkErrors(rejected).join('\n'), /scripts\.check:sdk must run/, rejected);
   }
 });
+
+await test('scripts run TypeScript with ttsx, and root scripts through its runner', () => {
+  const scripts = (file: string, command: string) =>
+    validateManifestPolicy([{ file, dependencies: [], scripts: { task: command } }]);
+  for (const [file, command] of [
+    ['package.json', 'node tools/run-ttsx.mjs --project tsconfig.tools.json tools/task.ts'],
+    ['package.json', 'ttsc --noEmit -p tsconfig.tools.json && pnpm -r check'],
+    ['examples/lite-starter/package.json', 'ttsx --project tsconfig.tools.json tools/task.ts'],
+    ['packages/i18n/package.json', 'cd ../.. && pnpm exec ttsx --no-plugins tools/task.ts'],
+  ] as const) {
+    assert.deepEqual(scripts(file, command), [], command);
+  }
+  assert.match(
+    scripts('package.json', 'ttsx tools/task.ts').join('\n'),
+    /scripts\.task runs ttsx directly\. Root scripts use "node tools\/run-ttsx\.mjs"/,
+  );
+  assert.match(
+    scripts('package.json', 'pnpm build && pnpm exec ttsx tools/task.ts').join('\n'),
+    /runs ttsx directly/,
+  );
+  for (const file of ['package.json', 'packages/cli/package.json']) {
+    assert.match(
+      scripts(file, 'npx tsx tools/task.ts').join('\n'),
+      /scripts\.task runs tsx\. Run TypeScript with ttsx/,
+    );
+  }
+});

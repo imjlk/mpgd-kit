@@ -147,11 +147,35 @@ function validateDevvitUploadScripts(manifest: PackageManifest): string[] {
   return errors;
 }
 
+// A command name at the start of a script or after white space or a shell
+// separator; `tools/run-ttsx.mjs` and `@ttsc/...` do not match.
+const runsTsx = /(?:^|[\s;&|(])tsx(?:\s|$)/;
+const runsTtsx = /(?:^|[\s;&|(])ttsx(?:\s|$)/;
+
+/** TypeScript runs through ttsx, and at the root through its pinned runner. */
+function validateTypeScriptRunners(manifest: PackageManifest): string[] {
+  const errors: string[] = [];
+  for (const [name, command] of Object.entries(manifest.scripts ?? {})) {
+    if (runsTsx.test(command)) {
+      errors.push(`${manifest.file}: scripts.${name} runs tsx. Run TypeScript with ttsx.`);
+    }
+    if (manifest.file === 'package.json' && runsTtsx.test(command)) {
+      errors.push(
+        `${manifest.file}: scripts.${name} runs ttsx directly. Root scripts use `
+          + '"node tools/run-ttsx.mjs", which resolves the TypeScript-Go binary the same way '
+          + 'on every pnpm layout.',
+      );
+    }
+  }
+  return errors;
+}
+
 export function validateManifestPolicy(manifests: readonly PackageManifest[]): string[] {
   const errors: string[] = [];
   const pureDirectories = new Set(purePackages.map((name) => `packages/${name}`));
   for (const manifest of manifests) {
     errors.push(...validateDevvitUploadScripts(manifest));
+    errors.push(...validateTypeScriptRunners(manifest));
     const directory = manifest.file === 'package.json'
       ? ''
       : manifest.file.slice(0, -'/package.json'.length);
