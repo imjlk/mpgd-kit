@@ -24,5 +24,6 @@
     "tools/workspace/kit-dependency-links.mjs",
     "tools/workspace/relink-kit-workspace.mjs",
     "tools/oneplay/**/*.ts"
-  ]
+  ],
+  "exclude": ["tools/policy/isolated/**"]
 }

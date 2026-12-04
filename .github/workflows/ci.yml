@@ -395,14 +395,31 @@ jobs:
       # so a new image restores plugins built with another Go; ttsc rebuilds them
       # (past the 120s run-ttsx test budget) and, on an exact key hit, the cache is
       # never re-saved. Moving to a new image needs this key and the other Linux
-      # copies below to change in the same PR.
+      # copies below to change in the same PR. The same can happen within
+      # ubuntu-24.04: the first run on image 20261129.29 timed that test out,
+      # with `pnpm check` and the tool compile each minutes slower than on the
+      # run before, so the key moved to v2.
       - name: Cache compiled ttsc plugins
         if: ${{ steps.release-pr-meta.outputs.docs_only != 'true' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ttsc/plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-
+          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-
+
+      # A publishable package change needs a Sampo changeset or a written
+      # `Changeset: none — <reason>`. The description comes from the event
+      # payload, so an edit to it takes effect on the next push, not on a re-run;
+      # a commit message carries the same statement without that delay. This
+      # also runs for a metadata-only pull request: the check itself tells a
+      # release (consumed changesets, version-only manifests) from a manifest
+      # edit that needs a changeset.
+      - name: Require a changeset for publishable package changes
+        if: ${{ github.event_name == 'pull_request' && steps.release-pr-meta.outputs.docs_only != 'true' }}
+        env:
+          CHANGESET_BASE_REF: origin/${{ github.event.pull_request.base.ref }}
+          CHANGESET_PR_BODY: ${{ github.event.pull_request.body }}
+        run: pnpm validate:changeset
 
       - name: Validate release PR package metadata
         if: ${{ steps.release-pr-meta.outputs.enabled == 'true' && steps.release-pr-meta.outputs.docs_only != 'true' }}
@@ -453,8 +470,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ttsc/plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-
+          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-
       - run: pnpm docs:evidence
       - run: pnpm docs:examples:check
       - run: pnpm docs:examples:test
@@ -594,8 +611,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ttsc/plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-
+          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package-dist-ci
@@ -635,8 +652,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ttsc/plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-
+          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package-dist-ci
@@ -673,8 +690,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ttsc/plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-
+          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package-dist-ci
@@ -754,8 +771,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ttsc/plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-
+          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package-dist-ci
@@ -820,8 +837,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ttsc/plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-
+          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package-dist-ci
@@ -905,8 +922,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ttsc/plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-
+          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package-dist-ci
@@ -954,8 +971,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ttsc/plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-
+          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package-dist-ci

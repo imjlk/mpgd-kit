@@ -18,6 +18,7 @@
   ],
   "exclude": [
     "**/dist/**",
-    "packages/cli/templates/**"
+    "packages/cli/templates/**",
+    "tools/policy/isolated/**"
   ]
 }
