@@ -198,6 +198,44 @@ not assessed; use target validation after applying the upgrade. An unassessed
 target is not claimed ready. Advisories never edit IDs or prevent dependency
 updates.
 
+The plan also reports game advisories: what the current CLI checks or offers
+that this game may not be ready for. Each has a `kind`, a `message`, and the
+game-relative `file` when it is about one file (`gameAdvisories` in `--json`).
+Like target advisories they are read-only and never block an upgrade.
+
+| Kind | Meaning | What to do |
+| --- | --- | --- |
+| `sdk-import` | A file under `src` imports a platform SDK; `mpgd game accept` fails on it. | Move the call behind `PlatformGateway`, or pass `--skip-sdk-imports` if the import is intended. |
+| `lint-optional` | `lint`, `format` and `fix` apply no rules, because the game does not declare `@ttsc/lint`. | Nothing, or `mpgd game lint init <game>` to turn lint on. |
+| `lint-version` | `@ttsc/lint` and `ttsc` have different versions. | `mpgd kit migrate-tools` aligns an older `@ttsc` package. |
+| `lint-config` | `@ttsc/lint` is declared and `lint.config.ts` is missing. | `mpgd game lint init <game>` writes a starter config. |
+| `agent-text` | `AGENTS.md` or the `use-mpgd-kit` skill has a statement from an earlier template that does not hold in a generated game. | Compare it with the same file under `templates/` in the installed `@mpgd/cli` and edit the game's copy. |
+
+## Migrate A Game After A Kit Upgrade
+
+A Kit release reaches an existing game in three ways, and each has its own
+step. Run them per game; a workspace with several games repeats the commands
+with each `--game` directory.
+
+1. Versions. `mpgd kit upgrade --game <game>` plans the published Kit package
+   versions, and `--apply` writes them. Read the blockers, the target
+   advisories and the game advisories before applying.
+2. Generated tool files. `mpgd kit migrate-tools --game <game>` plans the
+   scripts, the acceptance runner, the tools project and the `ttsc` and
+   `@ttsc/*` pins that the current template uses, and `--apply` writes them. It
+   stops on a file the game has customized instead of overwriting it.
+3. Game-owned files. The CLI does not rewrite game source, `lint.config.ts`, or
+   the agent instructions (`AGENTS.md`, `.agents/skills`). The game advisories
+   name what to look at; the table above says what each one needs.
+
+Then run `pnpm check`, `pnpm build` and `pnpm accept` in the game.
+
+A check that ships inside the CLI, such as the platform SDK import scan in
+`mpgd game accept`, applies to a game as soon as step 1 raises its `@mpgd/cli`
+version, with no change to the game. A tool the game has to install, such as
+`@ttsc/lint`, stays off until the game runs its `init` command. Text in a
+game-owned file changes only when someone edits that game.
+
 Without a Git boundary, lockfile discovery stays inside the game directory
 instead of adopting an unrelated ancestor's lockfile.
 Existing workspace-root package dependencies are not rewritten on behalf of

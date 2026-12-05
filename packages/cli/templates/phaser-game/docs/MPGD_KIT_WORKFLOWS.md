@@ -67,8 +67,9 @@ pnpm exec mpgd target smoke-all --targets-file ./mpgd.targets.json --kit-path ..
 pnpm accept
 ```
 
-`pnpm accept` records checks, build, graph preflight, optional browser playtest,
-target build/smoke, and optional gameplay E2E results under
+`pnpm accept` records checks, the platform SDK import scan, build, graph
+preflight, optional browser playtest, target build/smoke, and optional gameplay
+E2E results under
 `artifacts/acceptance`. Add a game-owned `playtest` or `gameplay:e2e` driver
 when the release needs stronger browser or state-path evidence.
 

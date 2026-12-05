@@ -126,8 +126,63 @@ try {
       assert.notEqual(failure.status, 0);
       assert.match(failure.stderr, /TEMPLATE_ASSERTION_CANARY/u);
       assert.doesNotMatch(failure.stdout, /TEMPLATE_ASSERTION_PASSED/u);
+      rmSync(assertionTool);
+
+      // Lint is opt-in. Until `mpgd game lint init`, no lint rule runs.
+      const lintCanary = join(gameRoot, 'tools/lint-canary.ts');
+      writeFileSync(lintCanary, 'var canary = 1;\nexport { canary };\n');
+      passed(run([compiler, '--noEmit', ...projectArgs], gameRoot));
+      passed(run([cli, 'game', 'lint', 'init', gameRoot], kitRoot));
+      const lintManifest = JSON.parse(readFileSync(join(gameRoot, 'package.json'), 'utf8')) as {
+        devDependencies: Record<string, string>;
+      };
+      assert.equal(lintManifest.devDependencies['@ttsc/lint'], lintManifest.devDependencies.ttsc);
+      const lintConfig = readFileSync(join(gameRoot, 'lint.config.ts'), 'utf8');
+      mkdirSync(join(gameRoot, 'node_modules/@ttsc'), { recursive: true });
+      symlinkSync(
+        resolve(kitRoot, 'node_modules/@ttsc/lint'),
+        join(gameRoot, 'node_modules/@ttsc/lint'),
+        process.platform === 'win32' ? 'junction' : 'dir',
+      );
+      // The kit already built this version of the lint plugin; reuse its cache
+      // so the game does not build its own copy from Go source.
+      const lint = (project: string): string => {
+        const result = spawnSync(process.execPath, [compiler, '--noEmit', '--project', project], {
+          cwd: gameRoot,
+          encoding: 'utf8',
+          timeout: 600_000,
+          env: { ...process.env, TTSC_CACHE_DIR: join(kitRoot, 'node_modules/.cache/ttsc') },
+        });
+        assert.ifError(result.error);
+        assert.equal(result.signal, null, result.stderr);
+        return `${result.stdout}\n${result.stderr}`;
+      };
+      const lintDiagnostic = /TS\d+: \[[a-z/-]+\]/u;
+      assert.match(lint('tsconfig.tools.json'), /lint-canary\.ts.*\[no-var\]/u);
+      rmSync(lintCanary);
+      assert.doesNotMatch(lint('tsconfig.tools.json'), lintDiagnostic);
+      // The game's dependencies are not installed here, so its sources do not
+      // type-check; the lint rules still run over them.
+      assert.doesNotMatch(
+        lint('tsconfig.json'),
+        lintDiagnostic,
+        'The generated game must pass its starter lint rules.',
+      );
+      writeFileSync(
+        join(gameRoot, 'src/sdk-canary.ts'),
+        "import { App } from '@capacitor/app';\n\nexport { App };\n",
+      );
+      assert.match(
+        lint('tsconfig.json'),
+        /sdk-canary\.ts.*\[boundaries\/dependencies\] Platform SDK import of "@capacitor\/app"/u,
+      );
+      rmSync(join(gameRoot, 'src/sdk-canary.ts'));
+      // A second run keeps the declaration and the config file.
+      writeFileSync(join(gameRoot, 'lint.config.ts'), `${lintConfig}// edited by the game\n`);
+      passed(run([cli, 'game', 'lint', 'init', gameRoot], kitRoot));
+      assert.match(readFileSync(join(gameRoot, 'lint.config.ts'), 'utf8'), /edited by the game/u);
       console.info(
-        `${template} ${workspace ? 'workspace' : 'standalone'}: typed tools, CLI arguments, and assertion failure passed`,
+        `${template} ${workspace ? 'workspace' : 'standalone'}: typed tools, CLI arguments, assertion failure, and opt-in lint passed`,
       );
     }
   }

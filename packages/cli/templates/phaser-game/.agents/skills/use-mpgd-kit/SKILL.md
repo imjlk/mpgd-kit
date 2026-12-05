@@ -11,21 +11,14 @@ enabled targets and the workflow guide as the routing reference.
 
 ## Route the request
 
-- Put deterministic state and rules in game/simulation modules.
-- Keep Phaser scenes limited to rendering and input glue.
-- Route identity, storage, commerce, ads, leaderboard, lifecycle, and host
-  presentation through `PlatformGateway`.
-- Keep SDK imports in adapters or target wrappers.
-- Route purchases, rewarded-ad grants, and verified scores through a backend
-  ledger or verifier before mutating durable state.
 - Use `@mpgd/target-config` for target-owned runtime configuration and
   `mpgd.targets.json` for build ownership.
 - Use the generated icon, localization, analytics, acceptance, and evidence
   flows instead of creating target-specific copies.
-- Ship stretchable UI art as untrimmed atlas frames with `scale9Borders`, as
-  described under Assets and icons in the workflow guide.
 - For a configured target with a target skill in `agent/game-manifest.json`,
   read that skill before changing its release flow.
+- Use official target documentation or the target's configured MCP for SDK and
+  submission requirements.
 
 ## Work in order
 
@@ -37,11 +30,6 @@ enabled targets and the workflow guide as the routing reference.
    authority boundaries.
 4. Update `agent/game-manifest.json`, `agent/brief.md`, and acceptance guidance
    when the game's capabilities or handoff contract changes.
-5. Run the focused check first, then `pnpm check`, `pnpm build`, and
-   `pnpm accept` when the change affects a handoff or target release.
-6. Preserve generated JSON/Markdown evidence under `artifacts/acceptance` or
-   the target's `release-output` directory.
-
-Use official target documentation or the target's configured MCP for SDK and
-submission requirements. Do not commit personal MCP configuration, tokens,
-credentials, signing material, or platform login state.
+5. Run the checks in `AGENTS.md`. After `pnpm accept`, preserve the generated
+   JSON/Markdown evidence under `artifacts/acceptance` or the target's
+   `release-output` directory.

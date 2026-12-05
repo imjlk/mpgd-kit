@@ -20,6 +20,22 @@ ttsc 0.37 compiles its type-transform plugins with Go 1.27 or later. It uses
 the Go it bundles unless `TTSC_GO_BINARY` names another one; if your mise or
 CI configuration pins Go for ttsc, pin 1.27 or later (the Kit uses 1.27.4).
 
+`pnpm lint`, `pnpm format`, and `pnpm fix` apply rules only after you turn on
+`@ttsc/lint`:
+
+```sh
+pnpm exec mpgd game lint init .
+```
+
+The command declares `@ttsc/lint` at the game's `ttsc` version and writes a
+starter `lint.config.ts`; it keeps a declaration or a config file that already
+exists. Install dependencies again, then run `pnpm format` and `pnpm check`.
+From then on `pnpm check` also reports lint errors, including a platform SDK
+import under `src`. The first run builds the lint plugin from Go source: it can
+take several minutes and more than 1 GB under `node_modules/.cache/ttsc`. A
+`go` shim on `PATH` with no version selected (mise, asdf) stops that build until
+you select Go 1.27 or later or set `TTSC_GO_BINARY`.
+
 The starter keeps game code behind `PlatformGateway` and demonstrates:
 
 - target-aware adapter selection through `APP_TARGET`
@@ -127,8 +143,9 @@ Run the reusable acceptance workflow before handing the game off:
 pnpm accept
 ```
 
-The command runs `check`, an optional `test` script, `build`, the kit's ttsc
-graph preflight, an optional game-owned browser `playtest` script, the configured
+The command runs `check`, a scan that fails on a platform SDK import under
+`src` (`--skip-sdk-imports` turns it off), an optional `test` script, `build`,
+the kit's ttsc graph preflight, an optional game-owned browser `playtest` script, the configured
 target build/smoke matrix, and an optional target `gameplay:e2e` script. Results
 are written as JSON and Markdown under `artifacts/acceptance`. Add a
 non-interactive `playtest` script for a browser scenario. Add `gameplay:e2e` only

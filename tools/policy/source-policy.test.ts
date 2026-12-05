@@ -5,7 +5,8 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { purePackages, strippedCalls } from '../../lint.source.config.js';
+import { platformSdks, purePackages, strippedCalls } from '../../lint.source.config.js';
+import { platformSdkPackages } from '../../packages/cli/src/platform-sdk-imports.js';
 import stripConfig from '../../strip.config.js';
 
 // These tests run the real compiler and lint host over small projects under
@@ -134,6 +135,10 @@ await test('the pure-package project compiles exactly the packages lint treats a
 
 await test('the stripped-call lint rule covers every call strip.config.js removes', () => {
   assert.deepEqual([...strippedCalls], stripConfig.calls);
+});
+
+await test('game acceptance scans for the platform SDKs the lint boundaries name', () => {
+  assert.deepEqual([...platformSdkPackages], [...platformSdks]);
 });
 
 await test('strip.config.js removes console output only, never assertions', () => {
