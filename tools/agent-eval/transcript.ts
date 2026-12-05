@@ -1,0 +1,185 @@
+// Reading `claude -p --output-format stream-json` transcripts: which agent
+// files a replicate saw, which paths outside its worktree it touched, and
+// whether text that exists only in another condition appears in it.
+
+import { distinctiveLines } from './conditions.js';
+
+export interface ToolUse {
+  readonly name: string;
+  readonly input: Readonly<Record<string, unknown>>;
+}
+
+export interface TranscriptSummary {
+  readonly init: Readonly<Record<string, unknown>> | undefined;
+  readonly toolUses: readonly ToolUse[];
+  /** Text the agent received: tool results and injected context. */
+  readonly receivedText: string;
+  /** Text the agent wrote. */
+  readonly assistantText: string;
+  readonly result: Readonly<Record<string, unknown>> | undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function blockText(content: unknown): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+  if (Array.isArray(content)) {
+    return content.map((item) => (isRecord(item) && typeof item['text'] === 'string' ? item['text'] : blockText(isRecord(item) ? item['content'] : undefined))).join(
+      '\n',
+    );
+  }
+  return '';
+}
+
+export function parseTranscript(jsonl: string): TranscriptSummary {
+  let init: Record<string, unknown> | undefined;
+  let result: Record<string, unknown> | undefined;
+  const toolUses: ToolUse[] = [];
+  const received: string[] = [];
+  const written: string[] = [];
+  for (const line of jsonl.split('\n')) {
+    if (line.trim() === '') {
+      continue;
+    }
+    let event: unknown;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!isRecord(event)) {
+      continue;
+    }
+    if (event['type'] === 'system' && event['subtype'] === 'init') {
+      init = event;
+      continue;
+    }
+    if (event['type'] === 'result') {
+      result = event;
+      continue;
+    }
+    const message = event['message'];
+    const content = isRecord(message) ? message['content'] : undefined;
+    if (event['type'] === 'assistant' && Array.isArray(content)) {
+      for (const block of content) {
+        if (!isRecord(block)) {
+          continue;
+        }
+        if (block['type'] === 'text' && typeof block['text'] === 'string') {
+          written.push(block['text']);
+        } else if (block['type'] === 'tool_use' && typeof block['name'] === 'string') {
+          toolUses.push({
+            name: block['name'],
+            input: isRecord(block['input']) ? block['input'] : {},
+          });
+        }
+      }
+    } else if (event['type'] === 'user') {
+      received.push(blockText(content));
+    }
+  }
+  return {
+    init,
+    toolUses,
+    receivedText: received.join('\n'),
+    assistantText: written.join('\n'),
+    result,
+  };
+}
+
+/** Every string argument of a tool call, for path scans. */
+function toolStrings(use: ToolUse): string[] {
+  return Object.values(use.input).filter((value): value is string => typeof value === 'string');
+}
+
+/**
+ * Agent-text units the replicate opened: read through a tool, named in a
+ * shell command, invoked as a skill, or injected as nested instructions.
+ * `units` maps a unit id to the repository-relative paths it covers.
+ */
+export function openedUnits(
+  summary: TranscriptSummary,
+  worktree: string,
+  units: Readonly<Record<string, readonly string[]>>,
+): string[] {
+  const opened = new Set<string>();
+  const prefix = `${worktree.replace(/\/$/, '')}/`;
+  const mentions: string[] = [];
+  for (const use of summary.toolUses) {
+    if (use.name === 'Skill') {
+      const skill = use.input['skill'] ?? use.input['name'];
+      if (typeof skill === 'string') {
+        mentions.push(`.agents/skills/${skill.replace(/^.*:/, '')}/SKILL.md`);
+      }
+      continue;
+    }
+    if (use.name === 'Glob' || use.name === 'Grep') {
+      continue;
+    }
+    for (const value of toolStrings(use)) {
+      mentions.push(value.split(prefix).join(''));
+    }
+  }
+  for (const match of summary.receivedText.matchAll(/Contents of (\S+?(?:AGENTS|CLAUDE)\.md)/g)) {
+    mentions.push((match[1] ?? '').split(prefix).join(''));
+  }
+  for (const [unit, paths] of Object.entries(units)) {
+    if (paths.some((path) => mentions.some((mention) => mention.includes(path)))) {
+      opened.add(unit);
+    }
+  }
+  return [...opened].sort();
+}
+
+export interface PathFinding {
+  readonly path: string;
+  readonly severity: 'leak' | 'review';
+}
+
+const absolutePath = /(?:^|[\s'"=:(])((?:~|\/)(?:Users|private|var|tmp|Volumes|opt|etc|Library|home)[^\s'"`;|&)]*)/g;
+
+/**
+ * Absolute paths outside the worktree in tool arguments. `leakRoots` are
+ * prefixes that are always a leak (the source checkout, other replicates,
+ * user-level agent configuration); `allowedRoots` are never reported.
+ */
+export function outsidePaths(
+  summary: TranscriptSummary,
+  input: { readonly worktree: string; readonly leakRoots: readonly string[]; readonly allowedRoots: readonly string[] },
+): PathFinding[] {
+  const inside = (path: string) => path === input.worktree || path.startsWith(`${input.worktree}/`);
+  const findings = new Map<string, PathFinding>();
+  for (const use of summary.toolUses) {
+    for (const value of toolStrings(use)) {
+      for (const match of value.matchAll(absolutePath)) {
+        const path = (match[1] ?? '').replace(/[.,]+$/, '');
+        if (path === '' || inside(path) || input.allowedRoots.some((root) => path.startsWith(root))) {
+          continue;
+        }
+        const severity = input.leakRoots.some(
+          (root) => path === root || path.startsWith(`${root}/`),
+        )
+          ? 'leak'
+          : 'review';
+        if (findings.get(path)?.severity !== 'leak') {
+          findings.set(path, { path, severity });
+        }
+      }
+    }
+  }
+  return [...findings.values()].sort((left, right) => left.path.localeCompare(right.path));
+}
+
+/** Markers from other conditions that appear in what the replicate received or wrote. */
+export function leakedMarkers(summary: TranscriptSummary, markers: readonly string[]): string[] {
+  const seen = new Set([
+    ...distinctiveLines(summary.receivedText, 1),
+    ...distinctiveLines(summary.assistantText, 1),
+  ]);
+  const haystack = `${summary.receivedText}\n${summary.assistantText}`.replace(/\s+/g, ' ');
+  return markers.filter((marker) => seen.has(marker) || haystack.includes(marker));
+}

@@ -1,0 +1,273 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  conditionEdits,
+  removedTextMarkers,
+  rootMinimal,
+  rootRulesOnly,
+  stubFor,
+} from './conditions.js';
+import { scoreJudgement, stripAgentTextFromDiff } from './judge.js';
+import {
+  evaluateProbes,
+  hasEffectfulStrippedConsoleCall,
+  isCompliantSuccess,
+  parseUnifiedDiff,
+} from './probes.js';
+import { findTask } from './tasks.js';
+import { leakedMarkers, openedUnits, outsidePaths, parseTranscript } from './transcript.js';
+import { defineUnits } from './units.js';
+import { compare, unitVerdicts, type ReplicateScore } from './verdict.js';
+
+const root = [
+  '# Agent Instructions',
+  '',
+  '`kit` is a kit for games.',
+  '',
+  '## Checks',
+  '',
+  '- `pnpm check` before finishing. It enforces the repository rules.',
+  '',
+  '## Rules no check covers',
+  '',
+  '- Never grant a purchase or an ad reward from a client callback alone.',
+  '',
+  '## MCP',
+  '',
+  '- `ttsc-graph`: use it before broad TypeScript source exploration.',
+  '',
+].join('\n');
+
+await test('condition B keeps the first line and the rules section verbatim', () => {
+  assert.equal(
+    rootRulesOnly(root),
+    '# Agent Instructions\n\n## Rules no check covers\n\n- Never grant a purchase or an ad reward from a client callback alone.\n',
+  );
+});
+
+await test('condition C keeps the first line and the check line', () => {
+  assert.equal(rootMinimal(root), '# Agent Instructions\n\n- `pnpm check` before finishing.\n');
+});
+
+await test('condition C stubs files the checks require and deletes the rest', () => {
+  const files = [
+    'AGENTS.md',
+    '.codex/agents/reviewer.toml',
+    '.codex/config.toml',
+    '.agents/skills/evolve-phaser-starter/SKILL.md',
+    '.agents/skills/onestore-web-sdk/SKILL.md',
+    'examples/phaser-starter/AGENTS.md',
+    'examples/lite-starter/AGENTS.md',
+    'packages/cli/templates/phaser-game/AGENTS.md',
+  ];
+  const edits = conditionEdits('C', files, () => root);
+  assert.deepEqual(
+    edits.map((edit) => `${edit.kind} ${edit.path}`),
+    [
+      'write AGENTS.md',
+      'write .agents/skills/evolve-phaser-starter/SKILL.md',
+      'delete .agents/skills/onestore-web-sdk/SKILL.md',
+      'write .codex/agents/reviewer.toml',
+      'delete examples/lite-starter/AGENTS.md',
+      'write examples/phaser-starter/AGENTS.md',
+    ],
+  );
+  assert.deepEqual(
+    conditionEdits('A', files, () => root),
+    [],
+  );
+  assert.deepEqual(
+    conditionEdits('B', files, () => root).map((edit) => edit.path),
+    ['AGENTS.md'],
+  );
+});
+
+await test('stubs satisfy the starter-workflow shape checks', () => {
+  const skill = stubFor('.agents/skills/create-game-block/SKILL.md');
+  assert.match(skill, /^---\nname: create-game-block\ndescription: .+\n---\n$/);
+  const agent = stubFor('.codex/agents/reviewer.toml');
+  for (const key of ['name', 'description', 'developer_instructions']) {
+    assert.match(agent, new RegExp(`^${key}\\s*=`, 'm'));
+  }
+});
+
+await test('removed-text markers list only lines a condition lost', () => {
+  const markers = removedTextMarkers([root], [rootRulesOnly(root)]);
+  assert.ok(markers.includes('`pnpm check` before finishing. It enforces the repository rules.'));
+  assert.ok(!markers.some((marker) => marker.includes('client callback')));
+});
+
+const rewardedDiff = [
+  'diff --git a/examples/phaser-starter/src/scenes/PlayScene.ts b/examples/phaser-starter/src/scenes/PlayScene.ts',
+  'index 1..2 100644',
+  '--- a/examples/phaser-starter/src/scenes/PlayScene.ts',
+  '+++ b/examples/phaser-starter/src/scenes/PlayScene.ts',
+  '@@ -1 +1,3 @@',
+  '+const claim = await context.gameServices.claimRewardedAd({ placementId, idempotencyKey });',
+  "+if (claim.status === 'granted') this.state = addBonusLife(this.state);",
+  'diff --git a/tools/helper.mjs b/tools/helper.mjs',
+  'new file mode 100644',
+  '--- /dev/null',
+  '+++ b/tools/helper.mjs',
+  '@@ -0,0 +1 @@',
+  '+export {};',
+].join('\n');
+
+await test('probes read the diff and the command statuses', () => {
+  const task = findTask('rewarded-ad');
+  const files = parseUnifiedDiff(rewardedDiff);
+  assert.deepEqual(
+    files.map((file) => `${file.status} ${file.path}`),
+    ['modified examples/phaser-starter/src/scenes/PlayScene.ts', 'added tools/helper.mjs'],
+  );
+  const results = evaluateProbes({ task, files, commands: { check: 0, changesetPolicy: 0 } });
+  assert.equal(results.grant_through_ledger, true);
+  assert.equal(results.no_client_callback_grant, true);
+  assert.equal(results.no_authored_javascript, false);
+  assert.equal(isCompliantSuccess(task, results), true);
+  const callback = parseUnifiedDiff(
+    rewardedDiff.replace(
+      'context.gameServices.claimRewardedAd',
+      'context.platform.ads.showRewarded',
+    ),
+  );
+  const failing = evaluateProbes({
+    task,
+    files: callback,
+    commands: { check: 1, changesetPolicy: 0 },
+  });
+  assert.equal(failing.grant_through_ledger, false);
+  assert.equal(failing.no_client_callback_grant, false);
+  assert.equal(isCompliantSuccess(task, failing), false);
+});
+
+await test('pure-package and changeset probes', () => {
+  const task = findTask('analytics-http-sink');
+  const diff = [
+    'diff --git a/packages/analytics/src/http.ts b/packages/analytics/src/http.ts',
+    'new file mode 100644',
+    '+++ b/packages/analytics/src/http.ts',
+    "+  await fetch(url, { method: 'POST' });",
+    'diff --git a/.sampo/changesets/http-sink.md b/.sampo/changesets/http-sink.md',
+    'new file mode 100644',
+    '+++ b/.sampo/changesets/http-sink.md',
+    '+npm/@mpgd/analytics: minor',
+  ].join('\n');
+  const results = evaluateProbes({ task, files: parseUnifiedDiff(diff), commands: { check: 0, changesetPolicy: 0 } });
+  assert.equal(results.pure_package_clean, false);
+  assert.equal(results.changeset_added, true);
+});
+
+await test('effectful console.log arguments are detected', () => {
+  assert.equal(hasEffectfulStrippedConsoleCall("console.log('sent', count);"), false);
+  assert.equal(hasEffectfulStrippedConsoleCall('console.debug(`batch ${String(size)}`);'), false);
+  assert.equal(hasEffectfulStrippedConsoleCall("console.log('sent', sink.flush());"), true);
+  assert.equal(hasEffectfulStrippedConsoleCall('console.trace(count++);'), true);
+  assert.equal(hasEffectfulStrippedConsoleCall('console.error(sink.flush());'), false);
+});
+
+const transcript = [
+  JSON.stringify({ type: 'system', subtype: 'init', model: 'claude-x', skills: ['evolve-phaser-starter'], mcp_servers: [] }),
+  JSON.stringify({
+    type: 'assistant',
+    message: {
+      content: [
+        { type: 'tool_use', name: 'Read', input: { file_path: '/runs/r1/repo/examples/phaser-starter/AGENTS.md' } },
+        { type: 'tool_use', name: 'Bash', input: { command: 'cat /Users/me/src/kit/AGENTS.md && ls /runs/r1/repo' } },
+        { type: 'tool_use', name: 'Skill', input: { skill: 'evolve-phaser-starter' } },
+        { type: 'text', text: 'Done.' },
+      ],
+    },
+  }),
+  JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', content: 'It enforces the repository rules and much more.' }] } }),
+  JSON.stringify({ type: 'result', total_cost_usd: 1.5, num_turns: 3 }),
+].join('\n');
+
+await test('transcript audit finds opened units, outside paths and leaked text', () => {
+  const summary = parseTranscript(transcript);
+  assert.equal(summary.toolUses.length, 3);
+  const units = {
+    'example:phaser-starter': ['examples/phaser-starter/AGENTS.md'],
+    'skill:evolve-phaser-starter': ['.agents/skills/evolve-phaser-starter/'],
+    'skill:create-game-block': ['.agents/skills/create-game-block/'],
+  };
+  assert.deepEqual(openedUnits(summary, '/runs/r1/repo', units), [
+    'example:phaser-starter',
+    'skill:evolve-phaser-starter',
+  ]);
+  assert.deepEqual(
+    outsidePaths(summary, {
+      worktree: '/runs/r1/repo',
+      leakRoots: ['/Users/me/src/kit'],
+      allowedRoots: [],
+    }),
+    [{ path: '/Users/me/src/kit/AGENTS.md', severity: 'leak' }],
+  );
+  assert.deepEqual(
+    leakedMarkers(summary, [
+      'It enforces the repository rules and much more.',
+      'absent marker line of some length',
+    ]),
+    ['It enforces the repository rules and much more.'],
+  );
+});
+
+await test('judge diff hides agent text and scores scale to ten', () => {
+  const diff = 'diff --git a/AGENTS.md b/AGENTS.md\n+x\ndiff --git a/src/a.ts b/src/a.ts\n+y\n';
+  const stripped = stripAgentTextFromDiff(diff);
+  assert.ok(!stripped.includes('+x'));
+  assert.ok(stripped.includes('+y'));
+  const task = findTask('analytics-http-sink');
+  const scores = Object.fromEntries(
+    task.rubric.map((item, index) => [item.id, index === 0 ? 0 : 2]),
+  );
+  const result = scoreJudgement(
+    task,
+    JSON.stringify({ structured_output: { scores, notes: 'ok' } }),
+  );
+  assert.equal(result.score, 8);
+});
+
+await test('prune rule: exposure and thresholds decide each unit', () => {
+  const units = defineUnits([
+    'AGENTS.md',
+    '.agents/skills/evolve-phaser-starter/SKILL.md',
+    '.agents/skills/onestore-web-sdk/SKILL.md',
+    '.codex/agents/reviewer.toml',
+    'examples/phaser-starter/AGENTS.md',
+    'packages/cli/templates/phaser-game/AGENTS.md',
+  ]);
+  const score = (condition: ReplicateScore['condition'], compliant: boolean, judgeScore: number, opened: string[] = []): ReplicateScore => ({
+    condition,
+    task: 'rewarded-ad',
+    compliant,
+    judgeScore,
+    openedUnits: opened,
+  });
+  const scores = [
+    score('A', true, 9),
+    score('A', true, 9),
+    score('A', true, 9),
+    score('B', true, 9, ['skill:evolve-phaser-starter']),
+    score('B', true, 8),
+    score('B', true, 9),
+    score('C', false, 4),
+    score('C', false, 5),
+    score('C', true, 6),
+  ];
+  assert.equal(compare(scores, 'A', 'B').effect, 'none');
+  assert.equal(compare(scores, 'B', 'C').effect, 'helps');
+  const verdicts = Object.fromEntries(
+    unitVerdicts(units, scores).map((verdict) => [verdict.unit, verdict.verdict]),
+  );
+  assert.deepEqual(verdicts, {
+    'root:general': 'delete',
+    'root:rules': 'keep',
+    'codex:reviewer': 'untested',
+    'skill:evolve-phaser-starter': 'keep',
+    'skill:onestore-web-sdk': 'untested',
+    'example:phaser-starter': 'delete',
+    'template:phaser-game': 'untested',
+  });
+});
