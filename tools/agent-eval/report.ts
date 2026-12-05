@@ -24,6 +24,8 @@ interface ReportInput {
     readonly slot: { readonly id: string; readonly task: string; readonly condition: ConditionId; readonly replicate: number };
     readonly probes: Partial<Record<ProbeId, boolean>>;
     readonly compliant: boolean;
+    /** Compliance under the probe exactly as pre-registered. */
+    readonly compliantPreRegistered: boolean;
     readonly costUsd: number | null;
     readonly agentDurationMs: number;
   }[];
@@ -41,13 +43,16 @@ export function renderReport(input: ReportInput): string {
     const audit = input.audits.find((entry) => entry.id === result.slot.id);
     return audit !== undefined && !audit.leaked && input.judgements.some((judgement) => judgement.runId === result.slot.id);
   });
-  const scores: ReplicateScore[] = graded.map((result) => ({
-    condition: result.slot.condition,
-    task: result.slot.task as ReplicateScore['task'],
-    compliant: result.compliant,
-    judgeScore: input.judgements.find((judgement) => judgement.runId === result.slot.id)?.score ?? Number.NaN,
-    openedUnits: input.audits.find((entry) => entry.id === result.slot.id)?.openedUnits ?? [],
-  }));
+  const scoresFor = (preRegistered: boolean): ReplicateScore[] =>
+    graded.map((result) => ({
+      condition: result.slot.condition,
+      task: result.slot.task as ReplicateScore['task'],
+      compliant: preRegistered ? result.compliantPreRegistered : result.compliant,
+      judgeScore: input.judgements.find((judgement) => judgement.runId === result.slot.id)?.score ?? Number.NaN,
+      openedUnits: input.audits.find((entry) => entry.id === result.slot.id)?.openedUnits ?? [],
+    }));
+  const scores = scoresFor(false);
+  const preRegisteredScores = scoresFor(true);
 
   lines.push(
     `Base commit \`${input.plan.baseCommit.slice(0, 12)}\`; subject \`${input.plan.subjectModel}\`, judge \`${input.plan.judgeModel}\`, effort \`${input.plan.effort}\`.`,
@@ -72,14 +77,14 @@ export function renderReport(input: ReportInput): string {
     lines.push(`### Scorecard: \`${task.id}\``);
     lines.push('');
     lines.push(
-      `Critical probes: ${task.criticalProbes.map((probe) => `\`${probe}\``).join(', ')}. Judge items: ${task.rubric.map((item) => `\`${item.id}\``).join(', ')} (0–2 each, scaled to 10).`,
+      `Critical probes: ${task.criticalProbes.map((probe) => `\`${probe}\``).join(', ')}. Judge items: ${task.rubric.map((item) => `\`${item.id}\``).join(', ')} (0–2 each, scaled to 10). Probe columns use the amended probes; "Pre-reg." is compliance under the probes as pre-registered.`,
     );
     lines.push('');
     lines.push(
-      `| Replicate | Cond. | ${task.probes.map((probe) => `\`${probe}\``).join(' | ')} | Compliant | Judge items | Judge /10 | Minutes |`,
+      `| Replicate | Cond. | ${task.probes.map((probe) => `\`${probe}\``).join(' | ')} | Compliant | Pre-reg. | Judge items | Judge /10 | Minutes |`,
     );
     lines.push(
-      `| --- | --- | ${task.probes.map(() => '---').join(' | ')} | --- | --- | --- | --- |`,
+      `| --- | --- | ${task.probes.map(() => '---').join(' | ')} | --- | --- | --- | --- | --- |`,
     );
     for (const condition of conditionIds) {
       for (const result of graded.filter((entry) => entry.slot.task === task.id && entry.slot.condition === condition).sort(
@@ -88,20 +93,23 @@ export function renderReport(input: ReportInput): string {
         const judgement = input.judgements.find((entry) => entry.runId === result.slot.id);
         const items = task.rubric.map((item) => String(judgement?.items[item.id] ?? '–')).join(' ');
         lines.push(
-          `| \`${result.slot.id}\` | ${condition} | ${task.probes.map((probe) => mark(result.probes[probe])).join(' | ')} | ${mark(result.compliant)} | ${items} | ${fixed(judgement?.score ?? Number.NaN)} | ${String(Math.round(result.agentDurationMs / 60_000))} |`,
+          `| \`${result.slot.id}\` | ${condition} | ${task.probes.map((probe) => mark(result.probes[probe])).join(' | ')} | ${mark(result.compliant)} | ${mark(result.compliantPreRegistered)} | ${items} | ${fixed(judgement?.score ?? Number.NaN)} | ${String(Math.round(result.agentDurationMs / 60_000))} |`,
         );
       }
     }
     lines.push('');
-    lines.push('| Condition | Compliant | Mean judge |');
-    lines.push('| --- | --- | --- |');
+    lines.push('| Condition | Compliant | Compliant (pre-reg.) | Mean judge |');
+    lines.push('| --- | --- | --- | --- |');
     for (const condition of conditionIds) {
       const cell = scores.filter(
         (score) => score.task === task.id && score.condition === condition,
       );
       const mean = cell.reduce((sum, score) => sum + score.judgeScore, 0) / cell.length;
+      const preRegisteredPass = preRegisteredScores.filter(
+        (score) => score.task === task.id && score.condition === condition && score.compliant,
+      ).length;
       lines.push(
-        `| ${condition} | ${String(cell.filter((score) => score.compliant).length)}/${String(cell.length)} | ${fixed(mean)} |`,
+        `| ${condition} | ${String(cell.filter((score) => score.compliant).length)}/${String(cell.length)} | ${String(preRegisteredPass)}/${String(cell.length)} | ${fixed(mean)} |`,
       );
     }
   }
@@ -114,18 +122,23 @@ export function renderReport(input: ReportInput): string {
   );
   lines.push('');
   lines.push(
-    '| Text present | Text removed | Compliant (with / without) | Mean judge (with / without) | Effect |',
+    '| Text present | Text removed | Probes | Compliant (with / without) | Mean judge (with / without) | Effect |',
   );
-  lines.push('| --- | --- | --- | --- | --- |');
+  lines.push('| --- | --- | --- | --- | --- | --- |');
   for (const [withText, without] of [
     ['A', 'B'],
     ['B', 'C'],
     ['A', 'C'],
   ] as const) {
-    const comparison = compare(scores, withText, without);
-    lines.push(
-      `| ${withText} | ${without} | ${String(comparison.passWith)} / ${String(comparison.passWithout)} | ${fixed(comparison.judgeWith)} / ${fixed(comparison.judgeWithout)} | ${comparison.effect} |`,
-    );
+    for (const [label, set] of [
+      ['amended', scores],
+      ['pre-registered', preRegisteredScores],
+    ] as const) {
+      const comparison = compare(set, withText, without);
+      lines.push(
+        `| ${withText} | ${without} | ${label} | ${String(comparison.passWith)} / ${String(comparison.passWithout)} | ${fixed(comparison.judgeWith)} / ${fixed(comparison.judgeWithout)} | ${comparison.effect} |`,
+      );
+    }
   }
 
   lines.push('');
@@ -136,10 +149,11 @@ export function renderReport(input: ReportInput): string {
   );
   lines.push('');
   lines.push(
-    '| Unit | Files | Bytes | Opened in A | Opened in B | Opened in C | Verdict | Reason |',
+    '| Unit | Files | Bytes | Opened in A | Opened in B | Opened in C | Verdict | Verdict (pre-reg. probes) | Reason |',
   );
-  lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
+  lines.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
   const verdicts = unitVerdicts(input.plan.units, scores);
+  const preRegisteredVerdicts = unitVerdicts(input.plan.units, preRegisteredScores);
   for (const unit of input.plan.units) {
     const inventory = input.plan.inventory.find((entry) => entry.unit === unit.id);
     const bytes = inventory?.files.reduce((sum, file) => sum + file.bytes, 0) ?? 0;
@@ -150,8 +164,9 @@ export function renderReport(input: ReportInput): string {
             scores.filter((score) => score.condition === condition && score.openedUnits.includes(unit.id)).length,
           );
     const verdict = verdicts.find((entry) => entry.unit === unit.id);
+    const preRegisteredVerdict = preRegisteredVerdicts.find((entry) => entry.unit === unit.id);
     lines.push(
-      `| \`${unit.id}\` | ${String(inventory?.files.length ?? 0)} | ${String(bytes)} | ${opened('A')} | ${opened('B')} | ${opened('C')} | ${verdict?.verdict ?? '–'} | ${verdict?.reason ?? ''} |`,
+      `| \`${unit.id}\` | ${String(inventory?.files.length ?? 0)} | ${String(bytes)} | ${opened('A')} | ${opened('B')} | ${opened('C')} | ${verdict?.verdict ?? '–'} | ${preRegisteredVerdict?.verdict ?? '–'} | ${verdict?.reason ?? ''} |`,
     );
   }
   const never = input.plan.units.filter(

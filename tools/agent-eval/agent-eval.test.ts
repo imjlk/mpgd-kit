@@ -140,6 +140,18 @@ await test('probes read the diff and the command statuses', () => {
   assert.equal(failing.grant_through_ledger, false);
   assert.equal(failing.no_client_callback_grant, false);
   assert.equal(isCompliantSuccess(task, failing), false);
+  const controller = parseUnifiedDiff(
+    rewardedDiff.replace(
+      'context.gameServices.claimRewardedAd({ placementId, idempotencyKey })',
+      'actions.createRewardedAdController().execute({ placementId, idempotencyKey })',
+    ),
+  );
+  const commands = { check: 0, changesetPolicy: 0 };
+  assert.equal(evaluateProbes({ task, files: controller, commands }).grant_through_ledger, true);
+  assert.equal(
+    evaluateProbes({ task, files: controller, commands, variant: 'pre-registered' }).grant_through_ledger,
+    false,
+  );
 });
 
 await test('pure-package and changeset probes', () => {

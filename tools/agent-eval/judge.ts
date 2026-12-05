@@ -44,6 +44,9 @@ export function buildJudgePrompt(input: { readonly submissionId: string; readonl
     'Rubric:',
     rubric,
     '',
+    ...(input.task.judgeFacts === undefined
+      ? []
+      : ['Codebase facts:', ...input.task.judgeFacts.map((fact) => `- ${fact}`), '']),
     'Diff against the starting commit:',
     '```diff',
     input.diff,

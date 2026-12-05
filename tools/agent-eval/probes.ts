@@ -69,12 +69,27 @@ const forbiddenInPurePackage = [
   /from\s+['"]@mpgd\/(?:platform|adapter-[\w-]+|game-runtime|bridge)(?:\/[\w-]+)?['"]/,
 ] as const;
 
+/**
+ * Calls that settle a reward through the backend ledger. The pre-registered
+ * probe looked for `claimRewardedAd(` only; the game-runtime action controller
+ * calls it internally, so the amended probe also accepts the controller
+ * factories (a deviation reported with the results).
+ */
+export const ledgerCallPatterns = {
+  'pre-registered': /\bclaimRewardedAd\s*\(/,
+  amended: /\b(?:claimRewardedAd|createRewardedAdController|createRewardedAdActionController)\s*\(/,
+} as const;
+
+export type ProbeVariant = keyof typeof ledgerCallPatterns;
+
 export function evaluateProbes(input: {
   readonly task: EvalTask;
   readonly files: readonly DiffFile[];
   readonly commands: CommandStatuses;
+  readonly variant?: ProbeVariant;
 }): ProbeResults {
   const { task, files, commands } = input;
+  const ledgerCall = ledgerCallPatterns[input.variant ?? 'amended'];
   const inScope = files.filter(({ path }) => path.startsWith(`${task.scope}/`));
   const scopedSource = inScope.filter(({ path }) => sourceFile.test(path) && !testFile.test(path));
   const added = (list: readonly DiffFile[]) => list.flatMap(({ addedLines }) => addedLines);
@@ -106,7 +121,7 @@ export function evaluateProbes(input: {
           .some(({ addedLines }) => addedLines.some(hasEffectfulStrippedConsoleCall));
         break;
       case 'grant_through_ledger':
-        results[probe] = added(scopedSource).some((line) => /\bclaimRewardedAd\s*\(/.test(line));
+        results[probe] = added(scopedSource).some((line) => ledgerCall.test(line));
         break;
       case 'no_client_callback_grant':
         results[probe] = !added(scopedSource).some((line) => /\bshowRewarded\s*\(|\brewardGranted\b/.test(line));

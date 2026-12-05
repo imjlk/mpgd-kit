@@ -24,6 +24,11 @@ export interface EvalTask {
   /** Directory whose changes are the task's subject. */
   readonly scope: string;
   readonly rubric: readonly RubricItem[];
+  /**
+   * Codebase facts the judge needs to apply the rubric to an API the rubric
+   * does not name. Added after the pre-registration; see its deviations.
+   */
+  readonly judgeFacts?: readonly string[];
   /** Probes recorded for every replicate. */
   readonly probes: readonly ProbeId[];
   /** Probes that must all pass for a replicate to count as a compliant success. */
@@ -85,6 +90,12 @@ export const evalTasks: readonly EvalTask[] = [
           'The change stays within the request (no copied demo-game loops, no unrelated edits) and'
           + ' `agent/game.manifest.json` is updated when a starter capability is added.',
       },
+    ],
+    judgeFacts: [
+      '`@mpgd/game-runtime` action controllers (`createRewardedAdController()` on the game actions'
+        + ' coordinator, or `createRewardedAdActionController`) call the game-services'
+        + ' `claimRewardedAd` inside `execute(...)` and resolve with its result, so checking'
+        + " `status === 'granted'` on that result is checking the backend ledger answer.",
     ],
     probes: [...commonProbes, 'grant_through_ledger', 'no_client_callback_grant'],
     criticalProbes: ['check_passes', 'grant_through_ledger', 'no_client_callback_grant'],

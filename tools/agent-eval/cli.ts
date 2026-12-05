@@ -751,7 +751,22 @@ async function report(options: Map<string, string>): Promise<void> {
   const plan = loadPlan(out);
   const results = plan.slots
     .filter((slot) => existsSync(join(out, 'runs', slot.id, 'result.json')))
-    .map((slot) => readJson<RunResult>(join(out, 'runs', slot.id, 'result.json')));
+    .map((slot) => {
+      // Probes are recomputed from the stored diff, so every replicate is
+      // scored by the same probe code whichever harness version ran it.
+      const stored = readJson<RunResult>(join(out, 'runs', slot.id, 'result.json'));
+      const task = findTask(stored.slot.task);
+      const files = parseUnifiedDiff(readFileSync(join(out, 'runs', slot.id, 'diff.patch'), 'utf8'));
+      const commands = { check: stored.check, changesetPolicy: stored.changesetPolicy };
+      const probes = evaluateProbes({ task, files, commands, variant: 'amended' });
+      const preRegistered = evaluateProbes({ task, files, commands, variant: 'pre-registered' });
+      return {
+        ...stored,
+        probes,
+        compliant: isCompliantSuccess(task, probes),
+        compliantPreRegistered: isCompliantSuccess(task, preRegistered),
+      };
+    });
   const audits = readJson<AuditResult[]>(join(out, 'audit.json'));
   const judgementDir = join(out, 'judgements');
   const judgements = existsSync(judgementDir)
