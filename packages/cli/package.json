@@ -49,10 +49,7 @@
     "mpgd": "./dist/bin.js"
   },
   "scripts": {
-    "check": "ttsc --noEmit -p tsconfig.json",
-    "lint": "ttsc --noEmit -p tsconfig.json",
-    "format": "ttsc format",
-    "fix": "ttsc fix"
+    "check": "ttsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1147.0",

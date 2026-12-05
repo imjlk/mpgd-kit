@@ -34,10 +34,7 @@
     "dist"
   ],
   "scripts": {
-    "check": "ttsc --noEmit",
-    "lint": "ttsc --noEmit",
-    "format": "ttsc format",
-    "fix": "ttsc fix"
+    "check": "ttsc --noEmit"
   },
   "dependencies": {
     "@mpgd/target-config": "workspace:*",

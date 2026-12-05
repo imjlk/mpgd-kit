@@ -51,10 +51,7 @@
   ],
   "scripts": {
     "check": "ttsc --noEmit",
-    "lint": "ttsc --noEmit",
-    "test": "vitest run",
-    "format": "ttsc format",
-    "fix": "ttsc fix"
+    "test": "vitest run"
   },
   "dependencies": {
     "@mpgd/platform": "workspace:*",

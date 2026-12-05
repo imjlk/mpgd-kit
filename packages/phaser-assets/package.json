@@ -103,10 +103,7 @@
   },
   "scripts": {
     "check": "ttsc --noEmit",
-    "lint": "ttsc --noEmit",
     "test": "pnpm build && vitest run && node test/resolution-dist-import.mjs",
-    "format": "ttsc format",
-    "fix": "ttsc fix",
     "build": "cd ../.. && node tools/run-ttsx.mjs tools/package/build-packages.ts @mpgd/phaser-assets"
   },
   "sideEffects": [

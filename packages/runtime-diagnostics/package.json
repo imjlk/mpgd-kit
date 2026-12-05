@@ -42,9 +42,6 @@
   "scripts": {
     "check": "ttsc --noEmit",
     "test": "pnpm build && cd ../.. && node tools/run-ttsx.mjs packages/runtime-diagnostics/src/index.test.ts && node tools/run-ttsx.mjs packages/runtime-diagnostics/src/frame-profiler.test.ts && node packages/runtime-diagnostics/test/dist-import.mjs",
-    "lint": "ttsc --noEmit",
-    "format": "ttsc format",
-    "fix": "ttsc fix",
     "build": "cd ../.. && node tools/run-ttsx.mjs tools/package/build-packages.ts @mpgd/runtime-diagnostics"
   },
   "devDependencies": {

@@ -23,10 +23,7 @@
   "scripts": {
     "build": "cd ../.. && node tools/run-ttsx.mjs tools/package/build-packages.ts @mpgd/adapter-wechat",
     "check": "ttsc --noEmit",
-    "lint": "ttsc --noEmit",
-    "test": "pnpm build && vitest run && node test/dist-import.mjs",
-    "format": "ttsc format",
-    "fix": "ttsc fix"
+    "test": "pnpm build && vitest run && node test/dist-import.mjs"
   },
   "dependencies": {
     "@mpgd/phaser-minigame-runtime": "workspace:*",

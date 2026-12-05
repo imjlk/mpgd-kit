@@ -143,16 +143,33 @@ await test('strip.config.js removes console output only, never assertions', () =
   }
 });
 
-await test('pnpm check runs the lint rules over the packages and the adapters', () => {
+await test('pnpm check, pnpm lint and pnpm fix run the lint rules over the packages and the adapters', () => {
   // The rules apply only where a root project compiles the file: a workspace's
   // own `ttsc --noEmit` script does not load @ttsc/lint.
   const manifest = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')) as {
     readonly scripts: Readonly<Record<string, string>>;
   };
+  const steps = (name: string): string[] => (manifest.scripts[name] ?? '').split(' && ');
   assert.ok(
-    (manifest.scripts['check'] ?? '').split(' && ').includes('ttsc --noEmit -p tsconfig.tools.json'),
+    steps('check').includes('ttsc --noEmit -p tsconfig.tools.json'),
     'pnpm check must compile tsconfig.tools.json',
   );
+  // `pnpm lint` and `pnpm fix` reach the rules only through the same root
+  // project. Handing them to workspace scripts (`pnpm -r lint`) passes code
+  // that pnpm check rejects.
+  for (const [name, command] of [
+    ['lint', 'ttsc --noEmit -p tsconfig.tools.json'],
+    ['fix', 'ttsc fix -p tsconfig.tools.json'],
+  ] as const) {
+    assert.ok(steps(name).includes(command), `pnpm ${name} must run "${command}"`);
+    for (const step of steps(name)) {
+      assert.doesNotMatch(
+        step,
+        /\bpnpm\b.*(?:\s-r\b|--recursive|--filter|--dir|\s-C\b)/,
+        `pnpm ${name} must not delegate to workspace scripts, which load no lint rule`,
+      );
+    }
+  }
   const project = JSON.parse(readFileSync(resolve(repoRoot, 'tsconfig.tools.json'), 'utf8')) as {
     readonly include: readonly string[];
     readonly exclude: readonly string[];

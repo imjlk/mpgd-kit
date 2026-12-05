@@ -29,7 +29,6 @@
   "files": ["dist", "android/build.gradle", "android/src/main"],
   "scripts": {
     "check": "ttsc --noEmit",
-    "lint": "ttsc --noEmit",
     "test": "vitest run"
   },
   "peerDependencies": {
