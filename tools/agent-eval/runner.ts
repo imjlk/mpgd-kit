@@ -121,10 +121,11 @@ export function isolatedEnv(input: {
     GOPATH: join(input.toolchain.goCache, 'path'),
     GOCACHE: join(input.toolchain.goCache, 'build'),
     GOFLAGS: '-modcacherw',
-    npm_config_store_dir: input.toolchain.pnpmStore,
+    // pnpm 11 reads pnpm_config_*, not npm_config_*.
+    pnpm_config_store_dir: input.toolchain.pnpmStore,
     // Copies, not hard links: an install script that rewrites a package file
     // (workerd replaces its binary) must not reach the shared store.
-    npm_config_package_import_method: 'clone-or-copy',
+    pnpm_config_package_import_method: 'clone-or-copy',
     CLAUDE_CONFIG_DIR: join(input.home, '.claude'),
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     DISABLE_AUTOUPDATER: '1',

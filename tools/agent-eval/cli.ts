@@ -245,13 +245,13 @@ async function commitCondition(base: string, condition: ConditionId, files: read
   return commit;
 }
 
-/** The harness's own pnpm store under --out, apart from the user's store. */
 async function resolveToolchain(out: string): Promise<Toolchain> {
   const which = async (tool: string) => (await runChecked('mise', ['which', tool], { cwd: repoRoot, env: hostEnv })).trim();
   const node = await which('node');
   const pnpm = await which('pnpm');
   const go = await which('go');
-  const store = join(out, 'pnpm-store');
+  // The user's store: package files are imported by copy, so install scripts cannot change it.
+  const store = (await runChecked('pnpm', ['store', 'path'], { cwd: repoRoot, env: hostEnv })).trim();
   const claudeBinary = process.env['MPGD_AGENT_EVAL_CLAUDE'] ?? 'claude';
   return {
     pathDirs: [dirname(node), dirname(pnpm), dirname(go)],
