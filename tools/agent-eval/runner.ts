@@ -195,11 +195,23 @@ export async function installDependencies(input: {
   readonly env: Readonly<Record<string, string>>;
   readonly ttscCache?: string;
 }): Promise<void> {
-  await runChecked('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], {
-    cwd: input.checkout,
-    env: input.env,
-    timeoutMs: 30 * 60_000,
-  });
+  // workerd's install script sometimes resolves another workerd version's
+  // binary while pnpm is still linking; a repeated install completes it.
+  for (let attempt = 1; ; attempt += 1) {
+    const install = await run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], {
+      cwd: input.checkout,
+      env: input.env,
+      timeoutMs: 30 * 60_000,
+    });
+    if (install.status === 0) {
+      break;
+    }
+    if (attempt >= 3) {
+      throw new Error(
+        `pnpm install failed ${String(attempt)} times: ${install.stdout.slice(-3000)}`,
+      );
+    }
+  }
   if (input.ttscCache !== undefined && existsSync(input.ttscCache)) {
     // The compiled-plugin cache holds no instructions; cloning it only spares a Go rebuild.
     const target = join(input.checkout, 'node_modules', '.cache', 'ttsc');
