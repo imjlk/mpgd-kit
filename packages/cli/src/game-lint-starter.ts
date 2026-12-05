@@ -72,7 +72,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function assertOwnedFile(file: string): void {
-  if (existsSync(file) && !lstatSync(file).isFile()) {
+  // lstat reads the link itself, so a link whose target is missing is seen too:
+  // writing through it would create a file outside the game.
+  const stats = lstatSync(file, { throwIfNoEntry: false });
+  if (stats !== undefined && !stats.isFile()) {
     throw new Error(`Expected a regular file, not a link or a directory: ${file}`);
   }
 }

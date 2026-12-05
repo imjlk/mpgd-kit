@@ -92,6 +92,20 @@ assert.deepEqual(
   ['14:./real'],
 );
 
+// A `/` after a condition starts a regular expression; after a call it divides.
+assert.deepEqual(
+  specifiers(
+    [
+      "if (enabled) /import('@capacitor\\/core')/.test(text);",
+      "while (more) /require('@devvit\\/web')/u.exec(text);",
+      "for await (const item of items) /from '@verse8\\/ads'/u.test(item);",
+      "const ratio = scale(total) / 2; const sdk = import('@capacitor/app'); const half = 1 / 2;",
+      "const odd = flow.if(ready) / 2; const other = require('@capacitor/core'); const rest = 4 / 2;",
+    ].join('\n'),
+  ),
+  ['4:@capacitor/app', '5:@capacitor/core'],
+);
+
 // An unterminated string does not hide the lines after it.
 assert.deepEqual(specifiers("const broken = 'oops\nimport '@capacitor/core';"), [
   '2:@capacitor/core',

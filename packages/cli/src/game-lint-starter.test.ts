@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -73,6 +73,15 @@ try {
   symlinkSync(outside, configFile);
   assert.throws(() => setUpGameLint(fixtureRoot), /Expected a regular file/u);
   assert.equal(readFileSync(outside, 'utf8'), 'export default {};\n');
+
+  // So is a link whose target does not exist: nothing is created or changed.
+  rmSync(configFile);
+  const missing = path.join(fixtureRoot, 'missing.ts');
+  symlinkSync(missing, configFile);
+  writeManifest({ name: 'game', devDependencies: { ttsc: '0.37.2' } });
+  assert.throws(() => setUpGameLint(fixtureRoot), /Expected a regular file/u);
+  assert.equal(existsSync(missing), false);
+  assert.deepEqual(readManifest().devDependencies, { ttsc: '0.37.2' });
 } finally {
   rmSync(fixtureRoot, { recursive: true, force: true });
 }

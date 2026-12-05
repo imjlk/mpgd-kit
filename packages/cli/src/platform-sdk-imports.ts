@@ -56,6 +56,10 @@ const wordsBeforeExpression = new Set([
   'yield',
   'await',
 ]);
+/** The `)` that closes the condition of one of these is followed by a statement. */
+const wordsBeforeCondition = new Set(['if', 'while', 'for', 'with']);
+/** The token for such a `)`: unlike a plain `)`, it is not the end of an operand. */
+const conditionEnd = ')condition';
 
 /**
  * Lists the module specifiers a source file imports: `import`/`export ... from`,
@@ -82,6 +86,8 @@ export function listModuleSpecifiers(source: string): ModuleSpecifier[] {
   };
   // One entry per open template literal: how many `{` its current `${` holds open.
   const templateBraces: number[] = [];
+  // One entry per open `(`: whether it holds the condition of an if, while, for or with.
+  const conditionParentheses: boolean[] = [];
   let braces = 0;
   let inTemplate = false;
   let line = 1;
@@ -225,8 +231,15 @@ export function listModuleSpecifiers(source: string): ModuleSpecifier[] {
           continue;
         }
         braces = Math.max(0, braces - 1);
+      } else if (character === '(') {
+        const [, second, last] = tokens;
+        conditionParentheses.push(
+          (wordsBeforeCondition.has(last) && second !== '.')
+            || (last === 'await' && second === 'for'),
+        );
       }
-      push(character);
+      // After `if (ready)` a `/` starts a regular expression; after `scale(total)` it divides.
+      push(character === ')' && conditionParentheses.pop() === true ? conditionEnd : character);
       index += 1;
     }
   }
