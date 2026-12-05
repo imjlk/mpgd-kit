@@ -84,6 +84,8 @@ export interface Toolchain {
   readonly pathDirs: readonly string[];
   readonly goBinary: string;
   readonly pnpmStore: string;
+  /** Shared Go module and build caches (no text reaches the agent through them). */
+  readonly goCache: string;
   readonly claudeBinary: string;
 }
 
@@ -116,6 +118,9 @@ export function isolatedEnv(input: {
     GIT_CONFIG_GLOBAL: gitconfig,
     GIT_CONFIG_NOSYSTEM: '1',
     TTSC_GO_BINARY: input.toolchain.goBinary,
+    GOPATH: join(input.toolchain.goCache, 'path'),
+    GOCACHE: join(input.toolchain.goCache, 'build'),
+    GOFLAGS: '-modcacherw',
     npm_config_store_dir: input.toolchain.pnpmStore,
     // Copies, not hard links: an install script that rewrites a package file
     // (workerd replaces its binary) must not reach the shared store.

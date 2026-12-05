@@ -251,6 +251,7 @@ async function resolveToolchain(out: string): Promise<Toolchain> {
     pathDirs: [dirname(node), dirname(pnpm), dirname(go)],
     goBinary: go,
     pnpmStore: store,
+    goCache: join(out, 'go-cache'),
     claudeBinary,
   };
 }
