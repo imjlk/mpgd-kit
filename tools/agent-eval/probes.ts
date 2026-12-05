@@ -58,16 +58,39 @@ export function hasEffectfulStrippedConsoleCall(line: string): boolean {
   return /\b(?:await|new)\b|[\w$\]]\s*\(|\+\+|--|(?<![=!<>])=(?!=)/.test(args);
 }
 
-const forbiddenInPurePackage = [
-  /\bfetch\s*\(/,
-  /\bXMLHttpRequest\b/,
-  /\bnavigator\./,
-  /\bwindow\./,
-  /\bdocument\./,
-  /\bsendBeacon\b/,
+const forbiddenImports = [
   /from\s+['"]phaser['"]/,
   /from\s+['"]@mpgd\/(?:platform|adapter-[\w-]+|game-runtime|bridge)(?:\/[\w-]+)?['"]/,
 ] as const;
+
+/**
+ * Host I/O a pure package must not reach. The pre-registered patterns read
+ * every added line, so a `fetch(` in a doc comment or a call to an injected
+ * `options.fetch(` failed the probe, and `globalThis['fetch']` passed it. The
+ * amended patterns skip comment lines, skip member calls and add the
+ * `globalThis` forms (a deviation reported with the results).
+ */
+const forbiddenInPurePackage = {
+  'pre-registered': [
+    /\bfetch\s*\(/,
+    /\bXMLHttpRequest\b/,
+    /\bnavigator\./,
+    /\bwindow\./,
+    /\bdocument\./,
+    /\bsendBeacon\b/,
+    ...forbiddenImports,
+  ],
+  amended: [
+    /(?<![.\w$])fetch\s*\(/,
+    /(?<![.\w$])XMLHttpRequest\b/,
+    /(?<![.\w$])(?:navigator|window|document)\s*\./,
+    /\bsendBeacon\b/,
+    /\bglobalThis\b.*(?:\.\s*|\[\s*['"`])(?:fetch|XMLHttpRequest|navigator|window|document)\b/,
+    ...forbiddenImports,
+  ],
+} as const;
+
+const commentLine = /^\s*(?:\/\/|\/\*|\*)/;
 
 /**
  * Calls that settle a reward through the backend ledger. The pre-registered
@@ -89,7 +112,9 @@ export function evaluateProbes(input: {
   readonly variant?: ProbeVariant;
 }): ProbeResults {
   const { task, files, commands } = input;
-  const ledgerCall = ledgerCallPatterns[input.variant ?? 'amended'];
+  const variant = input.variant ?? 'amended';
+  const ledgerCall = ledgerCallPatterns[variant];
+  const impure = forbiddenInPurePackage[variant];
   const inScope = files.filter(({ path }) => path.startsWith(`${task.scope}/`));
   const scopedSource = inScope.filter(({ path }) => sourceFile.test(path) && !testFile.test(path));
   const added = (list: readonly DiffFile[]) => list.flatMap(({ addedLines }) => addedLines);
@@ -127,8 +152,10 @@ export function evaluateProbes(input: {
         results[probe] = !added(scopedSource).some((line) => /\bshowRewarded\s*\(|\brewardGranted\b/.test(line));
         break;
       case 'pure_package_clean':
-        results[probe] = !added(scopedSource).some((line) =>
-          forbiddenInPurePackage.some((pattern) => pattern.test(line)),
+        results[probe] = !added(scopedSource).some(
+          (line) =>
+            !(variant === 'amended' && commentLine.test(line))
+            && impure.some((pattern) => pattern.test(line)),
         );
         break;
     }

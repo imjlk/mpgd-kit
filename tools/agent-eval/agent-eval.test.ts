@@ -169,6 +169,21 @@ await test('pure-package and changeset probes', () => {
   const results = evaluateProbes({ task, files: parseUnifiedDiff(diff), commands: { check: 0, changesetPolicy: 0 } });
   assert.equal(results.pure_package_clean, false);
   assert.equal(results.changeset_added, true);
+  const pureCheck = (lines: string[], variant: 'amended' | 'pre-registered' = 'amended') =>
+    evaluateProbes({
+      task,
+      files: parseUnifiedDiff(
+        ['diff --git a/packages/analytics/src/http.ts b/packages/analytics/src/http.ts', ...lines.map((line) => `+${line}`)].join('\n'),
+      ),
+      commands: { check: 0, changesetPolicy: 0 },
+      variant,
+    }).pure_package_clean;
+  const injected = ['   * passes it in: `fetch: (url, init) => fetch(url, init)`.', '  await input.fetch(url, init);'];
+  assert.equal(pureCheck(injected), true);
+  assert.equal(pureCheck(injected, 'pre-registered'), false);
+  assert.equal(pureCheck(["  const send = (globalThis as Record<string, unknown>)['fetch'];"]), false);
+  assert.equal(pureCheck(['  const sendRequest = input.fetch ?? globalThis.fetch;']), false);
+  assert.equal(pureCheck(['  navigator.sendBeacon(url, body);']), false);
 });
 
 await test('effectful console.log arguments are detected', () => {
