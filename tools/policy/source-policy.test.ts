@@ -136,6 +136,13 @@ await test('the stripped-call lint rule covers every call strip.config.js remove
   assert.deepEqual([...strippedCalls], stripConfig.calls);
 });
 
+await test('strip.config.js removes console output only, never assertions', () => {
+  // A stripped call disappears from emitted code, tests included.
+  for (const call of stripConfig.calls) {
+    assert.match(call, /^console\.(?:log|debug|trace)$/);
+  }
+});
+
 await test('pnpm check runs the lint rules over the packages and the adapters', () => {
   // The rules apply only where a root project compiles the file: a workspace's
   // own `ttsc --noEmit` script does not load @ttsc/lint.

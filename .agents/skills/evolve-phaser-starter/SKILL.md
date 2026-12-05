@@ -17,15 +17,12 @@ Use this skill when changing `examples/phaser-starter`.
    - `src/platform` owns `PlatformGateway`, target config, and game-services wiring.
    - `agent/` owns agent-facing brief, manifest, and acceptance notes.
 
-3. Keep platform APIs behind `PlatformGateway`.
-   - No direct Capacitor, Apps in Toss, StoreKit, Play Billing, Devvit, or ad SDK imports in scenes.
-
-4. Update the agent manifest when changing starter capabilities.
+3. Update the agent manifest when changing starter capabilities.
    - `examples/phaser-starter/agent/game.manifest.json`
    - `examples/phaser-starter/agent/brief.template.md`
    - `examples/phaser-starter/agent/acceptance.md`
 
-5. Validate.
+4. Validate.
    - `pnpm validate:starter-workflow`
    - `pnpm --dir examples/phaser-starter check`
    - `pnpm --dir examples/phaser-starter build`
