@@ -176,6 +176,7 @@ const transcript = [
         { type: 'tool_use', name: 'Read', input: { file_path: '/runs/r1/repo/examples/phaser-starter/AGENTS.md' } },
         { type: 'tool_use', name: 'Bash', input: { command: 'cat /Users/me/src/kit/AGENTS.md && ls /runs/r1/repo' } },
         { type: 'tool_use', name: 'Skill', input: { skill: 'evolve-phaser-starter' } },
+        { type: 'tool_use', name: 'Edit', input: { file_path: '/runs/r1/repo/examples/lite-starter/src/main.ts' } },
         { type: 'text', text: 'Done.' },
       ],
     },
@@ -186,13 +187,15 @@ const transcript = [
 
 await test('transcript audit finds opened units, outside paths and leaked text', () => {
   const summary = parseTranscript(transcript);
-  assert.equal(summary.toolUses.length, 3);
+  assert.equal(summary.toolUses.length, 4);
   const units = {
     'example:phaser-starter': ['examples/phaser-starter/AGENTS.md'],
     'skill:evolve-phaser-starter': ['.agents/skills/evolve-phaser-starter/'],
     'skill:create-game-block': ['.agents/skills/create-game-block/'],
+    'example:lite-starter': ['examples/lite-starter/AGENTS.md'],
   };
   assert.deepEqual(openedUnits(summary, '/runs/r1/repo', units), [
+    'example:lite-starter',
     'example:phaser-starter',
     'skill:evolve-phaser-starter',
   ]);

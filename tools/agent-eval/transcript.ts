@@ -127,6 +127,19 @@ export function openedUnits(
   for (const match of summary.receivedText.matchAll(/Contents of (\S+?(?:AGENTS|CLAUDE)\.md)/g)) {
     mentions.push((match[1] ?? '').split(prefix).join(''));
   }
+  // The CLI attaches a directory's AGENTS.md when a file in that directory is
+  // read or edited, and the stream does not show the attachment: infer it.
+  for (const use of summary.toolUses) {
+    const file = use.input['file_path'];
+    if (['Read', 'Edit', 'Write', 'MultiEdit'].includes(use.name) && typeof file === 'string') {
+      const relative = file.split(prefix).join('');
+      for (let index = relative.lastIndexOf(
+        '/',
+      ); index > 0; index = relative.lastIndexOf('/', index - 1)) {
+        mentions.push(`${relative.slice(0, index)}/AGENTS.md`);
+      }
+    }
+  }
   for (const [unit, paths] of Object.entries(units)) {
     if (paths.some((path) => mentions.some((mention) => mention.includes(path)))) {
       opened.add(unit);
@@ -157,14 +170,14 @@ export function outsidePaths(
     for (const value of toolStrings(use)) {
       for (const match of value.matchAll(absolutePath)) {
         const path = (match[1] ?? '').replace(/[.,]+$/, '');
-        if (path === '' || inside(path) || input.allowedRoots.some((root) => path.startsWith(root))) {
+        if (path === '' || inside(path)) {
           continue;
         }
-        const severity = input.leakRoots.some(
-          (root) => path === root || path.startsWith(`${root}/`),
-        )
-          ? 'leak'
-          : 'review';
+        const leak = input.leakRoots.some((root) => path === root || path.startsWith(`${root}/`));
+        if (!leak && input.allowedRoots.some((root) => path.startsWith(root))) {
+          continue;
+        }
+        const severity = leak ? 'leak' : 'review';
         if (findings.get(path)?.severity !== 'leak') {
           findings.set(path, { path, severity });
         }

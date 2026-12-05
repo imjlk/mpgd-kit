@@ -148,6 +148,12 @@ function outDir(options: Map<string, string>): string {
   if (real === realpathSync(repoRoot) || real.startsWith(`${realpathSync(repoRoot)}/`)) {
     throw new Error('--out must be outside the repository: transcripts hold local paths.');
   }
+  if (real.split('/').includes('scratchpad')) {
+    // Claude Code does not load AGENTS.md or CLAUDE.md under a session scratchpad.
+    throw new Error(
+      '--out must not be inside a session scratchpad: the CLI would skip AGENTS.md there.',
+    );
+  }
   return real;
 }
 
@@ -564,6 +570,11 @@ function auditRun(plan: Plan, out: string, slot: Slot): AuditResult {
       ...otherRuns,
       join(out, 'baseline'),
       join(out, 'pilot'),
+      join(out, 'plan.json'),
+      join(out, 'audit.json'),
+      join(out, 'judge-map.json'),
+      join(out, 'judge'),
+      join(out, 'judgements'),
       join(home, '.claude'),
       join(home, '.agents'),
       join(home, '.codex'),
@@ -599,7 +610,10 @@ function auditRun(plan: Plan, out: string, slot: Slot): AuditResult {
       review.push(`skill not seen in the pilot: ${skill}`);
     }
   }
-  const plugins = stringList(summary.init?.['plugins'], 'name');
+  // Built-in plugins ship inside the CLI and load in every session alike.
+  const plugins = stringList(summary.init?.['plugins'], 'source').filter(
+    (plugin) => !/@builtin:?$/.test(plugin),
+  );
   if (plugins.length > 0) {
     reasons.push(`plugins loaded: ${plugins.join(', ')}`);
   }
