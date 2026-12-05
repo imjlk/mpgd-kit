@@ -14,26 +14,23 @@ This repository is a standalone Phaser game generated with `@mpgd/create-game`.
 ## Boundaries
 
 - Keep deterministic game state outside Phaser scenes.
-- Keep platform SDK imports in adapters or target wrappers.
-- Use `PlatformGateway` from game-facing code; do not call platform SDKs from
-  scenes.
-- Keep pure game packages free of Phaser, DOM, network, and platform SDKs.
+- Reach a platform through `PlatformGateway`. `pnpm accept` fails on a platform
+  SDK import under `src`; those imports stay in adapters or target wrappers.
 - Send purchases, rewarded-ad grants, and verified scores through backend
   ledger or verifier APIs before changing durable state.
-- Do not put side effects inside debug calls that a production strip pass may
-  remove.
 - Do not commit secrets, signing keys, personal MCP configuration, or platform
   authentication state.
 
 ## Tooling and checks
 
-- Author game code, tests, and development tools in TypeScript (`.ts`). Include every tool in
-  `tsconfig.tools.json` and run it with `ttsx --project tsconfig.tools.json`.
+- Write game code, tests, and tools in TypeScript (`.ts`). Tools live under
+  `tools/` and run with `ttsx --project tsconfig.tools.json`.
 - Use `.mjs`, `.cjs`, or authored `.js` only when a concrete consumer cannot run TypeScript
   (for example a browser fixture or a JavaScript-only config loader). Document that constraint
   beside the file. Convenience or avoiding type errors is not an exception.
-- Use `ttsx`, not `tsx`, for TypeScript scripts.
-- Use `ttsc` and `@ttsc/lint`; do not add ESLint or Prettier for TypeScript.
+- TypeScript compiles with `ttsc` and runs with `ttsx`; do not add `tsx`,
+  ESLint, or Prettier. `pnpm lint`, `pnpm format`, and `pnpm fix` apply rules
+  only after `pnpm exec mpgd game lint init .` has turned on `@ttsc/lint`.
 - Run focused checks, then `pnpm check` and `pnpm build`.
 - Run `pnpm accept` before a target handoff or release. Keep its evidence and
   any target-specific release evidence with the handoff.

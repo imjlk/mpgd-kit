@@ -18,7 +18,14 @@ JSON as `unknown`, narrow it at the boundary, and use concrete internal contract
 
 Generated Phaser and Lite games have a `tsconfig.tools.json` selecting
 `tools/**/*.ts`. Their `check`, `lint`, `format`, and `fix` commands include both
-the game and tools projects. `pnpm accept` executes the typed acceptance entry
+the game and tools projects. A generated game does not install `@ttsc/lint`, so
+`lint`, `format`, and `fix` apply no rules until `mpgd game lint init <game>`
+declares the package at the game's `ttsc` version and writes a starter
+`lint.config.ts`. Lint is opt-in because ttsc builds the plugin from Go source
+in each game: a first run measured about four minutes and 1.7 GB of cache on a
+loaded machine. `pnpm test:template-tools` runs that command in both templates
+and lints them through the kit's plugin cache (`TTSC_CACHE_DIR`), so the test
+builds no second copy. `pnpm accept` executes the typed acceptance entry
 through that project with no authored JavaScript bootstrap. ttsx 0.32.1 and
 later (the pin is 0.37.2) forward terminal flags such as `--help` after the
 entry; the old 0.30.4 runner intercepted them even after `--`. Keep the argument-forwarding regression

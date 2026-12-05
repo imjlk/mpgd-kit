@@ -90,6 +90,8 @@ import {
 } from './notifications-starter.js';
 import { applyKitUpgrade, planKitUpgrade } from './kit-upgrade.js';
 import { checkDevvitSdk } from './devvit-sdk-check.js';
+import { gameLintConfigFile, setUpGameLint } from './game-lint-starter.js';
+import { describePlatformSdkImports, findPlatformSdkImports } from './platform-sdk-imports.js';
 import { applyToolingMigration, planToolingMigration } from './tooling-migration.js';
 import { runMicrosoftStoreSubmissionPreflight } from './microsoft-store-submission.js';
 import {
@@ -628,6 +630,7 @@ const allMatrixTargetOrder = [
 const supportedVariants = ['wrapper', 'sync', 'simulator', 'archive'] as const;
 const acceptanceStepIds = {
   check: 'check',
+  sdkImports: 'sdk-imports',
   test: 'test',
   build: 'build',
   graph: 'graph-preflight',
@@ -1933,6 +1936,11 @@ const gameCommand = defineI18n({
           required: false,
           description: 'Skip the game-owned test package script.',
         },
+        'skip-sdk-imports': {
+          type: 'boolean',
+          required: false,
+          description: 'Skip the check that game code under src imports no platform SDK.',
+        },
         'skip-graph': {
           type: 'boolean',
           required: false,
@@ -1994,6 +2002,7 @@ const gameCommand = defineI18n({
           ...(reportDir === undefined ? {} : { reportDir }),
           ...(kitPath === undefined ? {} : { kitPath }),
           timeoutMs,
+          skipSdkImports: ctx.values['skip-sdk-imports'] === true,
           skipTest: ctx.values['skip-test'] === true,
           skipGraph: ctx.values['skip-graph'] === true,
           skipPlaytest: ctx.values['skip-playtest'] === true,
@@ -2082,6 +2091,64 @@ const gameCommand = defineI18n({
         console.info('Not a release target, deployment artifact, PWA, or store-submission package.');
       },
     }),
+    lint: defineI18n({
+      name: 'lint',
+      description: 'Turn on @ttsc/lint in a generated game.',
+      resource: commandResource({
+        en: 'Turn on @ttsc/lint in a generated game.',
+        ko: '생성된 게임에 @ttsc/lint를 켭니다.',
+      }),
+      subCommands: {
+        init: defineI18n({
+          name: 'init',
+          description:
+            "Declare @ttsc/lint at the game's ttsc version and write a starter lint.config.ts.",
+          resource: commandResource(
+            {
+              en: "Declare @ttsc/lint at the game's ttsc version and write a starter lint.config.ts.",
+              ko: '@ttsc/lint를 게임의 ttsc 버전으로 선언하고 기본 lint.config.ts를 만듭니다.',
+            },
+            {
+              game: {
+                en: 'Game root containing package.json.',
+                ko: 'package.json이 있는 게임 루트.',
+              },
+            },
+          ),
+          args: {
+            game: {
+              type: 'positional',
+              required: true,
+              description: 'Game root containing package.json.',
+            },
+          },
+          run: (ctx) => {
+            const positionals = readLocalPositionals(ctx.positionals, ['game', 'lint', 'init']);
+            const result = setUpGameLint(readRequiredPositional(positionals, 0, 'game'));
+
+            console.info(
+              result.addedDependency
+                ? `Added @ttsc/lint@${result.lintVersion} to devDependencies.`
+                : `Kept the declared @ttsc/lint@${result.lintVersion}.`,
+            );
+            console.info(
+              result.wroteConfig
+                ? `Wrote ${gameLintConfigFile}.`
+                : `Kept the existing ${gameLintConfigFile}.`,
+            );
+            console.info(
+              'Next: install dependencies, then run "pnpm format" and "pnpm check". The first run '
+                + 'builds the lint plugin from Go source, which can take several minutes. A "go" '
+                + 'shim on PATH with no version selected stops that build: select Go 1.27 or later '
+                + 'or set TTSC_GO_BINARY.',
+            );
+          },
+        }),
+      },
+      run: () => {
+        console.info('Use "mpgd game lint init <game>".');
+      },
+    }),
     icons: defineI18n({
       name: 'icons',
       description: 'Generate and verify target app icons from the game brand source.',
@@ -2149,7 +2216,7 @@ const gameCommand = defineI18n({
   },
   run: () => {
     console.info(
-      'Use "mpgd game create <directory>", "mpgd game accept <game>", "mpgd game offline-playtest <game>", or "mpgd game icons generate <game>".',
+      'Use "mpgd game create <directory>", "mpgd game accept <game>", "mpgd game offline-playtest <game>", "mpgd game lint init <game>", or "mpgd game icons generate <game>".',
     );
   },
 });
@@ -2186,6 +2253,7 @@ interface AcceptGameInput {
   readonly reportDir?: string;
   readonly kitPath?: string;
   readonly timeoutMs: number;
+  readonly skipSdkImports: boolean;
   readonly skipTest: boolean;
   readonly skipGraph: boolean;
   readonly skipPlaytest: boolean;
@@ -2234,6 +2302,22 @@ function acceptGame(input: AcceptGameInput): void {
       scripts: gamePackage.scripts,
       required: true,
     }),
+    input.skipSdkImports
+      ? skippedAcceptanceStep(
+          acceptanceStepIds.sdkImports,
+          'Platform SDK imports',
+          'Disabled by --skip-sdk-imports.',
+        )
+      : {
+          id: acceptanceStepIds.sdkImports,
+          label: 'Platform SDK imports',
+          run: () => {
+            const imports = findPlatformSdkImports(gameRoot);
+            return imports.length === 0
+              ? { exitCode: 0 }
+              : { exitCode: 1, detail: describePlatformSdkImports(imports) };
+          },
+        },
     packageScriptAcceptanceStep({
       id: acceptanceStepIds.test,
       label: 'Game tests',
@@ -2364,6 +2448,7 @@ function acceptGame(input: AcceptGameInput): void {
       ...(input.performance ? { performance: true, performanceScript: input.performanceScript,
         performanceBudget: input.performanceBudget } : {}),
       skipTest: input.skipTest,
+      skipSdkImports: input.skipSdkImports,
       skipGraph: input.skipGraph,
       skipPlaytest: input.skipPlaytest,
       skipGameplayE2E: input.skipGameplayE2E,
@@ -4093,6 +4178,9 @@ const kitCommand = defineI18n({
           }
           for (const advisory of plan.targetAdvisories) {
             console.info('Target advisory [' + advisory.target + ']: ' + advisory.message);
+          }
+          for (const advisory of plan.gameAdvisories) {
+            console.info('Game advisory: ' + advisory.message);
           }
           for (const blocker of plan.blockers) {
             console.error('Blocked: ' + blocker);

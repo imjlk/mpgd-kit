@@ -15,6 +15,10 @@ import { promisify } from 'node:util';
 import { compare, intersects, minVersion, satisfies, valid, validRange } from 'semver';
 
 import {
+  inspectKitUpgradeGameReadiness,
+  type KitUpgradeGameAdvisory,
+} from './kit-upgrade-game-readiness.js';
+import {
   inspectKitUpgradeTargetReadiness,
   type KitUpgradeTargetAdvisory,
 } from './kit-upgrade-target-readiness.js';
@@ -44,6 +48,8 @@ export interface KitUpgradePlan {
   readonly blockers: readonly string[];
   readonly notes: readonly string[];
   readonly targetAdvisories: readonly KitUpgradeTargetAdvisory[];
+  /** What the current CLI checks or offers that the game may not be ready for. */
+  readonly gameAdvisories: readonly KitUpgradeGameAdvisory[];
   readonly manifestDigests: Readonly<Record<string, string>>;
   readonly targetConfigDigest: { readonly file: string; readonly sha256: string | null };
   readonly lockfileDigests: Readonly<Record<string, string>>;
@@ -191,6 +197,7 @@ export async function planKitUpgrade(
     blockers,
     notes: [...new Set(notes)],
     targetAdvisories,
+    gameAdvisories: inspectKitUpgradeGameReadiness(gameRoot),
     manifestDigests,
     targetConfigDigest,
     lockfileDigests,

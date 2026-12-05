@@ -10,10 +10,8 @@ This is a Canvas2D game generated with the mpgd lite template.
 
 ## Boundaries
 
-- Keep deterministic rules in `src/game`; rendering and input belong in `src/lite`.
-- Use `@mpgd/lite-shell` and Canvas2D. Keep the lite template free of Phaser.
-- Put platform SDK imports in adapters or target wrappers; use `PlatformGateway` from game code.
-- Keep pure game packages free of DOM, network calls, and SDK imports.
+- Keep deterministic rules in `src/game`; rendering and input belong in `src/lite`, on `@mpgd/lite-shell` and Canvas2D.
+- Use `PlatformGateway` from game code. `pnpm accept` fails on a platform SDK import under `src`; those imports stay in adapters or target wrappers.
 - Purchases and rewarded-ad callbacks are evidence; backend ledger grants precede durable state changes.
 - Create one game runtime above renderer lifetimes. Renderer disposal must not release another owner's native presentation or audio.
 - Keep safe-area geometry reserved once and preserve native scrolling in Devvit inline mode.
@@ -21,12 +19,14 @@ This is a Canvas2D game generated with the mpgd lite template.
 
 ## Tooling and checks
 
-- Author game code, tests, and development tools in TypeScript (`.ts`). Include every tool in
-  `tsconfig.tools.json` and run it with `ttsx --project tsconfig.tools.json`.
+- Write game code, tests, and tools in TypeScript (`.ts`). Tools live under `tools/` and run
+  with `ttsx --project tsconfig.tools.json`.
 - Use `.mjs`, `.cjs`, or authored `.js` only when a concrete consumer cannot run TypeScript
   (for example a browser fixture or a JavaScript-only config loader). Document that constraint
   beside the file. Convenience or avoiding type errors is not an exception.
-- Use `ttsx`, `ttsc`, and `@ttsc/lint`; do not add `tsx`, ESLint, or Prettier.
+- TypeScript compiles with `ttsc` and runs with `ttsx`; do not add `tsx`, ESLint, or Prettier.
+  `pnpm lint`, `pnpm format`, and `pnpm fix` apply rules only after `pnpm exec mpgd game lint init .`
+  has turned on `@ttsc/lint`.
 - Run focused checks, then `pnpm check` and `pnpm build`.
 - Run `pnpm accept` for a target handoff; preserve its generated evidence.
 - Keep the manifest, brief, and acceptance guidance aligned with material changes.

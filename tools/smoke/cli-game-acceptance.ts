@@ -330,8 +330,62 @@ try {
   const gameplayE2EStep = cliReport.steps.find((step) => step.id === 'gameplay-e2e');
 
   assert.equal(cliReport.status, 'passed');
-  assert.equal(cliReport.steps.length, 8);
+  assert.equal(cliReport.steps.length, 9);
+  assert.deepEqual(
+    cliReport.steps.slice(0, 2).map((step) => [step.id, step.status, step.command]),
+    [
+      ['check', 'passed', process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'],
+      ['sdk-imports', 'passed', null],
+    ],
+  );
   assert.equal(gameplayE2EStep?.status, 'passed');
+
+  // Game code that imports a platform SDK fails acceptance before the build.
+  const sdkImportArgs = [
+    'game',
+    'accept',
+    cliGameRoot,
+    '--kit-path',
+    process.cwd(),
+    '--report-dir',
+    'sdk-imports-handoff',
+    '--targets',
+    'web',
+    '--skip-test',
+    '--skip-graph',
+    '--skip-playtest',
+    '--skip-target-build',
+    '--skip-target-smoke',
+  ];
+  mkdirSync(path.join(cliGameRoot, 'src/scenes'), { recursive: true });
+  writeFileSync(
+    path.join(cliGameRoot, 'src/scenes/PlayScene.ts'),
+    "// import '@devvit/web/client';\nimport { App } from '@capacitor/app';\n\nexport { App };\n",
+  );
+  await assert.rejects(runMpgdCli(sdkImportArgs), /Game acceptance failed/u);
+  const sdkImportReport = JSON.parse(
+    readFileSync(path.join(cliGameRoot, 'sdk-imports-handoff/acceptance-report.json'), 'utf8'),
+  ) as GameAcceptanceReport;
+  assert.equal(sdkImportReport.status, 'failed');
+  assert.deepEqual(
+    sdkImportReport.steps.map((step) => step.status),
+    ['passed', 'failed', ...Array.from({ length: 7 }, () => 'skipped')],
+  );
+  assert.match(
+    sdkImportReport.steps[1]?.detail ?? '',
+    /^1 platform SDK import in game code:\nsrc\/scenes\/PlayScene\.ts:2 imports "@capacitor\/app"\n.*PlatformGateway/u,
+  );
+  assert.match(
+    readFileSync(path.join(cliGameRoot, 'sdk-imports-handoff/acceptance-report.md'), 'utf8'),
+    /Platform SDK imports \| failed/u,
+  );
+  await runMpgdCli([...sdkImportArgs, '--skip-sdk-imports']);
+  const skippedSdkImportReport = JSON.parse(
+    readFileSync(path.join(cliGameRoot, 'sdk-imports-handoff/acceptance-report.json'), 'utf8'),
+  ) as GameAcceptanceReport;
+  assert.equal(skippedSdkImportReport.status, 'passed');
+  assert.equal(skippedSdkImportReport.steps[1]?.detail, 'Disabled by --skip-sdk-imports.');
+  rmSync(path.join(cliGameRoot, 'src'), { recursive: true });
   assert.equal(cliReport.evidence.gameplayE2E?.found, true);
   assert.equal(cliReport.evidence.gameplayE2E?.validationError, null);
   const validGameplayEvidence = expectRecordValue(

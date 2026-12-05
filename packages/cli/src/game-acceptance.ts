@@ -52,6 +52,11 @@ export interface GameAcceptanceStep {
   readonly command?: string;
   readonly args?: readonly string[];
   readonly cwd?: string;
+  /**
+   * A check that runs inside this process instead of a command. Its result is
+   * reported with a null command and cwd.
+   */
+  readonly run?: () => GameAcceptanceCommandResult;
   readonly skipReason?: string;
 }
 
@@ -228,6 +233,41 @@ export function runGameAcceptance(input: RunGameAcceptanceInput): RunGameAccepta
     if (step.skipReason !== undefined) {
       log(`[mpgd:accept] skipped ${step.label}: ${step.skipReason}`);
       results.push(skippedStepResult(step, now(), step.skipReason));
+      continue;
+    }
+
+    if (step.run !== undefined) {
+      const stepStartedAtMs = now();
+
+      log(`[mpgd:accept] ${step.label}`);
+
+      let runResult: GameAcceptanceCommandResult;
+
+      try {
+        runResult = step.run();
+      } catch (error) {
+        runResult = { exitCode: 1, detail: formatError(error) };
+      }
+
+      const status = runResult.exitCode === 0 ? 'passed' : 'failed';
+
+      if (status === 'failed' && runResult.detail !== undefined) {
+        log(runResult.detail);
+      }
+
+      results.push({
+        id: step.id,
+        label: step.label,
+        command: null,
+        args: [],
+        cwd: null,
+        status,
+        exitCode: runResult.exitCode,
+        startedAt: new Date(stepStartedAtMs).toISOString(),
+        durationMs: Math.max(0, now() - stepStartedAtMs),
+        detail: runResult.detail ?? null,
+      });
+      failed = status === 'failed';
       continue;
     }
 

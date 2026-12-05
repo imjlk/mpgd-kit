@@ -114,9 +114,11 @@ The starter wires `PlatformGateway`, target-config/effective-config, i18n, asset
 manifest loading, and optional game-services client creation without copying the
 demo game's score/coin loop.
 
-`mpgd game accept` provides one reusable handoff gate for game check, optional
-test and browser `playtest` scripts, game build, ttsc graph preflight, the target
-build/smoke matrix, and an optional target `gameplay:e2e` script. It writes both
+`mpgd game accept` provides one reusable handoff gate for game check, a scan
+that fails on a platform SDK import under the game's `src` (`--skip-sdk-imports`
+turns it off), optional test and browser `playtest` scripts, game build, ttsc
+graph preflight, the target build/smoke matrix, and an optional target
+`gameplay:e2e` script. It writes both
 JSON and Markdown reports under `artifacts/acceptance` by default. Games keep
 state inspection and platform automation in their own package; the CLI validates
 the shared manifest plan and attaches hashed gameplay evidence without
