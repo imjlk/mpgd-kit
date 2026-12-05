@@ -170,6 +170,37 @@ function validateTypeScriptRunners(manifest: PackageManifest): string[] {
   return errors;
 }
 
+/**
+ * Generated games keep lint, format and fix scripts that stay inert until
+ * `mpgd game lint init` adds the plugin.
+ */
+export const generatedGameRoots: readonly string[] = [
+  'examples/lite-starter',
+  'packages/cli/templates',
+];
+
+/**
+ * ttsc loads @ttsc/lint, which supplies the lint rules, `ttsc format` and
+ * `ttsc fix`, only for a project whose own manifest declares it. Without it
+ * these scripts pass code that `pnpm check` rejects and rewrite nothing.
+ */
+function validateLintScripts(manifest: PackageManifest, directory: string): string[] {
+  if (
+    manifest.dependencies.includes('@ttsc/lint')
+    || generatedGameRoots.some((root) => directory === root || directory.startsWith(`${root}/`))
+  ) {
+    return [];
+  }
+  return ['lint', 'format', 'fix']
+    .filter((name) => manifest.scripts?.[name] !== undefined)
+    .map(
+      (name) =>
+        `${manifest.file}: scripts.${name} cannot apply a lint or format rule, because this `
+          + 'package does not declare @ttsc/lint. Remove it: the root pnpm lint, pnpm format '
+          + 'and pnpm fix cover the workspace.',
+    );
+}
+
 export function validateManifestPolicy(manifests: readonly PackageManifest[]): string[] {
   const errors: string[] = [];
   const pureDirectories = new Set(purePackages.map((name) => `packages/${name}`));
@@ -179,6 +210,7 @@ export function validateManifestPolicy(manifests: readonly PackageManifest[]): s
     const directory = manifest.file === 'package.json'
       ? ''
       : manifest.file.slice(0, -'/package.json'.length);
+    errors.push(...validateLintScripts(manifest, directory));
     for (const name of manifest.dependencies) {
       const banned = bannedDependencies.find((entry) => matchesAny(entry.patterns, name));
       if (banned !== undefined) {

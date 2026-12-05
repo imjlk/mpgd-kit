@@ -197,3 +197,31 @@ await test('scripts run TypeScript with ttsx, and root scripts through its runne
     );
   }
 });
+
+await test('lint, format and fix scripts need @ttsc/lint, except in generated games', () => {
+  const errors = (file: string, ...dependencies: string[]) =>
+    validateManifestPolicy([
+      {
+        file,
+        dependencies,
+        scripts: { check: 'ttsc --noEmit', lint: 'ttsc --noEmit', format: 'ttsc format', fix: 'ttsc fix' },
+      },
+    ]).join('\n');
+  const inert = errors('packages/game-core/package.json', 'ttsc');
+  for (const name of ['lint', 'format', 'fix']) {
+    assert.match(inert, new RegExp(`scripts\\.${name} cannot apply a lint or format rule`));
+  }
+  assert.doesNotMatch(inert, /scripts\.check/);
+  for (const file of ['package.json', 'packages/bridge/package.json']) {
+    assert.equal(errors(file, 'ttsc', '@ttsc/lint'), '', file);
+  }
+  for (const file of [
+    'examples/lite-starter/package.json',
+    'examples/lite-starter/apps/target-ait/package.json',
+    'packages/cli/templates/phaser-game/package.json',
+    'packages/cli/templates/phaser-game/apps/target-devvit/package.json',
+  ]) {
+    assert.equal(errors(file, 'ttsc'), '', file);
+  }
+  assert.match(errors('examples/lite-starter-copy/package.json', 'ttsc'), /scripts\.lint/);
+});

@@ -37,10 +37,7 @@
     "create-game": "./dist/bin.js"
   },
   "scripts": {
-    "check": "ttsc --noEmit -p tsconfig.json",
-    "lint": "ttsc --noEmit -p tsconfig.json",
-    "format": "ttsc format",
-    "fix": "ttsc fix"
+    "check": "ttsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@mpgd/cli": "workspace:*"

@@ -115,9 +115,6 @@
   ],
   "scripts": {
     "check": "ttsc --noEmit",
-    "lint": "ttsc --noEmit",
-    "format": "ttsc format",
-    "fix": "ttsc fix",
     "test": "vitest run && node test/capability-conformance-dist-import.mjs && node test/storage-conformance-dist-import.mjs && node test/ads-dist-import.mjs && node test/crash-reporting-dist-import.mjs && node test/analytics-dist-import.mjs && node test/commerce-dist-import.mjs && node test/commerce-conformance-dist-import.mjs && node test/wallet-commerce-dist-import.mjs && node test/notifications-dist-import.mjs && node test/notifications-conformance-dist-import.mjs && node test/routes-dist-import.mjs && node test/share-link-conformance-dist-import.mjs && node test/http-body-dist-import.mjs && cd ../.. && node tools/run-ttsx.mjs packages/platform/test/commerce-derived-key-parity.ts"
   },
   "dependencies": {

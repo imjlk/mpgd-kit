@@ -110,6 +110,12 @@ its own checked project.
    `pnpm format` uses `tsconfig.format.json` so tools, Vite configs, and generated
    template sources are formatted along with workspace code. Installed dependency
    sources and generated Paraglide output stay outside the lint/format scope.
+   ttsc loads `@ttsc/lint`, which supplies the lint rules, `ttsc format` and
+   `ttsc fix`, only for a project whose own `package.json` declares it, and only
+   the root does. `pnpm lint` and `pnpm fix` therefore run the root
+   `tsconfig.tools.json` project that `pnpm check` lints, and workspace packages
+   have no `lint`, `format` or `fix` scripts of their own (the manifest policy
+   rejects them). Generated games keep theirs until `mpgd game lint init`.
 3. Run `pnpm test:tooling`, `pnpm check`, `pnpm test`, and `pnpm graph:preflight`.
    Exercise the generated starter and the affected target builds. The assertion
    and CLI-output canaries must pass from both source and compiled entrypoints.

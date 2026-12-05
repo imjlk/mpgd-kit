@@ -36,10 +36,7 @@
   },
   "scripts": {
     "check": "ttsc --noEmit",
-    "test": "vitest run",
-    "lint": "ttsc --noEmit",
-    "format": "ttsc format",
-    "fix": "ttsc fix"
+    "test": "vitest run"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

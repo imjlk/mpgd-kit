@@ -11,10 +11,7 @@
     "ait:build": "ait build",
     "ait:deploy": "ait deploy --api-key \"$AIT_API_KEY\"",
     "test": "pnpm --dir ../../adapters/ait test",
-    "check": "ttsc --noEmit",
-    "lint": "ttsc --noEmit",
-    "format": "ttsc format",
-    "fix": "ttsc fix"
+    "check": "ttsc --noEmit"
   },
   "dependencies": {
     "@apps-in-toss/web-framework": "3.10.0",

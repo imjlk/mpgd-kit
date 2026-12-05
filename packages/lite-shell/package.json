@@ -23,9 +23,6 @@
   "scripts": {
     "check": "ttsc --noEmit",
     "test": "pnpm build && vitest run && node test/dist-import.mjs",
-    "lint": "ttsc --noEmit",
-    "format": "ttsc format",
-    "fix": "ttsc fix",
     "build": "cd ../.. && node tools/run-ttsx.mjs tools/package/build-packages.ts @mpgd/lite-shell",
     "build:standalone": "tsc -p tsconfig.build.json"
   },

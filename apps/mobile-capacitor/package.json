@@ -9,10 +9,7 @@
     "sync:ios": "cap sync ios",
     "open:android": "cap open android",
     "open:ios": "cap open ios",
-    "check": "ttsc --noEmit",
-    "lint": "ttsc --noEmit",
-    "format": "ttsc format",
-    "fix": "ttsc fix"
+    "check": "ttsc --noEmit"
   },
   "dependencies": {
     "@capacitor/android": "8.6.2",
