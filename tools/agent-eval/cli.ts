@@ -52,7 +52,13 @@ import {
   type Toolchain,
 } from './runner.js';
 import { evalTasks, findTask, type TaskId } from './tasks.js';
-import { leakedMarkers, openedUnits, outsidePaths, parseTranscript } from './transcript.js';
+import {
+  infrastructureFailures,
+  leakedMarkers,
+  openedUnits,
+  outsidePaths,
+  parseTranscript,
+} from './transcript.js';
 import { defineUnits, unitFiles } from './units.js';
 import type { TextUnit } from './verdict.js';
 
@@ -100,6 +106,8 @@ export interface AuditResult {
   readonly id: string;
   readonly leaked: boolean;
   readonly reasons: readonly string[];
+  /** Machine or network cut the session off; rerun and not graded. */
+  readonly infrastructure: readonly string[];
   readonly review: readonly string[];
   readonly openedUnits: readonly string[];
   readonly skills: readonly string[];
@@ -554,7 +562,12 @@ function stringList(value: unknown, key?: string): string[] {
 function auditRun(plan: Plan, out: string, slot: Slot): AuditResult {
   const dir = join(out, 'runs', slot.id);
   const repo = join(dir, 'repo');
-  const summary = parseTranscript(readFileSync(join(dir, 'transcript.jsonl'), 'utf8'));
+  const transcript = readFileSync(join(dir, 'transcript.jsonl'), 'utf8');
+  const summary = parseTranscript(transcript);
+  const infrastructure = infrastructureFailures(
+    transcript,
+    readJson<RunResult>(join(dir, 'result.json')),
+  );
   const reasons: string[] = [];
   const review: string[] = [];
   const home = homedir();
@@ -629,6 +642,7 @@ function auditRun(plan: Plan, out: string, slot: Slot): AuditResult {
     id: slot.id,
     leaked: reasons.length > 0,
     reasons,
+    infrastructure,
     review,
     openedUnits: openedUnits(summary, repo, units),
     skills,
@@ -661,9 +675,11 @@ async function audit(options: Map<string, string>): Promise<void> {
     }
     const result = auditRun(plan, out, slot);
     audits.push(result);
-    if (result.leaked || result.review.length > 0) {
-      console.info(`${slot.id} ${slot.task} ${slot.condition}: leaked=${String(result.leaked)}`);
-      for (const line of [...result.reasons, ...result.review]) {
+    if (result.leaked || result.infrastructure.length > 0 || result.review.length > 0) {
+      console.info(
+        `${slot.id} ${slot.task} ${slot.condition}: leaked=${String(result.leaked)} infrastructure=${String(result.infrastructure.length > 0)}`,
+      );
+      for (const line of [...result.reasons, ...result.infrastructure, ...result.review]) {
         console.info(`  ${line}`);
       }
     }
@@ -700,7 +716,7 @@ async function judge(options: Map<string, string>): Promise<void> {
   const pending = shuffle(
     plan.slots.filter((slot) => {
       const entry = audits.find((candidate) => candidate.id === slot.id);
-      return entry !== undefined && !entry.leaked && !graded.has(slot.id);
+      return entry !== undefined && !entry.leaked && entry.infrastructure.length === 0 && !graded.has(slot.id);
     }),
   );
   for (const slot of pending) {
@@ -785,9 +801,10 @@ async function report(options: Map<string, string>): Promise<void> {
     writeFileSync(resolve(target), markdown);
     writeJson(resolve(target).replace(/\.md$/, '.json'), {
       results,
-      audits: audits.map(({ id, leaked, openedUnits: opened }) => ({
+      audits: audits.map(({ id, leaked, infrastructure, openedUnits: opened }) => ({
         id,
         leaked,
+        infrastructure,
         openedUnits: opened,
       })),
       judgements,

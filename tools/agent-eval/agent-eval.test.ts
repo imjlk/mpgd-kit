@@ -16,7 +16,13 @@ import {
   parseUnifiedDiff,
 } from './probes.js';
 import { findTask } from './tasks.js';
-import { leakedMarkers, openedUnits, outsidePaths, parseTranscript } from './transcript.js';
+import {
+  infrastructureFailures,
+  leakedMarkers,
+  openedUnits,
+  outsidePaths,
+  parseTranscript,
+} from './transcript.js';
 import { defineUnits } from './units.js';
 import { compare, unitVerdicts, type ReplicateScore } from './verdict.js';
 
@@ -300,4 +306,25 @@ await test('prune rule: exposure and thresholds decide each unit', () => {
     'example:phaser-starter': 'delete',
     'template:phaser-game': 'untested',
   });
+});
+
+await test('infrastructure failures are told apart from a finished session', () => {
+  const finished = { agentTimedOut: false, check: 0, changesetPolicy: 0 };
+  assert.deepEqual(infrastructureFailures(transcript, finished), []);
+  const cut = [
+    JSON.stringify({ type: 'system', subtype: 'init', model: 'claude-x' }),
+    JSON.stringify({ type: 'system', subtype: 'api_retry', attempt: 10, max_retries: 10 }),
+    JSON.stringify({
+      type: 'user',
+      isSynthetic: true,
+      message: { content: [{ type: 'text', text: 'Your response above was cut off mid-stream.' }] },
+    }),
+  ].join('\n');
+  assert.deepEqual(infrastructureFailures(cut, { agentTimedOut: true, check: null, changesetPolicy: 0 }), [
+    'agent timed out',
+    'no result event',
+    'API retries exhausted (10)',
+    'stream cut off 1 time(s)',
+    'post-run checks did not finish',
+  ]);
 });

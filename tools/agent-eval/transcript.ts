@@ -196,3 +196,64 @@ export function leakedMarkers(summary: TranscriptSummary, markers: readonly stri
   const haystack = `${summary.receivedText}\n${summary.assistantText}`.replace(/\s+/g, ' ');
   return markers.filter((marker) => seen.has(marker) || haystack.includes(marker));
 }
+
+/**
+ * Signs that the session was cut off by the machine or the network rather
+ * than ending on its own: no result event, exhausted API retries, or a
+ * stream the CLI had to resume. A replicate with any of these is rerun and
+ * not graded, like a leaked one (a deviation reported with the results).
+ */
+export function infrastructureFailures(
+  jsonl: string,
+  run: { readonly agentTimedOut: boolean; readonly check: number | null; readonly changesetPolicy: number | null },
+): string[] {
+  const failures: string[] = [];
+  let maxAttempt = 0;
+  let maxRetries = Number.POSITIVE_INFINITY;
+  let resumed = 0;
+  let ended = false;
+  for (const line of jsonl.split('\n')) {
+    if (line.trim() === '') {
+      continue;
+    }
+    let event: unknown;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!isRecord(event)) {
+      continue;
+    }
+    if (event['type'] === 'result') {
+      ended = true;
+    } else if (event['type'] === 'system' && event['subtype'] === 'api_retry') {
+      const attempt = event['attempt'];
+      const limit = event['max_retries'];
+      if (typeof attempt === 'number') {
+        maxAttempt = Math.max(maxAttempt, attempt);
+      }
+      if (typeof limit === 'number') {
+        maxRetries = limit;
+      }
+    } else if (event['type'] === 'user' && event['isSynthetic'] === true && line.includes('cut off mid-stream')) {
+      resumed += 1;
+    }
+  }
+  if (run.agentTimedOut) {
+    failures.push('agent timed out');
+  }
+  if (!ended) {
+    failures.push('no result event');
+  }
+  if (maxAttempt >= maxRetries) {
+    failures.push(`API retries exhausted (${String(maxAttempt)})`);
+  }
+  if (resumed > 0) {
+    failures.push(`stream cut off ${String(resumed)} time(s)`);
+  }
+  if (run.check === null || run.changesetPolicy === null) {
+    failures.push('post-run checks did not finish');
+  }
+  return failures;
+}

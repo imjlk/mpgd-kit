@@ -29,7 +29,12 @@ interface ReportInput {
     readonly costUsd: number | null;
     readonly agentDurationMs: number;
   }[];
-  readonly audits: readonly { readonly id: string; readonly leaked: boolean; readonly openedUnits: readonly string[] }[];
+  readonly audits: readonly {
+    readonly id: string;
+    readonly leaked: boolean;
+    readonly infrastructure: readonly string[];
+    readonly openedUnits: readonly string[];
+  }[];
   readonly judgements: readonly { readonly runId: string; readonly score: number; readonly items: Readonly<Record<string, number>> }[];
   readonly baselines: Readonly<Record<string, { readonly check: number | null; readonly changesetPolicy: number | null }>>;
 }
@@ -41,7 +46,7 @@ export function renderReport(input: ReportInput): string {
   const lines: string[] = [];
   const graded = input.results.filter((result) => {
     const audit = input.audits.find((entry) => entry.id === result.slot.id);
-    return audit !== undefined && !audit.leaked && input.judgements.some((judgement) => judgement.runId === result.slot.id);
+    return audit !== undefined && !audit.leaked && audit.infrastructure.length === 0 && input.judgements.some((judgement) => judgement.runId === result.slot.id);
   });
   const scoresFor = (preRegistered: boolean): ReplicateScore[] =>
     graded.map((result) => ({
@@ -58,7 +63,7 @@ export function renderReport(input: ReportInput): string {
     `Base commit \`${input.plan.baseCommit.slice(0, 12)}\`; subject \`${input.plan.subjectModel}\`, judge \`${input.plan.judgeModel}\`, effort \`${input.plan.effort}\`.`,
   );
   lines.push(
-    `Graded replicates: ${String(graded.length)} of ${String(input.results.length)}; leaked and excluded: ${String(input.audits.filter((entry) => entry.leaked).length)}.`,
+    `Graded replicates: ${String(graded.length)} of ${String(input.results.length)}; leaked and excluded: ${String(input.audits.filter((entry) => entry.leaked).length)}; cut off by the machine or network and excluded: ${String(input.audits.filter((entry) => entry.infrastructure.length > 0).length)}.`,
   );
   lines.push('');
   lines.push('### Baseline (untouched condition trees)');
