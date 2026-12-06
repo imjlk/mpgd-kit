@@ -587,10 +587,11 @@ Notes for stage 4:
      directory counts as naming it.
    - **Timeouts.** A timeout ends the command's whole process group.
    - **Amended probes.** They now need an `execute(` call on the rewarded-ad
-     controller, followed through variables, fields and aliases within one file. They
-     strip comments outside string literals rather than skipping the line, code after
-     a closing `*/` included, and they check template substitutions inside console
-     calls.
+     controller, followed through variables, fields and aliases within one file.
+     Names are matched without block scope, so a diff that rebinds a controller's name
+     in the same file could still pass; no recorded replicate does. They strip comments
+     outside string literals rather than skipping the line, code after a closing `*/`
+     included, and they check template substitutions inside console calls.
    - **Report and verdicts.** A comparison with an empty or ungraded side gives no
      verdict, and a planned replicate that was not leaked but has no graded result
      counts as ungraded. The exposure table marks conditions that do not contain a unit.
