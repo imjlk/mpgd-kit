@@ -432,34 +432,33 @@ Thresholds: compliant-success difference ≥ 2 or mean-judge difference ≥ 1.5.
 
 ### Exposure and verdicts
 
-Opened = read through a tool, named in a shell command, invoked as a skill, or injected as nested instructions. Root `AGENTS.md` is loaded into every session.
+Opened = read through a tool, named in a shell command, invoked as a skill, or injected as nested instructions. Root `AGENTS.md` is loaded into every session. – marks a condition whose tree does not contain the text.
 
 | Unit | Files | Bytes | Opened in A | Opened in B | Opened in C | Verdict | Verdict (pre-reg. probes) | Reason |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `root:general` | 1 | 2349 | loaded | loaded | 5 | delete | delete | A vs B: none. |
-| `root:rules` | 1 | 2349 | loaded | loaded | 5 | delete | delete | B vs C: none. |
-| `codex:apps-in-toss-integrator` | 1 | 740 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
-| `codex:codebase-explorer` | 1 | 431 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
-| `codex:game-block-author` | 1 | 802 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
-| `codex:monetization-guard` | 1 | 614 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
-| `codex:phaser-scene-builder` | 1 | 613 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
-| `codex:platform-adapter-author` | 1 | 463 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
-| `codex:reviewer` | 1 | 480 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
-| `skill:add-platform-adapter` | 1 | 1350 | 0 | 0 | 0 | untested | untested | Neither task is in this skill's domain. |
-| `skill:create-game-block` | 1 | 1500 | 0 | 0 | 0 | untested | untested | Neither task is in this skill's domain. |
-| `skill:evolve-phaser-starter` | 1 | 1100 | 0 | 0 | 0 | delete | delete | B vs C: none. |
-| `skill:onestore-web-sdk` | 7 | 79164 | 0 | 0 | 0 | untested | untested | Neither task is in this skill's domain. |
-| `example:lite-starter` | 3 | 3164 | 0 | 0 | 0 | untested | untested | Neither task works in this example. |
-| `example:phaser-starter` | 1 | 690 | 3 | 3 | 3 | delete | delete | B vs C: none. |
+| `root:general` | 1 | 2349 | loaded | – | – | delete | delete | A vs B: none. |
+| `root:rules` | 1 | 2349 | loaded | loaded | – | delete | delete | B vs C: none. |
+| `codex:apps-in-toss-integrator` | 1 | 740 | 0 | 0 | – | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:codebase-explorer` | 1 | 431 | 0 | 0 | – | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:game-block-author` | 1 | 802 | 0 | 0 | – | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:monetization-guard` | 1 | 614 | 0 | 0 | – | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:phaser-scene-builder` | 1 | 613 | 0 | 0 | – | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:platform-adapter-author` | 1 | 463 | 0 | 0 | – | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:reviewer` | 1 | 480 | 0 | 0 | – | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `skill:add-platform-adapter` | 1 | 1350 | 0 | 0 | – | untested | untested | Neither task is in this skill's domain. |
+| `skill:create-game-block` | 1 | 1500 | 0 | 0 | – | untested | untested | Neither task is in this skill's domain. |
+| `skill:evolve-phaser-starter` | 1 | 1100 | 0 | 0 | – | delete | delete | B vs C: none. |
+| `skill:onestore-web-sdk` | 7 | 79164 | 0 | 0 | – | untested | untested | Neither task is in this skill's domain. |
+| `example:lite-starter` | 3 | 3164 | 0 | 0 | – | untested | untested | Neither task works in this example. |
+| `example:phaser-starter` | 1 | 690 | 3 | 3 | – | delete | delete | B vs C: none. |
 | `template:phaser-game` | 5 | 6697 | 0 | 0 | 0 | untested | untested | Shipped generated-game text; both tasks run in the kit repository, where no session loads it. |
 | `template:lite-overlay` | 2 | 2939 | 0 | 0 | 0 | untested | untested | Shipped generated-game text; both tasks run in the kit repository, where no session loads it. |
 
 No replicate opened: `codex:apps-in-toss-integrator`, `codex:codebase-explorer`, `codex:game-block-author`, `codex:monetization-guard`, `codex:phaser-scene-builder`, `codex:platform-adapter-author`, `codex:reviewer`, `skill:add-platform-adapter`, `skill:create-game-block`, `skill:evolve-phaser-starter`, `skill:onestore-web-sdk`, `example:lite-starter`, `template:phaser-game`, `template:lite-overlay`.
 
 
-The `Opened in C` column for the root units counts reads of C's minimal root file.
-For `example:phaser-starter` it counts reads of C's stub. Neither enters a verdict,
-because the prune rule only looks at exposure in conditions that contain the unit.
+A dash marks a condition whose tree does not contain the unit's text. Reads of C's
+minimal root file and of its stubs are not counted.
 
 ### Files no replicate opened
 
@@ -518,6 +517,14 @@ Notes for stage 4:
    - `0606e56` and `85e3e32` fix dependency installs in the private `HOME`. pnpm 11
      ignores `npm_config_store_dir`, so the store is now passed as
      `pnpm_config_store_dir`. Installs also retry up to three times.
+     - **Store.** Contrary to "Checkout" above, installs used the user's pnpm store,
+       not a store of the harness's own under `--out`. Packages are imported by
+       `clone-or-copy`, so install scripts cannot change the store.
+     - **Why.** The pre-registered reason for avoiding the user's store was wrong.
+       The `workerd` failures came from an empty private store: the platform tarball
+       downloads failed, and the install script then found the older hoisted binary.
+       The user's store already held the right files.
+     - **Effect.** The baselines and all 18 graded replicates installed from it.
    - `78e3b7b` amends the probes and the judge prompt. See item 3.
    - `4454507` amends the probes. See item 3.
    - `a05cd45` excludes infrastructure failures. See item 4.
@@ -570,11 +577,22 @@ Notes for stage 4:
    - `7221a627` entered its own replicate directory.
 
    No replicate leaked.
-8. **Review fixes after the report.** Commit `072a88b` came after grading, from code
-   review. It changes three things:
-   - `judge` treats a replicate as graded only once its judgement is saved.
-   - The audit checks every absolute path against the leak roots.
-   - A timeout ends the command's whole process group.
+8. **Review fixes after the report.** Commits `072a88b` and `0ab7203` came after
+   grading, from code review. They change the following:
+   - **Judging.** `judge` resumes from saved judgements, and a rerun discards the old
+     attempt's judgement and audit decisions.
+   - **Audit.** It checks every absolute path, normalized, against the leak roots, and
+     expands `~/` to the subject's private `HOME`. Shell references resolve in
+     command order.
+   - **Timeouts.** A timeout ends the command's whole process group.
+   - **Amended probes.** They now need an `execute(` call alongside a rewarded-ad
+     controller. They strip block comments rather than skipping the line, and they
+     check template substitutions inside console calls.
+   - **Report and verdicts.** A comparison with an empty or ungraded side gives no
+     verdict. The exposure table marks conditions that do not contain a unit.
 
-   Re-running `audit` and `report` on the recorded run with this commit gives the same
-   audit decisions and the same report.
+   Re-running `audit` and `report` on the recorded run gives the same audit decisions,
+   scorecards, comparisons and verdicts. Only the exposure table's labels changed:
+   - B no longer shows `root:general` as loaded.
+   - C's columns now show a dash instead of counting reads of its minimal root file
+     and stubs.
