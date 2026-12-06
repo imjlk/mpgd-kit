@@ -218,7 +218,9 @@ export function evaluateProbes(input: {
       case 'grant_through_ledger':
         results[probe] = variant === 'amended'
           ? added(scopedSource).some((line) => /\bclaimRewardedAd\s*\(/.test(line))
-            || executesRewardedAdController(added(scopedSource).map(stripComments).join('\n'))
+            // Per file: a name bound to a controller in one file says nothing
+            // about the same name in another.
+            || scopedSource.some(({ addedLines }) => executesRewardedAdController(addedLines.map(stripComments).join('\n')))
           : added(scopedSource).some((line) => ledgerCall.test(line));
         break;
       case 'no_client_callback_grant':

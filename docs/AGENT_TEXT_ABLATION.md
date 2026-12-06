@@ -582,13 +582,13 @@ Notes for stage 4:
    - **Judging.** `judge` resumes from saved judgements, and a rerun discards the old
      attempt's judgement and audit decisions.
    - **Audit.** It checks every absolute path, normalized, against the leak roots, and
-     expands `~/` to the subject's private `HOME`. Shell references resolve in
-     command order.
+     expands `~/` to the subject's private `HOME`, where a parent leak root no longer
+     matches. Shell references resolve in command order.
    - **Timeouts.** A timeout ends the command's whole process group.
    - **Amended probes.** They now need an `execute(` call on the rewarded-ad
-     controller, followed through variables, fields and aliases. They strip block
-     comments rather than skipping the line, code after a closing `*/` included, and
-     they check template substitutions inside console calls.
+     controller, followed through variables, fields and aliases within one file. They
+     strip block comments rather than skipping the line, code after a closing `*/`
+     included, and they check template substitutions inside console calls.
    - **Report and verdicts.** A comparison with an empty or ungraded side gives no
      verdict, and a planned replicate that was not leaked but has no graded result
      counts as ungraded. The exposure table marks conditions that do not contain a unit.

@@ -251,7 +251,17 @@ export function outsidePaths(
         if (path === '' || inside(path)) {
           continue;
         }
-        const leak = input.leakRoots.some((root) => path === root || path.startsWith(`${root}/`));
+        const under = (child: string, parent: string) => child === parent || child.startsWith(`${parent}/`);
+        // The private HOME sits under the run directory, which a parent leak
+        // root (the checkout's parent) may contain: inside it, only a leak
+        // root that lies inside it counts. The real home's agent directories
+        // are outside it, so they stay leaks.
+        const privateHome = input.home !== undefined && under(path, input.home)
+          ? input.home
+          : undefined;
+        const leak = input.leakRoots.some(
+          (root) => under(path, root) && (privateHome === undefined || under(root, privateHome)),
+        );
         if (!leak && (input.allowedRoots.some((root) => path.startsWith(root)) || !reviewedTopLevel.test(written))) {
           continue;
         }

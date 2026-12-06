@@ -579,3 +579,38 @@ await test('review fixes: controller execution, comment continuations, ungraded 
   });
   assert.doesNotMatch(leakedOnly, /\| A vs B[^\n]*incomplete/);
 });
+
+await test('review fixes: controller names per file, private home under a parent leak root', () => {
+  const rewarded = findTask('rewarded-ad');
+  const commands = { check: 0, changesetPolicy: 0 };
+  const files = parseUnifiedDiff(
+    [
+      'diff --git a/examples/phaser-starter/src/scenes/First.ts b/examples/phaser-starter/src/scenes/First.ts',
+      '+const ad = coordinator.createRewardedAdController();',
+      'diff --git a/examples/phaser-starter/src/scenes/Second.ts b/examples/phaser-starter/src/scenes/Second.ts',
+      '+const ad = queue;',
+      '+await ad.execute(job);',
+    ].join('\n'),
+  );
+  assert.equal(evaluateProbes({ task: rewarded, files, commands }).grant_through_ledger, false);
+
+  const summary = parseTranscript(
+    JSON.stringify({
+      type: 'assistant',
+      message: {
+        content: [
+          { type: 'tool_use', name: 'Bash', input: { command: 'cat ~/.claude/settings.json /home/me/.claude/settings.json' } },
+        ],
+      },
+    }),
+  );
+  assert.deepEqual(
+    outsidePaths(summary, {
+      worktree: '/work/eval/runs/r1/repo',
+      home: '/work/eval/runs/r1/home',
+      leakRoots: ['/work', '/home/me/.claude'],
+      allowedRoots: ['/work/eval/runs/r1/home'],
+    }),
+    [{ path: '/home/me/.claude/settings.json', severity: 'leak' }],
+  );
+});
