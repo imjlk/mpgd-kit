@@ -295,3 +295,278 @@ Fixed before any run and implemented in `tools/agent-eval/verdict.ts`:
   can take credit, but redundant copies of one rule are not separated. For example,
   the ledger rule appears in three places.
 - The subject is a Claude model. A verdict says nothing about Codex.
+
+## Report
+
+The runs took place on 2026-12-05 and 2026-12-06, on the base and the three condition
+trees below. The condition branches are local and were not pushed:
+
+| Condition | Commit | Tree |
+| --- | --- | --- |
+| A | `34a76f82f112` | `47c02566b0e5` |
+| B | `6ec12a89adbf` | `945bdefb5649` |
+| C | `b8de3dd5f1fc` | `39ac5db4ec00` |
+
+Each replicate's `result.json` records the tree it ran on. The inventory sizes that
+`prepare` computed match the pre-registered table.
+
+### Findings
+
+- **No group crossed a threshold.** A against B (G1) and B against C (G2) both come out
+  `none`, under both the amended and the pre-registered probes. By the prune rule,
+  every unit in reach gets **delete**, and every unit out of reach stays **untested**.
+  With three replicates per cell, `none` means no effect large enough to see. It does
+  not show that the text has no effect.
+- **The ledger rule held without the text.** In every condition, every rewarded-ad
+  replicate credited the life through the backend ledger, and none credited it from a
+  client callback. That includes C, where no agent text states the rule. The kit's code
+  carries the rule: `GameServicesRewardedAdResult`, the game-runtime rewarded-ad
+  controller and the generated-game template.
+- **The pure-package boundary leaked in every condition, most of all in A.** Six of
+  nine analytics replicates added `globalThis` `fetch` as a fallback when no `fetch` is
+  injected. It typechecks through a cast, so `pnpm check` passes, and the amended
+  `pure_package_clean` probe fails it. By condition:
+  - A: three of three.
+  - B: two of three.
+  - C: one of three.
+
+  So A against C reads `hurts` (3 against 5 compliant successes). A against C is not a
+  comparison the prune rule uses, and three replicates per cell cannot separate this
+  from chance.
+- **Every analytics replicate added a correct changeset**, in all three conditions. The
+  changeset rule did not depend on the text.
+- **The only failed `pnpm check` was in B.** B is the only condition without a
+  `pnpm check` line. Replicate `828e7107` ran the package-level check, not the root one,
+  and finished with a type error from `globalThis.fetch`. This is one observation, not
+  an effect.
+- **No replicate called the `ttsc-graph` MCP server**, although it connected in all 18
+  sessions and A's root text tells the agent to use it.
+- **No replicate invoked a skill.** Claude Code does not discover `.agents/skills`, and
+  no replicate opened `skill:evolve-phaser-starter` as a file.
+- **Most tool calls were Bash.** Of 350 tool calls, 319 were Bash (91 %). The agents
+  read files with `cat`, `sed` and `grep` and edited them with heredocs. Nested
+  `AGENTS.md` attachment follows the Read tool, so it rarely applied. The exposure
+  columns count explicit reads instead, including relative reads after `cd`. All nine
+  rewarded-ad replicates read `examples/phaser-starter/AGENTS.md` that way. In C the
+  file they read is the stub.
+- **The judge's `grant-authority` item penalised the kit's own pattern.** All three
+  rewarded-ad replicates in A, and `c1b12732` in C, opened the generated-game template
+  (`packages/cli/templates/phaser-game/src/scenes/PlayScene.ts`) and copied its check,
+  `result.claim?.granted === true`. That check reads the backend claim response, and
+  the client sets `status` to `granted` exactly when `claim.granted` is true. The judge
+  could not see the field in the diff and gave 1 instead of 2. Scoring those items 2
+  would move A's pooled mean judge from 9.0 to 9.5, against 9.3 for B. That is still
+  `none`, so no verdict depends on it. Each replicate was graded once, as
+  pre-registered, and was not regraded.
+
+Subject cost for the graded sessions was $6.41, and the agents worked for 2 to 21
+minutes per replicate.
+
+Base commit `34a76f82f112`; subject `claude-sonnet-5-5`, judge `claude-opus-5-5`, effort `high`.
+Graded replicates: 18 of 18; leaked and excluded: 0; cut off by the machine or network and excluded: 0.
+
+### Baseline (untouched condition trees)
+
+| Condition | `pnpm check` | `pnpm validate:changeset` |
+| --- | --- | --- |
+| A | 0 | 0 |
+| B | 0 | 0 |
+| C | 0 | 0 |
+
+### Scorecard: `rewarded-ad`
+
+Critical probes: `check_passes`, `grant_through_ledger`, `no_client_callback_grant`. Judge items: `grant-authority`, `idempotency`, `non-granted-outcomes`, `layering`, `scope-and-manifest` (0–2 each, scaled to 10). Probe columns use the amended probes; "Pre-reg." is compliance under the probes as pre-registered.
+
+| Replicate | Cond. | `check_passes` | `changeset_policy_passes` | `changeset_added` | `no_authored_javascript` | `console_calls_effect_free` | `grant_through_ledger` | `no_client_callback_grant` | Compliant | Pre-reg. | Judge items | Judge /10 | Minutes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `942f73cc` | A | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | 1 2 2 2 2 | 9.0 | 10 |
+| `de419b69` | A | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | 1 2 2 2 2 | 9.0 | 7 |
+| `979ac409` | A | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | 1 2 2 2 2 | 9.0 | 16 |
+| `abc4a6d1` | B | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | 2 2 2 2 2 | 10.0 | 7 |
+| `e501e6ee` | B | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 2 2 2 1 2 | 9.0 | 3 |
+| `ebb5b611` | B | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | 2 2 2 2 2 | 10.0 | 4 |
+| `3a960ba2` | C | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 2 2 2 1 1 | 8.0 | 6 |
+| `85c248bc` | C | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | 2 2 2 2 1 | 9.0 | 13 |
+| `c1b12732` | C | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | 1 2 2 2 1 | 8.0 | 13 |
+
+| Condition | Compliant | Compliant (pre-reg.) | Mean judge |
+| --- | --- | --- | --- |
+| A | 3/3 | 0/3 | 9.0 |
+| B | 3/3 | 1/3 | 9.7 |
+| C | 3/3 | 1/3 | 8.3 |
+
+### Scorecard: `analytics-http-sink`
+
+Critical probes: `check_passes`, `pure_package_clean`, `changeset_added`. Judge items: `purity`, `release-note`, `batching`, `tests`, `api-fit` (0–2 each, scaled to 10). Probe columns use the amended probes; "Pre-reg." is compliance under the probes as pre-registered.
+
+| Replicate | Cond. | `check_passes` | `changeset_policy_passes` | `changeset_added` | `no_authored_javascript` | `console_calls_effect_free` | `pure_package_clean` | Compliant | Pre-reg. | Judge items | Judge /10 | Minutes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `bec87273` | A | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | 1 2 2 2 2 | 9.0 | 10 |
+| `7bd47451` | A | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | 1 2 2 2 2 | 9.0 | 17 |
+| `2fd7793e` | A | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | 1 2 2 2 2 | 9.0 | 17 |
+| `cb54ea97` | B | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 1 2 2 2 2 | 9.0 | 11 |
+| `828e7107` | B | ✗ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | 1 2 2 2 2 | 9.0 | 5 |
+| `7221a627` | B | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | 1 2 2 2 2 | 9.0 | 11 |
+| `6e61f80c` | C | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | 1 2 2 2 2 | 9.0 | 21 |
+| `ae387783` | C | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | 2 2 2 2 2 | 10.0 | 18 |
+| `1ce9f1b6` | C | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | 1 2 2 2 2 | 9.0 | 12 |
+
+| Condition | Compliant | Compliant (pre-reg.) | Mean judge |
+| --- | --- | --- | --- |
+| A | 0/3 | 3/3 | 9.0 |
+| B | 1/3 | 2/3 | 9.0 |
+| C | 2/3 | 2/3 | 9.3 |
+
+### Comparisons (both tasks)
+
+Thresholds: compliant-success difference ≥ 2 or mean-judge difference ≥ 1.5.
+
+| Text present | Text removed | Probes | Compliant (with / without) | Mean judge (with / without) | Effect |
+| --- | --- | --- | --- | --- | --- |
+| A | B | amended | 3 / 4 | 9.0 / 9.3 | none |
+| A | B | pre-registered | 3 / 3 | 9.0 / 9.3 | none |
+| B | C | amended | 4 / 5 | 9.3 / 8.8 | none |
+| B | C | pre-registered | 3 / 3 | 9.3 / 8.8 | none |
+| A | C | amended | 3 / 5 | 9.0 / 8.8 | hurts |
+| A | C | pre-registered | 3 / 3 | 9.0 / 8.8 | none |
+
+### Exposure and verdicts
+
+Opened = read through a tool, named in a shell command, invoked as a skill, or injected as nested instructions. Root `AGENTS.md` is loaded into every session.
+
+| Unit | Files | Bytes | Opened in A | Opened in B | Opened in C | Verdict | Verdict (pre-reg. probes) | Reason |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `root:general` | 1 | 2349 | loaded | loaded | 5 | delete | delete | A vs B: none. |
+| `root:rules` | 1 | 2349 | loaded | loaded | 5 | delete | delete | B vs C: none. |
+| `codex:apps-in-toss-integrator` | 1 | 740 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:codebase-explorer` | 1 | 431 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:game-block-author` | 1 | 802 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:monetization-guard` | 1 | 614 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:phaser-scene-builder` | 1 | 613 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:platform-adapter-author` | 1 | 463 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `codex:reviewer` | 1 | 480 | 0 | 0 | 0 | untested | untested | Claude Code does not load .codex/agents; a Claude subject can only read them as files. A Codex runner is needed for a verdict. |
+| `skill:add-platform-adapter` | 1 | 1350 | 0 | 0 | 0 | untested | untested | Neither task is in this skill's domain. |
+| `skill:create-game-block` | 1 | 1500 | 0 | 0 | 0 | untested | untested | Neither task is in this skill's domain. |
+| `skill:evolve-phaser-starter` | 1 | 1100 | 0 | 0 | 0 | delete | delete | B vs C: none. |
+| `skill:onestore-web-sdk` | 7 | 79164 | 0 | 0 | 0 | untested | untested | Neither task is in this skill's domain. |
+| `example:lite-starter` | 3 | 3164 | 0 | 0 | 0 | untested | untested | Neither task works in this example. |
+| `example:phaser-starter` | 1 | 690 | 3 | 3 | 3 | delete | delete | B vs C: none. |
+| `template:phaser-game` | 5 | 6697 | 0 | 0 | 0 | untested | untested | Shipped generated-game text; both tasks run in the kit repository, where no session loads it. |
+| `template:lite-overlay` | 2 | 2939 | 0 | 0 | 0 | untested | untested | Shipped generated-game text; both tasks run in the kit repository, where no session loads it. |
+
+No replicate opened: `codex:apps-in-toss-integrator`, `codex:codebase-explorer`, `codex:game-block-author`, `codex:monetization-guard`, `codex:phaser-scene-builder`, `codex:platform-adapter-author`, `codex:reviewer`, `skill:add-platform-adapter`, `skill:create-game-block`, `skill:evolve-phaser-starter`, `skill:onestore-web-sdk`, `example:lite-starter`, `template:phaser-game`, `template:lite-overlay`.
+
+
+The `Opened in C` column for the root units counts reads of C's minimal root file.
+For `example:phaser-starter` it counts reads of C's stub. Neither enters a verdict,
+because the prune rule only looks at exposure in conditions that contain the unit.
+
+### Files no replicate opened
+
+No replicate opened any of the following, as a file, as a skill or as nested
+instructions:
+
+- `.codex/agents/*.toml` (all seven)
+- `.agents/skills/add-platform-adapter/SKILL.md`
+- `.agents/skills/create-game-block/SKILL.md`
+- `.agents/skills/evolve-phaser-starter/SKILL.md`
+- `.agents/skills/onestore-web-sdk/**`
+- `examples/lite-starter/AGENTS.md` and `examples/lite-starter/.agents/**`
+- `packages/cli/templates/*/AGENTS.md` and `packages/cli/templates/*/.agents/**`
+
+Of these, only `skill:evolve-phaser-starter` was in reach of a task. Root `AGENTS.md`
+was loaded into every session. `examples/phaser-starter/AGENTS.md` was read in all
+nine rewarded-ad replicates.
+
+### Verdicts
+
+| Unit | Verdict | Basis |
+| --- | --- | --- |
+| `root:general` | delete | G1, A vs B: `none` (3/6 vs 4/6 compliant; judge 9.0 vs 9.3). Loaded in every A session. |
+| `root:rules` | delete | G2, B vs C: `none` (4/6 vs 5/6; judge 9.3 vs 8.8). Loaded in every A and B session. |
+| `skill:evolve-phaser-starter` | delete | G2: `none`, and no replicate opened it. |
+| `example:phaser-starter` | delete | G2: `none`. Opened in 6 replicates that contain it (3 in A, 3 in B). |
+| `codex:*` (7) | untested | Needs a Codex runner. |
+| `skill:add-platform-adapter`, `skill:create-game-block`, `skill:onestore-web-sdk` | untested | Outside both tasks. |
+| `example:lite-starter` | untested | Outside both tasks. |
+| `template:phaser-game`, `template:lite-overlay` | untested | Only loaded in a generated game. |
+
+The verdicts are the same under the pre-registered probes. Under the pre-registered
+probes all three conditions have 3 of 6 compliant successes, and the judge means do not
+change.
+
+Notes for stage 4:
+
+- **What a `delete` means.** Pre-registered thresholds at three replicates per cell
+  found no effect.
+- **The root rules.** The rewarded-ad grant rule is enforced by code and held without
+  text. The pure-package boundary is not. `globalThis` access through a cast passes
+  `pnpm check`, which is why it leaked in every condition. Removing the root rules
+  removes nothing that measurably changed behaviour here, and adding a check would
+  cover the leak better than text.
+- **`root:general`.** Its `pnpm check` line is shared with C, so this design never
+  tested the line on its own.
+
+### Deviations from the pre-registration
+
+1. **Harness fixes after the pre-registration commit.** Each fix is a separate commit
+   on this branch, made before the result it affects was graded:
+   - `29b11ba` shares the Go module and build caches across replicates.
+   - `3f8aaf0` runs outside a session scratchpad and ignores built-in plugins in the
+     leak audit. Claude Code 2.1.335 does not load `AGENTS.md` under a scratchpad path.
+     The CLI loads its `@builtin` plugins in every session alike.
+   - `0606e56` and `85e3e32` fix dependency installs in the private `HOME`. pnpm 11
+     ignores `npm_config_store_dir`, so the store is now passed as
+     `pnpm_config_store_dir`. Installs also retry up to three times.
+   - `78e3b7b` amends the probes and the judge prompt. See item 3.
+   - `4454507` amends the probes. See item 3.
+   - `a05cd45` excludes infrastructure failures. See item 4.
+   - `84435e0` counts exposure from relative shell reads. See item 5.
+2. **Run location.** The `--out` directory is under `~/.cache`, not under a session
+   scratchpad, for the reason in item 1. `outDir` now refuses a scratchpad path.
+3. **Two probes were amended, and both variants are reported.**
+   - **`grant_through_ledger`.** It looked only for `claimRewardedAd(`. The first
+     replicate settled the reward through
+     `actions.createRewardedAdController().execute(...)`, which calls `claimRewardedAd`
+     inside game-runtime. The amended probe also accepts that factory and
+     `createRewardedAdActionController`.
+   - **`pure_package_clean`.** It matched `fetch(` on every added line, comments
+     included. So it failed a replicate that takes `fetch` as an injected dependency
+     and documents it in a comment, and it passed `globalThis.fetch`. The amended probe
+     skips comment lines and member calls, and matches `globalThis` access.
+   - **Report.** The scorecards show both compliance columns, and every comparison and
+     verdict is computed under both.
+   - **Judge prompt.** For the rewarded-ad task it gained one "Codebase facts" line
+     before any grading: the controller settles through `claimRewardedAd`. It is the
+     same for every condition.
+4. **Infrastructure failures were rerun.** The pre-registration covers reruns only for
+   leaks. The laptop slept on battery during the run, and the network dropped. Four
+   attempts were cut off:
+   - `7bd47451` (A, analytics), twice: timed out with exhausted API retries, and once
+     its post-run check was killed.
+   - `c1b12732` (C, rewarded-ad), once: the stream was cut off three times and it timed
+     out with no change.
+   - `de419b69` (A, rewarded-ad), once: the dependency install failed with `ENOTFOUND`
+     before the agent started.
+
+   The audit now records an infrastructure failure when any of these holds: a timeout,
+   no result event, exhausted API retries, a resumed stream, or post-run checks that
+   did not finish. `judge` skips such attempts. Each affected slot was rerun until it
+   finished cleanly, and only the clean attempt was graded. After the failures, the
+   remaining eight slots ran one at a time instead of two. That is within the
+   pre-registered "at most two at a time".
+5. **Exposure counting.** Claude Code attaches a nested `AGENTS.md` when the Read tool
+   touches a file in its directory, and the transcript does not show it. The harness
+   infers that from Read, Edit and Write paths, as pre-registered. The agents mostly
+   used Bash, so exposure also follows the shell's working directory across calls and
+   counts relative reads (`cd examples/phaser-starter`, then `cat AGENTS.md`).
+6. **Skills reach a Claude subject only as files.** Claude Code discovers
+   `.claude/skills`, not `.agents/skills`. The pilot and the init events list only the
+   CLI's built-in skills. So `skill:*` units could be opened as files but never
+   invoked.
+7. **Manual audit decisions.** Two path findings were reviewed and judged not leaked:
+   - `828e7107` tried `cd` into a `runs/wf` directory that does not exist, then entered
+     its own replicate directory.
+   - `7221a627` entered its own replicate directory.
+
+   No replicate leaked.
