@@ -15,6 +15,7 @@ import {
   isCompliantSuccess,
   parseUnifiedDiff,
 } from './probes.js';
+import { run } from './runner.js';
 import { findTask } from './tasks.js';
 import {
   infrastructureFailures,
@@ -361,4 +362,48 @@ await test('infrastructure failures are told apart from a finished session', () 
     'stream cut off 1 time(s)',
     'post-run checks did not finish',
   ]);
+});
+
+await test('any absolute path is checked against the leak roots', () => {
+  const summary = parseTranscript(
+    JSON.stringify({
+      type: 'assistant',
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            name: 'Bash',
+            input: {
+              command:
+                "cat /workspace/kit/AGENTS.md ~/.claude/CLAUDE.md; grep -E '/api/v1' src; ls /srv/data",
+            },
+          },
+        ],
+      },
+    }),
+  );
+  assert.deepEqual(
+    outsidePaths(summary, {
+      worktree: '/runs/r1/repo',
+      home: '/root',
+      leakRoots: ['/workspace/kit', '/root/.claude'],
+      allowedRoots: [],
+    }),
+    [
+      { path: '/root/.claude/CLAUDE.md', severity: 'leak' },
+      { path: '/srv/data', severity: 'review' },
+      { path: '/workspace/kit/AGENTS.md', severity: 'leak' },
+    ],
+  );
+});
+
+await test('a timeout ends the command and the processes it started', async () => {
+  const result = await run('sh', ['-c', 'sleep 5 & sleep 5; echo done'], {
+    cwd: process.cwd(),
+    env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin' },
+    timeoutMs: 300,
+  });
+  assert.equal(result.timedOut, true);
+  assert.ok(result.durationMs < 3_000, `took ${String(result.durationMs)} ms`);
+  assert.equal(result.stdout.includes('done'), false);
 });

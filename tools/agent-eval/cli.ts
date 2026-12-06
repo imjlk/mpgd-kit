@@ -576,6 +576,7 @@ function auditRun(plan: Plan, out: string, slot: Slot): AuditResult {
   );
   const findings = outsidePaths(summary, {
     worktree: repo,
+    home,
     leakRoots: [
       repoRoot,
       realpathSync(join(repoRoot, '..')),
@@ -712,18 +713,31 @@ async function judge(options: Map<string, string>): Promise<void> {
   const map: Record<string, string> = existsSync(mapPath)
     ? readJson<Record<string, string>>(mapPath)
     : {};
-  const graded = new Set(Object.values(map));
+  // A replicate is graded once its judgement record is saved; the map only
+  // keeps each replicate's submission id, so a failed call is retried under it.
+  const judgementDir = join(out, 'judgements');
+  const graded = new Set(
+    existsSync(judgementDir)
+      ? readdirSync(judgementDir).map(
+          (file) => readJson<JudgeRecord>(join(judgementDir, file)).runId,
+        )
+      : [],
+  );
   const pending = shuffle(
     plan.slots.filter((slot) => {
       const entry = audits.find((candidate) => candidate.id === slot.id);
       return entry !== undefined && !entry.leaked && entry.infrastructure.length === 0 && !graded.has(slot.id);
     }),
   );
+  const byRun = new Map(Object.entries(map).map(([judgeId, runId]) => [runId, judgeId]));
   for (const slot of pending) {
-    map[randomId()] = slot.id;
+    if (!byRun.has(slot.id)) {
+      const judgeId = randomId();
+      map[judgeId] = slot.id;
+      byRun.set(slot.id, judgeId);
+    }
   }
   writeJson(mapPath, map);
-  const byRun = new Map(Object.entries(map).map(([judgeId, runId]) => [runId, judgeId]));
   await pool(pending, Number(options.get('jobs') ?? '3'), async (slot) => {
     const judgeId = byRun.get(slot.id) ?? randomId();
     const task = findTask(slot.task);

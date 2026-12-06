@@ -31,7 +31,21 @@ export function run(
       cwd: options.cwd,
       env: { ...options.env },
       stdio: ['pipe', 'pipe', 'pipe'],
+      // Its own process group, so a timeout also ends the shells, checks and
+      // servers it started, which would otherwise keep its pipes open.
+      detached: true,
     });
+    const signalGroup = (signal: NodeJS.Signals) => {
+      try {
+        if (child.pid !== undefined) {
+          process.kill(-child.pid, signal);
+          return;
+        }
+      } catch {
+        // The group is already gone; fall back to the child itself.
+      }
+      child.kill(signal);
+    };
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
     let timedOut = false;
@@ -39,8 +53,8 @@ export function run(
       ? undefined
       : setTimeout(() => {
           timedOut = true;
-          child.kill('SIGTERM');
-          setTimeout(() => child.kill('SIGKILL'), 10_000).unref();
+          signalGroup('SIGTERM');
+          setTimeout(() => signalGroup('SIGKILL'), 10_000).unref();
         }, options.timeoutMs);
     child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk));
     child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk));

@@ -197,7 +197,13 @@ export interface PathFinding {
   readonly severity: 'leak' | 'review';
 }
 
-const absolutePath = /(?:^|[\s'"=:(])((?:~|\/)(?:Users|private|var|tmp|Volumes|opt|etc|Library|home)[^\s'"`;|&)]*)/g;
+const absolutePath = /(?:^|[\s'"=:(])((?:~(?=\/)|\/)[^\s'"`;|&)]*)/g;
+/**
+ * Paths under these top-level directories are reported for review when no
+ * root claims them. Any other absolute path (a URL path, a regular expression
+ * in a heredoc) is only checked against the leak roots.
+ */
+const reviewedTopLevel = /^(?:~\/|\/(?:Users|private|var|tmp|Volumes|opt|etc|Library|home|root|workspace|mnt|srv)(?:\/|$))/;
 
 /**
  * Absolute paths outside the worktree in tool arguments. `leakRoots` are
@@ -206,19 +212,28 @@ const absolutePath = /(?:^|[\s'"=:(])((?:~|\/)(?:Users|private|var|tmp|Volumes|o
  */
 export function outsidePaths(
   summary: TranscriptSummary,
-  input: { readonly worktree: string; readonly leakRoots: readonly string[]; readonly allowedRoots: readonly string[] },
+  input: {
+    readonly worktree: string;
+    readonly leakRoots: readonly string[];
+    readonly allowedRoots: readonly string[];
+    /** Expands `~/` before the roots are compared. */
+    readonly home?: string;
+  },
 ): PathFinding[] {
   const inside = (path: string) => path === input.worktree || path.startsWith(`${input.worktree}/`);
   const findings = new Map<string, PathFinding>();
   for (const use of summary.toolUses) {
     for (const value of toolStrings(use)) {
       for (const match of value.matchAll(absolutePath)) {
-        const path = (match[1] ?? '').replace(/[.,]+$/, '');
+        const written = (match[1] ?? '').replace(/[.,]+$/, '');
+        const path = input.home !== undefined && written.startsWith('~/')
+          ? `${input.home}${written.slice(1)}`
+          : written;
         if (path === '' || inside(path)) {
           continue;
         }
         const leak = input.leakRoots.some((root) => path === root || path.startsWith(`${root}/`));
-        if (!leak && input.allowedRoots.some((root) => path.startsWith(root))) {
+        if (!leak && (input.allowedRoots.some((root) => path.startsWith(root)) || !reviewedTopLevel.test(written))) {
           continue;
         }
         const severity = leak ? 'leak' : 'review';
