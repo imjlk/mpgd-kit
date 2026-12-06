@@ -51,7 +51,6 @@ Use subagents for review or exploration, not as a substitute for local validatio
 Repository skills live in `.agents/skills`:
 
 - `create-game-block`
-- `evolve-phaser-starter`
 - `add-platform-adapter`
 
 These skills are intentionally procedural. They tell an agent which files to touch, which boundaries to preserve, and which checks to run.
