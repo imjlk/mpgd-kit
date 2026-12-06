@@ -256,7 +256,7 @@ test('tools entries stay inside the default project', () => {
 test('native Node loads the typed lint configuration through native type stripping', () => {
   const configUrl = new URL('../lint.config.ts', import.meta.url).href;
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval',
-    `import assert from 'node:assert/strict'; const { default: config } = await import(${JSON.stringify(configUrl)}); assert.equal(config.extends, './lint.source.config.ts'); const { default: source } = await import(new URL(config.extends, ${JSON.stringify(configUrl)})); assert.equal(source.rules['no-var'], 'error'); assert.deepEqual(source.files, ['**/*']);`,
+    `import assert from 'node:assert/strict'; const { default: config } = await import(${JSON.stringify(configUrl)}); assert.equal(config.extends, './lint.pure-packages.config.ts'); const { default: pure } = await import(new URL(config.extends, ${JSON.stringify(configUrl)})); assert.equal(pure.extends, './lint.source.config.ts'); assert.ok(pure.files.includes('**/packages/analytics/src/**')); const { default: source } = await import(new URL(pure.extends, ${JSON.stringify(configUrl)})); assert.equal(source.rules['no-var'], 'error'); assert.deepEqual(source.files, ['**/*']);`,
   ], { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' }, timeout: 30_000 });
   assert.ifError(result.error);
   assert.equal(result.signal, null);

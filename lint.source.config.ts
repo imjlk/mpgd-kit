@@ -119,6 +119,37 @@ const strippedCallSideEffects = strippedCalls.map((call) => {
   };
 });
 
+// A pure package that cannot name a host global (tsconfig.pure-packages.json
+// declares none of them) can still reach one through `globalThis`, typed with
+// a cast, and the compiler accepts it. Tests are not shipped and may stub
+// globals, so they are left out.
+export const purePackageSourceFiles = purePackages.map((name) => `**/packages/${name}/src/**`);
+export const purePackageTestFiles = ['**/*.test.ts', '**/*.spec.ts'];
+
+const pureGlobalAccess = {
+  selector: "Identifier[name='globalThis']",
+  message:
+    'globalThis in a pure package: packages/{'
+    + purePackages.join(',')
+    + '} must not reach fetch, timers or other host APIs, not even through a cast. '
+    + 'Take the capability as an injected parameter or option, with no global fallback, '
+    + 'and let a runtime package or an adapter pass the host implementation in.',
+};
+
+/**
+ * The pure-package entry, loaded through lint.pure-packages.config.ts after the
+ * entry below. Its `no-restricted-syntax` options replace the inherited ones for
+ * the files it selects, so it repeats the stripped-call selectors.
+ */
+export const purePackageLint = {
+  extends: './lint.source.config.ts',
+  files: purePackageSourceFiles,
+  ignores: purePackageTestFiles,
+  rules: {
+    'no-restricted-syntax': ['error', ...strippedCallSideEffects, pureGlobalAccess],
+  },
+} satisfies ITtscLintConfig;
+
 // Per-file lint and format settings for kit sources.
 //
 // `files` scopes this entry to files under the kit checkout. ttsc compares a

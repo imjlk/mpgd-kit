@@ -13,6 +13,7 @@
     "tools/validate-share-link-conformance*.ts",
     "tools/docs/verify-evidence-entrypoints.ts",
     "lint.source.config.ts",
+    "lint.pure-packages.config.ts",
     "lint.config.ts",
     "strip.config.ts",
     "tools/fixtures/typed-config-canary.ts",

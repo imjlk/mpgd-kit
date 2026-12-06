@@ -18,6 +18,7 @@
     "tools/**/*.ts",
     "lint.config.ts",
     "lint.source.config.ts",
+    "lint.pure-packages.config.ts",
     "strip.config.ts"
   ],
   "exclude": [

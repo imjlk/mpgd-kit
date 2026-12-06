@@ -80,7 +80,8 @@ function assertDiagnostics(
 
 await test('lint rejects each forbidden import and stripped side effect, and nothing else', () => {
   // allowed.ts under packages/game-core and adapters/demo must stay silent, as
-  // must the plain nested call and console.info in stripped-call-side-effects.ts.
+  // must the plain nested call and console.info in stripped-call-side-effects.ts
+  // and the pure-package test file that touches globalThis.
   assertDiagnostics(
     'tools/policy/isolated/boundaries/tsconfig.json',
     [
@@ -91,6 +92,9 @@ await test('lint rejects each forbidden import and stripped side effect, and not
         /Pure package import of "@mpgd\/game-runtime\/game"/,
       ],
       ['packages/game-core/src/imports-undeclared-external.ts', 2, /Pure package import of "phaser"/],
+      // The pure-package entry keeps the stripped-call selectors it replaces.
+      ['packages/game-core/src/reaches-host-global.ts', 4, /globalThis in a pure package/],
+      ['packages/game-core/src/reaches-host-global.ts', 5, /inside console\.debug\(\)/],
       [
         'packages/game-runtime/src/scenes/imports-platform-sdk.ts',
         2,

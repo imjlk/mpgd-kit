@@ -99,8 +99,8 @@ Non-goals:
   repository. See [OpenIAP](#openiap).
 - Implementing a credit wallet in the kit. The kit ships the interface,
   rules, and vectors; the consuming project owns the wallet.
-- New top-level `providers/` or `conformance/` directories. The SDK boundary
-  in `AGENTS.md` stays as it is.
+- New top-level `providers/` or `conformance/` directories. The platform SDK
+  boundary (`platformSdkHosts` in `lint.source.config.ts`) stays as it is.
 
 ## Principles {#principles}
 
