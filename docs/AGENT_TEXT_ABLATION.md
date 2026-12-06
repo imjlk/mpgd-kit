@@ -570,3 +570,11 @@ Notes for stage 4:
    - `7221a627` entered its own replicate directory.
 
    No replicate leaked.
+8. **Review fixes after the report.** Commit `072a88b` came after grading, from code
+   review. It changes three things:
+   - `judge` treats a replicate as graded only once its judgement is saved.
+   - The audit checks every absolute path against the leak roots.
+   - A timeout ends the command's whole process group.
+
+   Re-running `audit` and `report` on the recorded run with this commit gives the same
+   audit decisions and the same report.
