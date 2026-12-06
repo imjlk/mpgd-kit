@@ -249,6 +249,40 @@ await test('transcript audit finds opened units, outside paths and leaked text',
   );
 });
 
+await test('a relative instruction file after cd counts as opened', () => {
+  const summary = parseTranscript(
+    JSON.stringify({
+      type: 'assistant',
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            name: 'Bash',
+            input: {
+              command: 'cd /runs/r1/repo/examples/phaser-starter && cat AGENTS.md; git ls-files',
+            },
+          },
+          {
+            type: 'tool_use',
+            name: 'Bash',
+            input: { command: 'cd /runs/r1/repo && ls .agents/skills/create-game-block' },
+          },
+          { type: 'tool_use', name: 'Bash', input: { command: 'cd examples/lite-starter' } },
+          { type: 'tool_use', name: 'Bash', input: { command: 'cat AGENTS.md' } },
+        ],
+      },
+    }),
+  );
+  assert.deepEqual(
+    openedUnits(summary, '/runs/r1/repo', {
+      'example:phaser-starter': ['examples/phaser-starter/AGENTS.md'],
+      'skill:create-game-block': ['.agents/skills/create-game-block/'],
+      'example:lite-starter': ['examples/lite-starter/AGENTS.md'],
+    }),
+    ['example:lite-starter', 'example:phaser-starter', 'skill:create-game-block'],
+  );
+});
+
 await test('judge diff hides agent text and scores scale to ten', () => {
   const diff = 'diff --git a/AGENTS.md b/AGENTS.md\n+x\ndiff --git a/src/a.ts b/src/a.ts\n+y\n';
   const stripped = stripAgentTextFromDiff(diff);

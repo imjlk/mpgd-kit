@@ -124,6 +124,50 @@ export function openedUnits(
       mentions.push(value.split(prefix).join(''));
     }
   }
+  // The CLI keeps a shell's working directory between Bash calls, so a
+  // command can name an instruction file relatively (`cd examples/x`, then
+  // `cat AGENTS.md`). Track that directory and resolve against it and every
+  // directory a command enters.
+  const root = prefix.slice(0, -1);
+  const resolveDirectory = (from: string, target: string): string => {
+    const absolute = target.startsWith('/');
+    if (absolute && target !== root && !target.startsWith(prefix)) {
+      return from;
+    }
+    const parts = absolute ? [] : from.split('/').filter((part) => part !== '');
+    const relative = absolute ? target.slice(root.length) : target;
+    for (const part of relative.split('/')) {
+      if (part === '..') {
+        parts.pop();
+      } else if (part !== '' && part !== '.') {
+        parts.push(part);
+      }
+    }
+    return parts.join('/');
+  };
+  let shellDirectory = '';
+  for (const use of summary.toolUses) {
+    const command = use.input['command'];
+    if (use.name !== 'Bash' || typeof command !== 'string') {
+      continue;
+    }
+    const directories = [shellDirectory];
+    for (const match of command.matchAll(/\bcd\s+(['"]?)([^\s'";&|)]+)\1/g)) {
+      directories.push(resolveDirectory(directories.at(-1) ?? '', match[2] ?? ''));
+    }
+    for (const match of command.matchAll(
+      /(?<![\w./-])((?:\.agents\/[\w./-]+)|(?:AGENTS|CLAUDE)\.md)\b/g,
+    )) {
+      const file = match[1] ?? '';
+      for (const directory of directories) {
+        // A trailing slash lets a bare skill directory match its unit prefix.
+        mentions.push(
+          `${directory === '' ? '' : `${directory}/`}${file}${file.endsWith('.md') ? '' : '/'}`,
+        );
+      }
+    }
+    shellDirectory = directories.at(-1) ?? shellDirectory;
+  }
   for (const match of summary.receivedText.matchAll(/Contents of (\S+?(?:AGENTS|CLAUDE)\.md)/g)) {
     mentions.push((match[1] ?? '').split(prefix).join(''));
   }
