@@ -36,7 +36,8 @@ export const thresholds = {
   judgeDelta: 1.5,
 } as const;
 
-export type Effect = 'helps' | 'hurts' | 'mixed' | 'none';
+/** `incomplete`: a side has no graded replicate or an ungraded one, so no effect is read. */
+export type Effect = 'helps' | 'hurts' | 'mixed' | 'none' | 'incomplete';
 
 export interface Comparison {
   readonly with: ConditionId;
@@ -60,6 +61,20 @@ export function compare(scores: readonly ReplicateScore[], withText: ConditionId
   const passWithout = of(without).filter((score) => score.compliant).length;
   const judgeWith = mean(of(withText).map((score) => score.judgeScore));
   const judgeWithout = mean(of(without).map((score) => score.judgeScore));
+  const complete = [withText, without].every(
+    (condition) => of(condition).length > 0 && of(condition).every((score) => !Number.isNaN(score.judgeScore)),
+  );
+  if (!complete) {
+    return {
+      with: withText,
+      without,
+      passWith,
+      passWithout,
+      judgeWith,
+      judgeWithout,
+      effect: 'incomplete',
+    };
+  }
   const passDelta = passWith - passWithout;
   const judgeDelta = judgeWith - judgeWithout;
   const helps = passDelta >= thresholds.passDelta || judgeDelta >= thresholds.judgeDelta;
@@ -82,12 +97,19 @@ const groupConditions: Record<Exclude<UnitGroup, 'none'>, readonly [ConditionId,
   G2: ['B', 'C'],
 };
 
+/** Whether a condition's tree contains the unit's text (C keeps only stubs of kit text). */
+export function conditionContains(unit: TextUnit, condition: ConditionId): boolean {
+  if (unit.group === 'none') {
+    return true;
+  }
+  return condition === 'A' || (condition === 'B' && unit.group === 'G2');
+}
+
 export function unitVerdicts(units: readonly TextUnit[], scores: readonly ReplicateScore[]): UnitVerdict[] {
   return units.map((unit) => {
     const exposedIn = scores.filter(
       (score) =>
-        score.condition !== 'C'
-        && (unit.group !== 'G1' || score.condition === 'A')
+        conditionContains(unit, score.condition)
         && (unit.alwaysLoaded === true || score.openedUnits.includes(unit.id)),
     );
     const openedBy = exposedIn.length;
@@ -96,6 +118,9 @@ export function unitVerdicts(units: readonly TextUnit[], scores: readonly Replic
     }
     const [withText, without] = groupConditions[unit.group];
     const comparison = compare(scores, withText, without);
+    if (comparison.effect === 'incomplete') {
+      return { unit: unit.id, verdict: 'untested', reason: `${withText} vs ${without}: incomplete, no verdict.`, openedBy };
+    }
     if (comparison.effect === 'helps' || comparison.effect === 'mixed') {
       return openedBy > 0
         ? { unit: unit.id, verdict: 'keep', reason: `${withText} vs ${without}: ${comparison.effect}; opened in ${openedBy} replicates.`, openedBy }

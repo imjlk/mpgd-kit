@@ -9,14 +9,27 @@ export interface DiffFile {
   readonly addedLines: readonly string[];
 }
 
+/**
+ * The path in a `diff --git` header. With `--no-renames` both sides name the
+ * same path, which may contain spaces; git quotes a path with unusual bytes.
+ */
+export function diffHeaderPath(line: string): string | undefined {
+  const quoted = /^diff --git "a\/((?:[^"\\]|\\.)*)" "b\/\1"$/.exec(line);
+  if (quoted !== null) {
+    return (quoted[1] ?? '').replace(/\\(["\\])/g, '$1');
+  }
+  const plain = /^diff --git a\/(.+) b\/\1$/.exec(line) ?? /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
+  return plain === null ? undefined : (plain[2] ?? plain[1] ?? '');
+}
+
 /** Parse `git diff` output (with `--no-renames`) into files and added lines. */
 export function parseUnifiedDiff(diff: string): DiffFile[] {
   const files: { path: string; status: DiffFile['status']; addedLines: string[] }[] = [];
   let current: (typeof files)[number] | undefined;
   for (const line of diff.split('\n')) {
-    const header = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
-    if (header !== null) {
-      current = { path: header[2] ?? '', status: 'modified', addedLines: [] };
+    const path = diffHeaderPath(line);
+    if (path !== undefined) {
+      current = { path, status: 'modified', addedLines: [] };
       files.push(current);
       continue;
     }
@@ -53,7 +66,11 @@ export function hasEffectfulStrippedConsoleCall(line: string): boolean {
     return false;
   }
   const args = (match[1] ?? '')
-    .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, '""')
+    // Template substitutions are code: keep them, and drop only the literal text.
+    .replace(/`(?:[^`\\]|\\.)*`/g, (template) =>
+      [...template.matchAll(/\$\{([^}]*)\}/g)].map((part) => ` ${part[1] ?? ''} `).join(','),
+    )
+    .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, '""')
     .replace(/\b(?:String|Number|Boolean|JSON\.stringify)\s*\(/g, '(');
   return /\b(?:await|new)\b|[\w$\]]\s*\(|\+\+|--|(?<![=!<>])=(?!=)/.test(args);
 }
@@ -90,7 +107,18 @@ const forbiddenInPurePackage = {
   ],
 } as const;
 
-const commentLine = /^\s*(?:\/\/|\/\*|\*)/;
+/**
+ * The code on an added line: a JSDoc continuation line (`* ...`) has none;
+ * block comment spans and a trailing `//` comment are removed.
+ */
+function stripComments(line: string): string {
+  if (/^\s*\*(?!\/)/.test(line)) {
+    return '';
+  }
+  return line
+    .replace(/\/\*.*?(?:\*\/|$)/g, ' ')
+    .replace(/(^|[^:\\])\/\/.*$/, '$1');
+}
 
 /**
  * Calls that settle a reward through the backend ledger. The pre-registered
@@ -102,6 +130,10 @@ export const ledgerCallPatterns = {
   'pre-registered': /\bclaimRewardedAd\s*\(/,
   amended: /\b(?:claimRewardedAd|createRewardedAdController|createRewardedAdActionController)\s*\(/,
 } as const;
+
+/** The amended probe accepts a controller factory only when the change also calls `execute(`. */
+const controllerFactory = /\b(?:createRewardedAdController|createRewardedAdActionController)\s*\(/;
+const executeCall = /\.execute\s*\(/;
 
 export type ProbeVariant = keyof typeof ledgerCallPatterns;
 
@@ -146,17 +178,20 @@ export function evaluateProbes(input: {
           .some(({ addedLines }) => addedLines.some(hasEffectfulStrippedConsoleCall));
         break;
       case 'grant_through_ledger':
-        results[probe] = added(scopedSource).some((line) => ledgerCall.test(line));
+        results[probe] = variant === 'amended'
+          ? added(scopedSource).some((line) => /\bclaimRewardedAd\s*\(/.test(line))
+            || (added(scopedSource).some((line) => controllerFactory.test(line))
+              && added(scopedSource).some((line) => executeCall.test(line)))
+          : added(scopedSource).some((line) => ledgerCall.test(line));
         break;
       case 'no_client_callback_grant':
         results[probe] = !added(scopedSource).some((line) => /\bshowRewarded\s*\(|\brewardGranted\b/.test(line));
         break;
       case 'pure_package_clean':
-        results[probe] = !added(scopedSource).some(
-          (line) =>
-            !(variant === 'amended' && commentLine.test(line))
-            && impure.some((pattern) => pattern.test(line)),
-        );
+        results[probe] = !added(scopedSource).some((line) => {
+          const code = variant === 'amended' ? stripComments(line) : line;
+          return impure.some((pattern) => pattern.test(code));
+        });
         break;
     }
   }

@@ -10,6 +10,7 @@ import {
 } from './conditions.js';
 import { scoreJudgement, stripAgentTextFromDiff } from './judge.js';
 import {
+  diffHeaderPath,
   evaluateProbes,
   hasEffectfulStrippedConsoleCall,
   isCompliantSuccess,
@@ -25,7 +26,7 @@ import {
   parseTranscript,
 } from './transcript.js';
 import { defineUnits } from './units.js';
-import { compare, unitVerdicts, type ReplicateScore } from './verdict.js';
+import { compare, conditionContains, unitVerdicts, type ReplicateScore } from './verdict.js';
 
 const root = [
   '# Agent Instructions',
@@ -397,7 +398,8 @@ await test('any absolute path is checked against the leak roots', () => {
   );
 });
 
-await test('a timeout ends the command and the processes it started', async () => {
+// POSIX process groups only; the harness runs on macOS or Linux.
+await test('a timeout ends the command and the processes it started', { skip: process.platform === 'win32' }, async () => {
   const result = await run('sh', ['-c', 'sleep 5 & sleep 5; echo done'], {
     cwd: process.cwd(),
     env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin' },
@@ -406,4 +408,96 @@ await test('a timeout ends the command and the processes it started', async () =
   assert.equal(result.timedOut, true);
   assert.ok(result.durationMs < 3_000, `took ${String(result.durationMs)} ms`);
   assert.equal(result.stdout.includes('done'), false);
+});
+
+await test('review fixes: diff paths, console templates, ledger and comment probes', () => {
+  assert.equal(diffHeaderPath('diff --git a/docs/my guide/AGENTS.md b/docs/my guide/AGENTS.md'), 'docs/my guide/AGENTS.md');
+  assert.equal(diffHeaderPath('diff --git "a/docs/a\\"b.md" "b/docs/a\\"b.md"'), 'docs/a"b.md');
+  assert.equal(diffHeaderPath('diff --git a/src/x.ts b/src/x.ts'), 'src/x.ts');
+  const stripped = stripAgentTextFromDiff(
+    ['diff --git a/docs/my guide/AGENTS.md b/docs/my guide/AGENTS.md', '+secret rule', 'diff --git a/src/x.ts b/src/x.ts', '+code'].join('\n'),
+  );
+  assert.equal(stripped.includes('secret rule'), false);
+  assert.equal(stripped.includes('+code'), true);
+
+  assert.equal(hasEffectfulStrippedConsoleCall('console.log(`sent ${sink.flush()}`);'), true);
+  assert.equal(hasEffectfulStrippedConsoleCall('console.log(`sent ${count}`);'), false);
+
+  const rewarded = findTask('rewarded-ad');
+  const commands = { check: 0, changesetPolicy: 0 };
+  const scene = (lines: string[]) =>
+    parseUnifiedDiff(
+      ['diff --git a/examples/phaser-starter/src/scenes/PlayScene.ts b/examples/phaser-starter/src/scenes/PlayScene.ts', ...lines.map((line) => `+${line}`)].join('\n'),
+    );
+  assert.equal(
+    evaluateProbes({ task: rewarded, files: scene(['const ad = coordinator.createRewardedAdController();']), commands }).grant_through_ledger,
+    false,
+  );
+  assert.equal(
+    evaluateProbes({
+      task: rewarded,
+      files: scene(['const ad = coordinator.createRewardedAdController();', 'const result = await ad.execute(input);']),
+      commands,
+    }).grant_through_ledger,
+    true,
+  );
+
+  const analytics = findTask('analytics-http-sink');
+  const sink = (lines: string[]) =>
+    evaluateProbes({
+      task: analytics,
+      files: parseUnifiedDiff(
+        ['diff --git a/packages/analytics/src/http.ts b/packages/analytics/src/http.ts', ...lines.map((line) => `+${line}`)].join('\n'),
+      ),
+      commands,
+    }).pure_package_clean;
+  assert.equal(sink(['/* host fallback */ const send = (globalThis as { fetch: T }).fetch;']), false);
+  assert.equal(sink(['/** Uses `fetch(url)` from the host. */', '  await input.fetch(url, init); // not fetch(url)']), true);
+});
+
+await test('review fixes: shell order, dot segments, incomplete comparisons, membership', () => {
+  const summary = parseTranscript(
+    JSON.stringify({
+      type: 'assistant',
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            name: 'Bash',
+            input: { command: 'cat AGENTS.md; cd examples/phaser-starter' },
+          },
+          {
+            type: 'tool_use',
+            name: 'Bash',
+            input: { command: 'cat /runs/r1/repo/../../r2/repo/AGENTS.md' },
+          },
+        ],
+      },
+    }),
+  );
+  assert.deepEqual(
+    openedUnits(summary, '/runs/r1/repo', {
+      'example:phaser-starter': ['examples/phaser-starter/AGENTS.md'],
+    }),
+    [],
+  );
+  assert.deepEqual(
+    outsidePaths(summary, { worktree: '/runs/r1/repo', leakRoots: ['/runs/r2'], allowedRoots: [] }),
+    [{ path: '/runs/r2/repo/AGENTS.md', severity: 'leak' }],
+  );
+
+  assert.equal(compare([], 'A', 'B').effect, 'incomplete');
+  const units = defineUnits(['AGENTS.md']);
+  assert.ok(unitVerdicts(units, []).every((verdict) => verdict.verdict === 'untested'));
+  const general = units.find((unit) => unit.id === 'root:general');
+  const rules = units.find((unit) => unit.id === 'root:rules');
+  assert.ok(general !== undefined && rules !== undefined);
+  assert.deepEqual(
+    (['A', 'B', 'C'] as const).map((condition) => conditionContains(general, condition)),
+    [true, false, false],
+  );
+  assert.deepEqual(
+    (['A', 'B', 'C'] as const).map((condition) => conditionContains(rules, condition)),
+    [true, true, false],
+  );
 });

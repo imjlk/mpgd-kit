@@ -5,6 +5,7 @@ import { conditionIds, type ConditionId } from './conditions.js';
 import { evalTasks, type ProbeId } from './tasks.js';
 import {
   compare,
+  conditionContains,
   thresholds,
   unitVerdicts,
   type ReplicateScore,
@@ -150,7 +151,7 @@ export function renderReport(input: ReportInput): string {
   lines.push('### Exposure and verdicts');
   lines.push('');
   lines.push(
-    'Opened = read through a tool, named in a shell command, invoked as a skill, or injected as nested instructions. Root `AGENTS.md` is loaded into every session.',
+    'Opened = read through a tool, named in a shell command, invoked as a skill, or injected as nested instructions. Root `AGENTS.md` is loaded into every session. – marks a condition whose tree does not contain the text.',
   );
   lines.push('');
   lines.push(
@@ -163,11 +164,13 @@ export function renderReport(input: ReportInput): string {
     const inventory = input.plan.inventory.find((entry) => entry.unit === unit.id);
     const bytes = inventory?.files.reduce((sum, file) => sum + file.bytes, 0) ?? 0;
     const opened = (condition: ConditionId) =>
-      unit.alwaysLoaded === true && condition !== 'C'
-        ? 'loaded'
-        : String(
-            scores.filter((score) => score.condition === condition && score.openedUnits.includes(unit.id)).length,
-          );
+      !conditionContains(unit, condition)
+        ? '–'
+        : unit.alwaysLoaded === true
+          ? 'loaded'
+          : String(
+              scores.filter((score) => score.condition === condition && score.openedUnits.includes(unit.id)).length,
+            );
     const verdict = verdicts.find((entry) => entry.unit === unit.id);
     const preRegisteredVerdict = preRegisteredVerdicts.find((entry) => entry.unit === unit.id);
     lines.push(
@@ -175,7 +178,9 @@ export function renderReport(input: ReportInput): string {
     );
   }
   const never = input.plan.units.filter(
-    (unit) => unit.alwaysLoaded !== true && !scores.some((score) => score.openedUnits.includes(unit.id)),
+    (unit) =>
+      unit.alwaysLoaded !== true
+      && !scores.some((score) => conditionContains(unit, score.condition) && score.openedUnits.includes(unit.id)),
   );
   lines.push('');
   lines.push(

@@ -33,9 +33,16 @@ export function run(
       stdio: ['pipe', 'pipe', 'pipe'],
       // Its own process group, so a timeout also ends the shells, checks and
       // servers it started, which would otherwise keep its pipes open.
-      detached: true,
+      detached: process.platform !== 'win32',
     });
     const signalGroup = (signal: NodeJS.Signals) => {
+      if (process.platform === 'win32') {
+        // No POSIX process groups: end the process tree instead.
+        if (child.pid !== undefined) {
+          spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' }).on('error', () => child.kill(signal));
+        }
+        return;
+      }
       try {
         if (child.pid !== undefined) {
           process.kill(-child.pid, signal);

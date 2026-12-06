@@ -260,7 +260,14 @@ async function resolveToolchain(out: string): Promise<Toolchain> {
   const go = await which('go');
   // The user's store: package files are imported by copy, so install scripts cannot change it.
   const store = (await runChecked('pnpm', ['store', 'path'], { cwd: repoRoot, env: hostEnv })).trim();
-  const claudeBinary = process.env['MPGD_AGENT_EVAL_CLAUDE'] ?? 'claude';
+  // Resolved to an absolute path now: the isolated PATH may not contain it.
+  const claudeBinary = process.env['MPGD_AGENT_EVAL_CLAUDE']
+    ?? (await runChecked('sh', ['-c', 'command -v claude'], { cwd: repoRoot, env: hostEnv })).trim();
+  if (!claudeBinary.startsWith('/')) {
+    throw new Error(
+      `Set MPGD_AGENT_EVAL_CLAUDE to the Claude CLI's absolute path (found "${claudeBinary}").`,
+    );
+  }
   return {
     pathDirs: [dirname(node), dirname(pnpm), dirname(go)],
     goBinary: go,
@@ -453,8 +460,64 @@ function writeMcpConfig(repo: string, target: string): void {
   writeJson(target, { mcpServers: graph === undefined ? {} : { 'ttsc-graph': graph } });
 }
 
+/**
+ * A new attempt replaces the slot's diff and result, so drop what was decided
+ * about the old one: its judgement, its submission id and any manual audit
+ * decision. `audit` must run again before `judge`.
+ */
+function invalidateAttempt(out: string, slotId: string): void {
+  const judgementDir = join(out, 'judgements');
+  if (existsSync(judgementDir)) {
+    for (const file of readdirSync(judgementDir)) {
+      if (readJson<JudgeRecord>(join(judgementDir, file)).runId === slotId) {
+        rmSync(join(judgementDir, file));
+      }
+    }
+  }
+  const mapPath = join(out, 'judge-map.json');
+  if (existsSync(mapPath)) {
+    const map = readJson<Record<string, string>>(mapPath);
+    writeJson(
+      mapPath,
+      Object.fromEntries(Object.entries(map).filter(([, runId]) => runId !== slotId)),
+    );
+  }
+  const overridesPath = join(out, 'audit-overrides.json');
+  if (existsSync(overridesPath)) {
+    const overrides = readJson<Record<string, unknown>>(overridesPath);
+    if (slotId in overrides) {
+      delete overrides[slotId];
+      writeJson(overridesPath, overrides);
+    }
+  }
+  const auditPath = join(out, 'audit.json');
+  if (existsSync(auditPath)) {
+    writeJson(
+      auditPath,
+      readJson<AuditResult[]>(auditPath).filter((entry) => entry.id !== slotId),
+    );
+  }
+}
+
+/** The pre-registration runs no replicate until every baseline passed. */
+function requirePassingBaselines(out: string): void {
+  for (const condition of conditionIds) {
+    const path = join(out, 'baseline', condition, 'result.json');
+    if (!existsSync(path)) {
+      throw new Error(`Baseline for ${condition} has not run; run \`baseline\` first.`);
+    }
+    const result = readJson<{ check: number | null; changesetPolicy: number | null }>(path);
+    if (result.check !== 0 || result.changesetPolicy !== 0) {
+      throw new Error(
+        `Baseline for ${condition} did not pass (check=${String(result.check)}, changeset=${String(result.changesetPolicy)}); report the cause before any replicate.`,
+      );
+    }
+  }
+}
+
 async function runSubject(plan: Plan, slot: Slot, out: string, oauthToken: string, prompt: string): Promise<void> {
   const dir = join(out, 'runs', slot.id);
+  invalidateAttempt(out, slot.id);
   rmSync(dir, { recursive: true, force: true });
   const { repo, env, commit, tree } = await checkout(plan, slot.condition, dir);
   const mcpConfig = join(dir, 'mcp.json');
@@ -502,6 +565,7 @@ async function runSubject(plan: Plan, slot: Slot, out: string, oauthToken: strin
 async function subjects(options: Map<string, string>): Promise<void> {
   const out = outDir(options);
   const plan = loadPlan(out);
+  requirePassingBaselines(out);
   const oauthToken = token(options);
   const only = options.get('only')?.split(',');
   const pending = plan.slots.filter(
@@ -576,7 +640,9 @@ function auditRun(plan: Plan, out: string, slot: Slot): AuditResult {
   );
   const findings = outsidePaths(summary, {
     worktree: repo,
-    home,
+    // The subject's HOME is its private one; the real home's agent
+    // directories stay leak roots below.
+    home: join(dir, 'home'),
     leakRoots: [
       repoRoot,
       realpathSync(join(repoRoot, '..')),
@@ -596,7 +662,7 @@ function auditRun(plan: Plan, out: string, slot: Slot): AuditResult {
     ],
     allowedRoots: [
       ...plan.toolchain.pathDirs,
-      join(dir, 'home', 'tmp'),
+      join(dir, 'home'),
       '/dev/null',
       '/usr/',
       '/bin/',
@@ -813,7 +879,11 @@ async function report(options: Map<string, string>): Promise<void> {
     process.stdout.write(markdown);
   } else {
     writeFileSync(resolve(target), markdown);
-    writeJson(resolve(target).replace(/\.md$/, '.json'), {
+    const markdownPath = resolve(target);
+    const sidecar = /\.md$/i.test(markdownPath)
+      ? markdownPath.replace(/\.md$/i, '.json')
+      : `${markdownPath}.json`;
+    writeJson(sidecar, {
       results,
       audits: audits.map(({ id, leaked, infrastructure, openedUnits: opened }) => ({
         id,

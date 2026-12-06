@@ -1,6 +1,7 @@
 // Blinded grading. The judge sees the task, the rubric and the diff under a
 // random submission id; it never sees the condition or any agent text.
 
+import { diffHeaderPath } from './probes.js';
 import type { EvalTask } from './tasks.js';
 
 /** Agent-text paths whose hunks are removed before the judge sees a diff. */
@@ -12,7 +13,7 @@ export function stripAgentTextFromDiff(diff: string): string {
   const kept: string[] = [];
   const dropped: string[] = [];
   for (const part of parts) {
-    const path = /^diff --git a\/(\S+) b\//.exec(part)?.[1];
+    const path = diffHeaderPath(part.split('\n', 1)[0] ?? '');
     if (path !== undefined && (agentTextPath.test(path) || path === 'pnpm-lock.yaml')) {
       dropped.push(path);
     } else {

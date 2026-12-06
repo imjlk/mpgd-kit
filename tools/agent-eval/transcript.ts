@@ -151,22 +151,23 @@ export function openedUnits(
     if (use.name !== 'Bash' || typeof command !== 'string') {
       continue;
     }
-    const directories = [shellDirectory];
-    for (const match of command.matchAll(/\bcd\s+(['"]?)([^\s'";&|)]+)\1/g)) {
-      directories.push(resolveDirectory(directories.at(-1) ?? '', match[2] ?? ''));
-    }
+    // Walk the command in order: a `cd` changes the directory that later
+    // references resolve against, never earlier ones.
+    let directory = shellDirectory;
     for (const match of command.matchAll(
-      /(?<![\w./-])((?:\.agents\/[\w./-]+)|(?:AGENTS|CLAUDE)\.md)\b/g,
+      /\bcd\s+(['"]?)([^\s'";&|)]+)\1|(?<![\w./-])((?:\.agents\/[\w./-]+)|(?:AGENTS|CLAUDE)\.md)\b/g,
     )) {
-      const file = match[1] ?? '';
-      for (const directory of directories) {
-        // A trailing slash lets a bare skill directory match its unit prefix.
-        mentions.push(
-          `${directory === '' ? '' : `${directory}/`}${file}${file.endsWith('.md') ? '' : '/'}`,
-        );
+      if (match[2] !== undefined) {
+        directory = resolveDirectory(directory, match[2]);
+        continue;
       }
+      const file = match[3] ?? '';
+      // A trailing slash lets a bare skill directory match its unit prefix.
+      mentions.push(
+        `${directory === '' ? '' : `${directory}/`}${file}${file.endsWith('.md') ? '' : '/'}`,
+      );
     }
-    shellDirectory = directories.at(-1) ?? shellDirectory;
+    shellDirectory = directory;
   }
   for (const match of summary.receivedText.matchAll(/Contents of (\S+?(?:AGENTS|CLAUDE)\.md)/g)) {
     mentions.push((match[1] ?? '').split(prefix).join(''));
@@ -195,6 +196,22 @@ export function openedUnits(
 export interface PathFinding {
   readonly path: string;
   readonly severity: 'leak' | 'review';
+}
+
+/** Resolve `.` and `..` segments of an absolute path (a `~/` path stays as written). */
+function normalizeAbsolute(path: string): string {
+  if (!path.startsWith('/')) {
+    return path;
+  }
+  const parts: string[] = [];
+  for (const part of path.split('/')) {
+    if (part === '..') {
+      parts.pop();
+    } else if (part !== '' && part !== '.') {
+      parts.push(part);
+    }
+  }
+  return `/${parts.join('/')}`;
 }
 
 const absolutePath = /(?:^|[\s'"=:(])((?:~(?=\/)|\/)[^\s'"`;|&)]*)/g;
@@ -226,9 +243,11 @@ export function outsidePaths(
     for (const value of toolStrings(use)) {
       for (const match of value.matchAll(absolutePath)) {
         const written = (match[1] ?? '').replace(/[.,]+$/, '');
-        const path = input.home !== undefined && written.startsWith('~/')
-          ? `${input.home}${written.slice(1)}`
-          : written;
+        const path = normalizeAbsolute(
+          input.home !== undefined && written.startsWith('~/')
+            ? `${input.home}${written.slice(1)}`
+            : written,
+        );
         if (path === '' || inside(path)) {
           continue;
         }
