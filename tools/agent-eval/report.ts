@@ -12,13 +12,15 @@ import {
   type TextUnit,
 } from './verdict.js';
 
-interface ReportInput {
+export interface ReportInput {
   readonly plan: {
     readonly baseCommit: string;
     readonly subjectModel: string;
     readonly judgeModel: string;
     readonly effort: string;
     readonly units: readonly TextUnit[];
+    /** Every planned replicate; one with no graded result makes its comparison incomplete. */
+    readonly slots?: readonly { readonly id: string; readonly task: string; readonly condition: ConditionId }[];
     readonly inventory: readonly { readonly unit: string; readonly files: readonly { readonly path: string; readonly bytes: number }[] }[];
   };
   readonly results: readonly {
@@ -49,14 +51,32 @@ export function renderReport(input: ReportInput): string {
     const audit = input.audits.find((entry) => entry.id === result.slot.id);
     return audit !== undefined && !audit.leaked && audit.infrastructure.length === 0 && input.judgements.some((judgement) => judgement.runId === result.slot.id);
   });
-  const scoresFor = (preRegistered: boolean): ReplicateScore[] =>
-    graded.map((result) => ({
+  // A planned replicate that was not leaked but has no graded result (never
+  // run, cut off, or not judged) enters with no judge score, so its
+  // comparison reads as incomplete rather than as a smaller sample.
+  const ungraded: ReplicateScore[] = (input.plan.slots ?? [])
+    .filter(
+      (slot) =>
+        !graded.some((result) => result.slot.id === slot.id) &&
+        input.audits.find((entry) => entry.id === slot.id)?.leaked !== true,
+    )
+    .map((slot) => ({
+      condition: slot.condition,
+      task: slot.task as ReplicateScore['task'],
+      compliant: false,
+      judgeScore: Number.NaN,
+      openedUnits: [],
+    }));
+  const scoresFor = (preRegistered: boolean): ReplicateScore[] => [
+    ...graded.map((result) => ({
       condition: result.slot.condition,
       task: result.slot.task as ReplicateScore['task'],
       compliant: preRegistered ? result.compliantPreRegistered : result.compliant,
       judgeScore: input.judgements.find((judgement) => judgement.runId === result.slot.id)?.score ?? Number.NaN,
       openedUnits: input.audits.find((entry) => entry.id === result.slot.id)?.openedUnits ?? [],
-    }));
+    })),
+    ...ungraded,
+  ];
   const scores = scoresFor(false);
   const preRegisteredScores = scoresFor(true);
 

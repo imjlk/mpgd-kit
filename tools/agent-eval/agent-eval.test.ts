@@ -17,6 +17,7 @@ import {
   parseUnifiedDiff,
 } from './probes.js';
 import { run } from './runner.js';
+import { renderReport, type ReportInput } from './report.js';
 import { findTask } from './tasks.js';
 import {
   infrastructureFailures,
@@ -500,4 +501,81 @@ await test('review fixes: shell order, dot segments, incomplete comparisons, mem
     (['A', 'B', 'C'] as const).map((condition) => conditionContains(rules, condition)),
     [true, true, false],
   );
+});
+
+await test('review fixes: controller execution, comment continuations, ungraded slots', () => {
+  const rewarded = findTask('rewarded-ad');
+  const commands = { check: 0, changesetPolicy: 0 };
+  const ledger = (lines: string[]) =>
+    evaluateProbes({
+      task: rewarded,
+      files: parseUnifiedDiff(
+        ['diff --git a/examples/phaser-starter/src/scenes/PlayScene.ts b/examples/phaser-starter/src/scenes/PlayScene.ts', ...lines.map((line) => `+${line}`)].join('\n'),
+      ),
+      commands,
+    }).grant_through_ledger;
+  assert.equal(ledger(['const ad = coordinator.createRewardedAdController();', 'await queue.execute(job);']), false);
+  assert.equal(ledger(['const ad = coordinator.createRewardedAdController();', 'if (ad == null) return;']), false);
+  assert.equal(ledger(['const action = coordinator.createRewardedAdController();', 'await action.execute(input);']), true);
+  assert.equal(
+    ledger([
+      'this.rewardedAction = coordinator.createRewardedAdController();',
+      'const action = this.rewardedAction;',
+      'const result = await action.execute(input);',
+    ]),
+    true,
+  );
+  assert.equal(
+    ledger([
+      'const rewardedAction = services.createRewardedAdController();',
+      'this.rewardedAction = rewardedAction;',
+      'const action = this.rewardedAction;',
+      'await action?.execute(input);',
+    ]),
+    true,
+  );
+  assert.equal(ledger(['const rewardedAd = services.createRewardedAdController();', 'await rewardedAd', '  .execute(input);']), true);
+  assert.equal(ledger(['const result = await services.createRewardedAdController().execute(input);']), true);
+  assert.equal(ledger(['// const ad = coordinator.createRewardedAdController(); ad.execute(input);']), false);
+
+  const sink = (lines: string[]) =>
+    evaluateProbes({
+      task: findTask('analytics-http-sink'),
+      files: parseUnifiedDiff(
+        ['diff --git a/packages/analytics/src/http.ts b/packages/analytics/src/http.ts', ...lines.map((line) => `+${line}`)].join('\n'),
+      ),
+      commands,
+    }).pure_package_clean;
+  assert.equal(sink(['/**', ' * Host fallback. */ const send = globalThis.fetch;']), false);
+  assert.equal(sink(['/**', ' * Uses fetch(url) from the host.', ' */']), true);
+
+  const slots = (['rewarded-ad', 'analytics-http-sink'] as const).flatMap((task) =>
+    (['A', 'B', 'C'] as const).map((condition) => ({ id: `${task}-${condition}`, task, condition, replicate: 1 })),
+  );
+  const missing = 'rewarded-ad-B';
+  const input: ReportInput = {
+    plan: {
+      baseCommit: '0123456789abcdef',
+      subjectModel: 'subject',
+      judgeModel: 'judge',
+      effort: 'high',
+      units: defineUnits(['AGENTS.md']),
+      inventory: [],
+      slots,
+    },
+    results: slots
+      .filter((slot) => slot.id !== missing)
+      .map((slot) => ({ slot, probes: {}, compliant: true, compliantPreRegistered: true, costUsd: null, agentDurationMs: 0 })),
+    audits: slots.map((slot) => ({ id: slot.id, leaked: false, infrastructure: [], openedUnits: [] })),
+    judgements: slots.map((slot) => ({ runId: slot.id, score: 8, items: {} })),
+    baselines: {},
+  };
+  const withMissing = renderReport(input);
+  assert.match(withMissing, /\| A vs B[^\n]*incomplete/);
+  assert.doesNotMatch(withMissing, /root:general[^\n]*\| delete/);
+  const leakedOnly = renderReport({
+    ...input,
+    audits: input.audits.map((audit) => (audit.id === missing ? { ...audit, leaked: true } : audit)),
+  });
+  assert.doesNotMatch(leakedOnly, /\| A vs B[^\n]*incomplete/);
 });

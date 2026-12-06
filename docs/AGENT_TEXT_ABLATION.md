@@ -577,19 +577,21 @@ Notes for stage 4:
    - `7221a627` entered its own replicate directory.
 
    No replicate leaked.
-8. **Review fixes after the report.** Commits `072a88b` and `0ab7203` came after
-   grading, from code review. They change the following:
+8. **Review fixes after the report.** Commits `072a88b`, `0ab7203` and the third
+   review round came after grading, from code review. They change the following:
    - **Judging.** `judge` resumes from saved judgements, and a rerun discards the old
      attempt's judgement and audit decisions.
    - **Audit.** It checks every absolute path, normalized, against the leak roots, and
      expands `~/` to the subject's private `HOME`. Shell references resolve in
      command order.
    - **Timeouts.** A timeout ends the command's whole process group.
-   - **Amended probes.** They now need an `execute(` call alongside a rewarded-ad
-     controller. They strip block comments rather than skipping the line, and they
-     check template substitutions inside console calls.
+   - **Amended probes.** They now need an `execute(` call on the rewarded-ad
+     controller, followed through variables, fields and aliases. They strip block
+     comments rather than skipping the line, code after a closing `*/` included, and
+     they check template substitutions inside console calls.
    - **Report and verdicts.** A comparison with an empty or ungraded side gives no
-     verdict. The exposure table marks conditions that do not contain a unit.
+     verdict, and a planned replicate that was not leaked but has no graded result
+     counts as ungraded. The exposure table marks conditions that do not contain a unit.
 
    Re-running `audit` and `report` on the recorded run gives the same audit decisions,
    scorecards, comparisons and verdicts. Only the exposure table's labels changed:

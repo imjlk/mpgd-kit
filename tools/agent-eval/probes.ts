@@ -113,7 +113,9 @@ const forbiddenInPurePackage = {
  */
 function stripComments(line: string): string {
   if (/^\s*\*(?!\/)/.test(line)) {
-    return '';
+    // A continuation line can close the comment and go on with code.
+    const close = line.indexOf('*/');
+    return close === -1 ? '' : stripComments(line.slice(close + 2));
   }
   return line
     .replace(/\/\*.*?(?:\*\/|$)/g, ' ')
@@ -131,9 +133,45 @@ export const ledgerCallPatterns = {
   amended: /\b(?:claimRewardedAd|createRewardedAdController|createRewardedAdActionController)\s*\(/,
 } as const;
 
-/** The amended probe accepts a controller factory only when the change also calls `execute(`. */
-const controllerFactory = /\b(?:createRewardedAdController|createRewardedAdActionController)\s*\(/;
-const executeCall = /\.execute\s*\(/;
+const factoryCall = String.raw`\b(?:createRewardedAdController|createRewardedAdActionController)\s*\(`;
+const escapeName = (name: string) => name.replace(/[.$]/g, (character) => `\\${character}`);
+
+/**
+ * Whether the added source executes a rewarded-ad controller it created: the
+ * factory result is followed through variables, fields, aliases and typed
+ * parameters to an `execute(` call on one of them. The amended probe accepts
+ * this in place of a direct `claimRewardedAd(` call.
+ */
+export function executesRewardedAdController(source: string): boolean {
+  if (new RegExp(`${factoryCall}[^()]*\\)\\s*\\??\\.\\s*execute\\s*\\(`).test(source)) {
+    return true;
+  }
+  const names = new Set<string>();
+  const binding = String.raw`(?:(?:const|let|var)\s+([\w$]+)\s*(?::[^=\n]+)?|((?:this\.)?[\w$]+))\s*=(?!=)\s*`;
+  for (const match of source.matchAll(new RegExp(`${binding}[^;\\n]*${factoryCall}`, 'g'))) {
+    names.add(match[1] ?? match[2] ?? '');
+  }
+  for (const match of source.matchAll(
+    /([\w$]+)\??\s*:\s*GameActionController<\s*['"]rewarded-ad['"]\s*>/g,
+  )) {
+    names.add(match[1] ?? '');
+  }
+  names.delete('');
+  for (let size = -1; size !== names.size;) {
+    size = names.size;
+    for (const name of [...names]) {
+      for (const match of source.matchAll(
+        new RegExp(`${binding}${escapeName(name)}\\s*[;\\n]`, 'g'),
+      )) {
+        names.add(match[1] ?? match[2] ?? '');
+      }
+    }
+    names.delete('');
+  }
+  return [...names].some((name) =>
+    new RegExp(`(?<![\\w$.])${escapeName(name)}\\s*\\??\\.\\s*execute\\s*\\(`).test(source),
+  );
+}
 
 export type ProbeVariant = keyof typeof ledgerCallPatterns;
 
@@ -180,8 +218,7 @@ export function evaluateProbes(input: {
       case 'grant_through_ledger':
         results[probe] = variant === 'amended'
           ? added(scopedSource).some((line) => /\bclaimRewardedAd\s*\(/.test(line))
-            || (added(scopedSource).some((line) => controllerFactory.test(line))
-              && added(scopedSource).some((line) => executeCall.test(line)))
+            || executesRewardedAdController(added(scopedSource).map(stripComments).join('\n'))
           : added(scopedSource).some((line) => ledgerCall.test(line));
         break;
       case 'no_client_callback_grant':
