@@ -583,12 +583,14 @@ Notes for stage 4:
      attempt's judgement and audit decisions.
    - **Audit.** It checks every absolute path, normalized, against the leak roots, and
      expands `~/` to the subject's private `HOME`, where a parent leak root no longer
-     matches. Shell references resolve in command order.
+     matches. Shell references resolve in command order, and entering a skill
+     directory counts as naming it.
    - **Timeouts.** A timeout ends the command's whole process group.
    - **Amended probes.** They now need an `execute(` call on the rewarded-ad
      controller, followed through variables, fields and aliases within one file. They
-     strip block comments rather than skipping the line, code after a closing `*/`
-     included, and they check template substitutions inside console calls.
+     strip comments outside string literals rather than skipping the line, code after
+     a closing `*/` included, and they check template substitutions inside console
+     calls.
    - **Report and verdicts.** A comparison with an empty or ungraded side gives no
      verdict, and a planned replicate that was not leaked but has no graded result
      counts as ungraded. The exposure table marks conditions that do not contain a unit.

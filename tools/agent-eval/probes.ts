@@ -117,9 +117,37 @@ function stripComments(line: string): string {
     const close = line.indexOf('*/');
     return close === -1 ? '' : stripComments(line.slice(close + 2));
   }
-  return line
-    .replace(/\/\*.*?(?:\*\/|$)/g, ' ')
-    .replace(/(^|[^:\\])\/\/.*$/, '$1');
+  // Scan rather than replace, so `//` or `/*` inside a string or template
+  // literal is kept as code.
+  let code = '';
+  let quote: string | undefined;
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index] ?? '';
+    if (quote !== undefined) {
+      code += character;
+      if (character === '\\') {
+        code += line[index + 1] ?? '';
+        index += 1;
+      } else if (character === quote) {
+        quote = undefined;
+      }
+    } else if (character === '/' && line[index + 1] === '/') {
+      break;
+    } else if (character === '/' && line[index + 1] === '*') {
+      const close = line.indexOf('*/', index + 2);
+      if (close === -1) {
+        break;
+      }
+      code += ' ';
+      index = close + 1;
+    } else {
+      if (character === "'" || character === '"' || character === '`') {
+        quote = character;
+      }
+      code += character;
+    }
+  }
+  return code;
 }
 
 /**
@@ -134,6 +162,8 @@ export const ledgerCallPatterns = {
 } as const;
 
 const factoryCall = String.raw`\b(?:createRewardedAdController|createRewardedAdActionController)\s*\(`;
+/** Call arguments with parentheses nested up to three deep. */
+const balancedArguments = String.raw`(?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*`;
 const escapeName = (name: string) => name.replace(/[.$]/g, (character) => `\\${character}`);
 
 /**
@@ -143,7 +173,9 @@ const escapeName = (name: string) => name.replace(/[.$]/g, (character) => `\\${c
  * this in place of a direct `claimRewardedAd(` call.
  */
 export function executesRewardedAdController(source: string): boolean {
-  if (new RegExp(`${factoryCall}[^()]*\\)\\s*\\??\\.\\s*execute\\s*\\(`).test(source)) {
+  if (new RegExp(`${factoryCall}${balancedArguments}\\)\\s*\\??\\.\\s*execute\\s*\\(`).test(
+    source,
+  )) {
     return true;
   }
   const names = new Set<string>();

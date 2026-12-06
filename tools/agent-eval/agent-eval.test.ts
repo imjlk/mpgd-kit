@@ -614,3 +614,42 @@ await test('review fixes: controller names per file, private home under a parent
     [{ path: '/home/me/.claude/settings.json', severity: 'leak' }],
   );
 });
+
+await test('review fixes: nested factory arguments, comments in strings, cd into a skill', () => {
+  const commands = { check: 0, changesetPolicy: 0 };
+  const probe = (task: string, path: string, lines: string[]) =>
+    evaluateProbes({
+      task: findTask(task),
+      files: parseUnifiedDiff([`diff --git a/${path} b/${path}`, ...lines.map((line) => `+${line}`)].join('\n')),
+      commands,
+    });
+  const scene = 'examples/phaser-starter/src/scenes/PlayScene.ts';
+  assert.equal(
+    probe('rewarded-ad', scene, [
+      'const result = await createRewardedAdActionController({',
+      '  coordinator: createGameActionCoordinator({ execution, client }),',
+      "}).execute({ placementId: 'CONTINUE_AFTER_FAIL', idempotencyKey });",
+    ]).grant_through_ledger,
+    true,
+  );
+  assert.equal(
+    probe('rewarded-ad', scene, ['const ad = createRewardedAdActionController({ coordinator: make(a, b(c)) });', 'await ad.execute(input);'])
+      .grant_through_ledger,
+    true,
+  );
+
+  const http = 'packages/analytics/src/http.ts';
+  assert.equal(
+    probe('analytics-http-sink', http, ['const endpoint = "//collector.example/events"; const send = globalThis.fetch;']).pure_package_clean,
+    false,
+  );
+  assert.equal(probe('analytics-http-sink', http, ['const url = `https://x/*y*/`; // globalThis.fetch later']).pure_package_clean, true);
+
+  const units = defineUnits(['AGENTS.md', '.agents/skills/evolve-phaser-starter/SKILL.md']);
+  const paths = Object.fromEntries(units.map((unit) => [unit.id, unit.paths]));
+  const bash = (command: string) =>
+    parseTranscript(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] } }));
+  for (const command of ['cd .agents/skills/evolve-phaser-starter && cat SKILL.md', 'cd .agents/skills/evolve-phaser-starter']) {
+    assert.ok(openedUnits(bash(command), '/runs/r1/repo', paths).includes('skill:evolve-phaser-starter'), command);
+  }
+});

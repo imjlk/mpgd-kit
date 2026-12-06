@@ -155,10 +155,14 @@ export function openedUnits(
     // references resolve against, never earlier ones.
     let directory = shellDirectory;
     for (const match of command.matchAll(
-      /\bcd\s+(['"]?)([^\s'";&|)]+)\1|(?<![\w./-])((?:\.agents\/[\w./-]+)|(?:AGENTS|CLAUDE)\.md)\b/g,
+      /\bcd\s+(['"]?)([^\s'";&|)]+)\1|(?<![\w./-])((?:\.agents\/[\w./-]+)|(?:AGENTS|CLAUDE|SKILL)\.md)\b/g,
     )) {
       if (match[2] !== undefined) {
         directory = resolveDirectory(directory, match[2]);
+        // Entering a skill directory names it, as a bare path would.
+        if (directory.includes('.agents/')) {
+          mentions.push(`${directory}/`);
+        }
         continue;
       }
       const file = match[3] ?? '';
