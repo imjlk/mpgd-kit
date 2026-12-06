@@ -64,6 +64,8 @@ boundaries, not a precedent for unrelated scripts:
   The lint entry is `lint.config.ts` with typed Evidence options. Source rules
   live in `lint.source.config.ts` with `satisfies` and a checkout-relative
   `files` scope so external workspace dependencies are not linted as Kit sources.
+  `lint.pure-packages.config.ts` adds the `files`-scoped pure-package entry that
+  `lint.source.config.ts` defines; a lint config file holds one entry.
 
 Windows package builds run in parallel, like the other platforms. They built
 one package at a time from 0.32.1, whose isolated config evaluator raced on
@@ -108,8 +110,8 @@ its own checked project.
 
 ## Updating the toolchain
 
-1. Start from the current integration branch in an isolated worktree. Read its
-   `AGENTS.md` and the target release notes.
+1. Start from the current integration branch in an isolated worktree. Read the
+   target release notes.
 2. Update the root and workspace `ttsc`/`@ttsc/*` dependencies, shipped templates,
    and matching version-specific age exceptions. Keep TypeScript, typia, Node,
    and Go changes scoped to compatibility requirements. Regenerate the lockfile

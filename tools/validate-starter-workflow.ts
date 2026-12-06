@@ -8,6 +8,7 @@ import {
   microsoftStoreBlockStart,
   microsoftStoreDocumentationAnchors,
 } from '../packages/cli/src/microsoft-store-starter';
+import { checkStarterSources, type StarterManifestBlock } from './validation/starter-sources';
 import { checkDevvitPackageExtensions } from './workspace/devvit-package-extensions';
 
 interface StarterAgentManifest {
@@ -88,10 +89,8 @@ const requiredFiles = [
   '.codex/agents/monetization-guard.toml',
   '.codex/agents/reviewer.toml',
   '.agents/skills/create-game-block/SKILL.md',
-  '.agents/skills/evolve-phaser-starter/SKILL.md',
   '.agents/skills/add-platform-adapter/SKILL.md',
   'docs/AGENTIC_GAME_WORKFLOW.md',
-  'examples/phaser-starter/AGENTS.md',
   'examples/phaser-starter/agent/brief.template.md',
   'examples/phaser-starter/agent/acceptance.md',
   'examples/phaser-starter/agent/game.manifest.schema.json',
@@ -255,6 +254,7 @@ if (manifest !== null) {
   assertString(manifest.agentWorkflow?.acceptance, `${manifestPath}: agentWorkflow.acceptance`);
   assertMcpRequirements(manifest.agentWorkflow?.mcp, `${manifestPath}: agentWorkflow.mcp`);
   assertBlocks(manifest.blocks, `${manifestPath}: blocks`);
+  validateStarterSources(manifest.blocks);
   const devvitViewModeBlock = findAgentBlockById<StarterBlock>(
     manifest.blocks,
     'platform.devvit.view-modes',
@@ -3167,6 +3167,25 @@ function unquoteYamlScalar(value: string): string {
   }
 
   return value;
+}
+
+/** Starter sources against the manifest blocks; see tools/validation/starter-sources.ts. */
+function validateStarterSources(blocks: unknown): void {
+  const starterRoot = 'examples/phaser-starter';
+  const manifestBlocks: StarterManifestBlock[] = [];
+  for (const block of Array.isArray(blocks) ? (blocks as StarterBlock[]) : []) {
+    if (typeof block.entry === 'string' && Array.isArray(block.capabilities)) {
+      manifestBlocks.push({
+        entry: block.entry,
+        capabilities: block.capabilities.filter((value) => typeof value === 'string'),
+      });
+    }
+  }
+  const files = listStarterSources(`${starterRoot}/src`).map((path) => ({
+    path: path.slice(starterRoot.length + 1),
+    source: readText(path),
+  }));
+  failures.push(...checkStarterSources(files, manifestBlocks, starterRoot, manifestPath));
 }
 
 function readText(path: string): string {
