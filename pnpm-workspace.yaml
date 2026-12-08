@@ -17,10 +17,6 @@ allowBuilds:
   workerd: true
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
-minimumReleaseAgeExclude:
-  # Reviewed first-party releases: imjlk/ait-kit PRs #52 and #53.
-  - '@ait-kit/api-core@0.6.0'
-  - '@ait-kit/sdk@0.7.0'
 # Devvit 0.15.4 packages import these at runtime without declaring them. A
 # hoisted node_modules resolves them by accident; pnpm's global virtual store
 # and other isolated layouts fail the Devvit build or upload instead. Keep the
@@ -48,7 +44,7 @@ overrides:
   # Each pin stays inside the range the dependents declare, so no dependent is
   # forced onto an incompatible major or minor.
   'nanoid@3': '3.3.20' # postcss declares ^3.3.20
-  'postcss@8': '8.5.34' # vite 8 declares ^8.5.16, vite 7 declares ^8.5.6
+  'postcss@8': '8.5.34' # vite 8 declares ^8.5.34, vite 7 declares ^8.5.6
   'brace-expansion@1': '1.1.21' # minimatch 3 declares ^1.1.7
   'browserslist@4': '4.29.3' # @babel/helper-compilation-targets ^4.24.0, core-js-compat ^4.28.1
   'baseline-browser-mapping@2': '2.11.27' # browserslist declares ^2.10.38

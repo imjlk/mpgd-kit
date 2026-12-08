@@ -100,7 +100,7 @@ export const boundaryDependencies = {
   ],
 } satisfies ITtscLintBoundariesDependenciesRuleOptions;
 
-/** Calls `@ttsc/strip` removes from emitted code; strip.config.js lists the same ones. */
+/** Calls `@ttsc/strip` removes from emitted code; strip.config.ts lists the same ones. */
 export const strippedCalls = ['console.log', 'console.debug', 'console.trace'] as const;
 
 // A stripped call disappears with its arguments, so an effect inside one runs in

@@ -147,13 +147,13 @@ function writeConsumer(packed) {
     type: 'module',
     dependencies: {
       ...dependencies,
-      '@capacitor/core': '8.6.2',
+      '@capacitor/core': '8.6.3',
       '@capacitor/app': '8.1.2',
     },
     devDependencies: {
       ttsc: rootToolchainPins.ttsc,
       typescript: '7.0.2',
-      vite: '8.1.3',
+      vite: '8.4.1',
     },
   }, null, 2)}\n`);
   writeFileSync(join(consumerRoot, 'pnpm-workspace.yaml'), [

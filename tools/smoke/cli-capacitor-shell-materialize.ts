@@ -58,7 +58,7 @@ try {
     version: '0.0.0',
     dependencies: {
       '@capacitor/app': '8.1.2',
-      '@capacitor/core': '8.6.2',
+      '@capacitor/core': '8.6.3',
       '@mpgd/adapter-capacitor': '0.4.12',
     },
   }, null, 2)}\n`);

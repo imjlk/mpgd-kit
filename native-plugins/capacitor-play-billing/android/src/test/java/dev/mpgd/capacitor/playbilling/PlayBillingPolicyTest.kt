@@ -198,6 +198,8 @@ class PlayBillingPolicyTest {
             OpenIapError.BillingError() to "PLAY_BILLING_TRANSIENT_ERROR",
             OpenIapError.PurchaseFailed() to "PLAY_BILLING_TRANSIENT_ERROR",
             OpenIapError.ItemAlreadyOwned() to "PLAY_BILLING_ALREADY_OWNED",
+            OpenIapError.PurchaseInProgress() to "PLAY_BILLING_BUSY",
+            OpenIapError.PurchaseInProgress().withProductId("coins_100") to "PLAY_BILLING_BUSY",
             OpenIapError.ItemUnavailable() to "PLAY_BILLING_PRODUCT_UNAVAILABLE",
             OpenIapError.SkuNotFound("coins_100") to "PLAY_BILLING_PRODUCT_UNAVAILABLE",
             OpenIapError.DeveloperError() to "PLAY_BILLING_CONFIGURATION_ERROR",

@@ -55,7 +55,7 @@
     "@inlang/paraglide-js": "2.29.3",
     "@inlang/plugin-message-format": "4.6.3",
     "@types/node": "^24.19.4",
-    "ttsc": "0.37.2",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2"
   },
   "main": "./dist/index.js",

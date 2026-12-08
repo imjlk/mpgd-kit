@@ -38,15 +38,15 @@
     "@mpgd/platform": "^0.38.0"
   },
   "devDependencies": {
-    "@capacitor/core": "8.6.2",
+    "@capacitor/core": "8.6.3",
     "@mpgd/adapter-capacitor": "workspace:*",
     "@mpgd/bridge": "workspace:*",
     "@mpgd/game-services": "workspace:*",
     "@mpgd/platform": "workspace:*",
     "@types/node": "^24.19.4",
-    "ttsc": "0.37.2",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

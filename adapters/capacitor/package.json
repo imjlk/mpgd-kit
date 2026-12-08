@@ -89,15 +89,15 @@
   },
   "devDependencies": {
     "@capacitor-community/admob": "8.1.0",
-    "@capacitor-firebase/crashlytics": "8.6.0",
-    "@capacitor-firebase/messaging": "8.6.0",
-    "@capacitor/core": "8.6.2",
+    "@capacitor-firebase/crashlytics": "8.7.0",
+    "@capacitor-firebase/messaging": "8.7.0",
+    "@capacitor/core": "8.6.3",
     "@capacitor/local-notifications": "8.3.1",
     "@capawesome/capacitor-app-review": "8.1.0",
     "@mpgd/game-runtime": "workspace:*",
-    "ttsc": "0.37.2",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
