@@ -64,6 +64,14 @@ afterEach(() => {
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 
+// Returns the Next control's inline display after asserting the control
+// exists, so a missing control cannot pass a visibility check.
+function nextControlDisplay(): string {
+  const next = document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]');
+  expect(next).not.toBeNull();
+  return next?.style.display ?? '';
+}
+
 describe('Driver tutorial presenter', () => {
   it('resolves raw target attribute values containing CSS control characters', () => {
     const target = document.createElement('button');
@@ -279,8 +287,7 @@ describe('Driver tutorial presenter', () => {
       const blockedPopover = document.querySelector('[data-mpgd-tutorial-popover]');
       expect(blockedPopover).not.toBe(interactivePopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
-      expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('none');
+      expect(nextControlDisplay()).not.toBe('none');
 
       styleText.data = '.stylesheet-controlled { pointer-events: auto; }';
       await nextFrame();
@@ -1893,8 +1900,7 @@ describe('Driver tutorial presenter', () => {
       });
       await nextFrame();
 
-      expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('none');
+      expect(nextControlDisplay()).not.toBe('none');
     } finally {
       presenter.destroy();
     }
@@ -2173,8 +2179,7 @@ describe('Driver tutorial presenter', () => {
       expect(target.style.pointerEvents).toBe('none');
       expect(firstPointerStyle?.isConnected).toBe(false);
       expect(shadowRoot.querySelector('style')).toBeNull();
-      expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('none');
+      expect(nextControlDisplay()).not.toBe('none');
 
       target.style.removeProperty('pointer-events');
       await nextFrame();
@@ -2237,6 +2242,7 @@ describe('Driver tutorial presenter', () => {
       expect(hitTestCount).toBeGreaterThanOrEqual(1);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
       const next = document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]');
+      expect(next).not.toBeNull();
       expect(next?.style.display).not.toBe('none');
       target.click();
       expect(onAcknowledge).not.toHaveBeenCalled();
@@ -2377,6 +2383,7 @@ describe('Driver tutorial presenter', () => {
 
       const next = document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]');
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
+      expect(next).not.toBeNull();
       expect(next?.style.display).not.toBe('none');
       target.click();
       expect(onAcknowledge).not.toHaveBeenCalled();
@@ -2492,8 +2499,7 @@ describe('Driver tutorial presenter', () => {
       document.body.appendChild(document.createElement('div'));
       await nextFrame();
 
-      expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('none');
+      expect(nextControlDisplay()).not.toBe('none');
     } finally {
       presenter.destroy();
 
@@ -2755,8 +2761,7 @@ describe('Driver tutorial presenter', () => {
       });
       await nextFrame();
       expect(disabledTarget.classList.contains('driver-active-element')).toBe(true);
-      expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('none');
+      expect(nextControlDisplay()).not.toBe('none');
 
       const enabledTarget = document.createElement('button');
       enabledTarget.dataset.mpgdTutorialTarget = 'duplicate';
@@ -2832,6 +2837,7 @@ describe('Driver tutorial presenter', () => {
       await clickAndFlush(target);
       expect(onAcknowledge).not.toHaveBeenCalled();
       const next = document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]');
+      expect(next).not.toBeNull();
       expect(next?.style.display).not.toBe('none');
       next?.click();
       expect(onAcknowledge).toHaveBeenCalledExactlyOnceWith('blocked');
@@ -2873,8 +2879,7 @@ describe('Driver tutorial presenter', () => {
       const blockedPopover = document.querySelector('[data-mpgd-tutorial-popover]');
       expect(blockedPopover).not.toBe(interactivePopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
-      expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('none');
+      expect(nextControlDisplay()).not.toBe('none');
 
       delete wrapper.dataset.mode;
       await nextFrame();
@@ -2930,8 +2935,7 @@ describe('Driver tutorial presenter', () => {
       const blockedPopover = document.querySelector('[data-mpgd-tutorial-popover]');
       expect(blockedPopover).not.toBe(interactivePopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
-      expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('none');
+      expect(nextControlDisplay()).not.toBe('none');
 
       delete mode.dataset.mode;
       await nextFrame();
@@ -3033,8 +3037,7 @@ describe('Driver tutorial presenter', () => {
       const blockedPopover = document.querySelector('[data-mpgd-tutorial-popover]');
       expect(blockedPopover).not.toBe(interactivePopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
-      expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('none');
+      expect(nextControlDisplay()).not.toBe('none');
 
       hostStyle.textContent = '';
       await nextFrame();
@@ -3127,8 +3130,7 @@ describe('Driver tutorial presenter', () => {
       const blockedPopover = document.querySelector('[data-mpgd-tutorial-popover]');
       expect(blockedPopover).not.toBe(initialPopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
-      expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('none');
+      expect(nextControlDisplay()).not.toBe('none');
       target.click();
       expect(onAcknowledge).toHaveBeenCalledTimes(1);
 
@@ -3271,8 +3273,7 @@ describe('Driver tutorial presenter', () => {
 
       target.disabled = true;
       await nextFrame();
-      expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('none');
+      expect(nextControlDisplay()).not.toBe('none');
       expect(target.classList.contains('driver-active-element')).toBe(true);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
       expect(target.getAttribute('aria-controls')).toBe('driver-popover-content');
@@ -3320,6 +3321,7 @@ describe('Driver tutorial presenter', () => {
       await nextFrame();
 
       const next = document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]');
+      expect(next).not.toBeNull();
       expect(next?.style.display).not.toBe('none');
       target.click();
       expect(onAcknowledge).not.toHaveBeenCalled();
@@ -3355,9 +3357,7 @@ describe('Driver tutorial presenter', () => {
         .toBe('none');
 
       target.disabled = true;
-      await vi.waitFor(() => expect(
-        document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]')?.style.display,
-      ).not.toBe('none'));
+      await vi.waitFor(() => expect(nextControlDisplay()).not.toBe('none'));
     } finally {
       presenter.destroy();
     }
