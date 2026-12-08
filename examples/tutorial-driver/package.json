@@ -13,9 +13,9 @@
     "@mpgd/tutorial": "workspace:*"
   },
   "devDependencies": {
-    "@ttsc/unplugin": "0.37.2",
-    "ttsc": "0.37.2",
+    "@ttsc/unplugin": "0.39.3",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2",
-    "vite": "8.1.3"
+    "vite": "8.4.1"
   }
 }
