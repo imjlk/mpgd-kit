@@ -17,7 +17,7 @@ allowBuilds:
   workerd: true
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
-# Devvit 0.15.4 packages import these at runtime without declaring them. A
+# Devvit 0.15.7 packages import these at runtime without declaring them. A
 # hoisted node_modules resolves them by accident; pnpm's global virtual store
 # and other isolated layouts fail the Devvit build or upload instead. Keep the
 # keys on the Devvit version the Devvit apps pin: `pnpm validate:starter-workflow`
@@ -25,17 +25,17 @@ minimumReleaseAgeStrict: true
 packageExtensions:
   # `devvit upload` and `devvit playtest` bundle build-pack's devvit.json entry
   # template, which imports these; build-pack lists them only as devDependencies.
-  '@devvit/build-pack@0.15.4':
+  '@devvit/build-pack@0.15.7':
     dependencies:
-      '@devvit/public-api': 0.15.4
-      '@devvit/scheduler': 0.15.4
+      '@devvit/public-api': 0.15.7
+      '@devvit/scheduler': 0.15.7
   # MediaClient imports @devvit/shared-types, which media lists only as a devDependency.
-  '@devvit/media@0.15.4':
+  '@devvit/media@0.15.7':
     dependencies:
-      '@devvit/shared-types': 0.15.4
+      '@devvit/shared-types': 0.15.7
   # Generated protobuf modules, the Redis client among them, import long
   # directly; 5.3.2 is the long that protos' protobufjs resolves in this lockfile.
-  '@devvit/protos@0.15.4':
+  '@devvit/protos@0.15.7':
     dependencies:
       long: 5.3.2
 overrides:

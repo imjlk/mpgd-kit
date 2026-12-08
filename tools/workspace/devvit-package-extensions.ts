@@ -12,12 +12,14 @@ import { isDeepStrictEqual } from 'node:util';
  * version, so a Devvit bump moves the keys together with the pins.
  *
  * The entries come from an audit of every `devvit` and `@devvit/*` 0.15.4
- * package: each bare `import`, `export … from`, `import()` and `require()` in
- * its published JavaScript, compared with its dependencies, peerDependencies
- * and optionalDependencies. Left out because no build, playtest or upload
- * loads them: the `*.test.js` files `@devvit/cli` ships (vitest),
- * `@devvit/linkers`' `test/test-builder.js` (`@devvit/internal-examples`), and
- * declaration files that name packages only for types.
+ * package, repeated for 0.15.6 and 0.15.7 with the same result: each bare
+ * `import`, `export … from`, `import()`, `require()` and `require.resolve()`
+ * in its published JavaScript, compared with its dependencies,
+ * peerDependencies and optionalDependencies. Left out because no build,
+ * playtest or upload loads them: the `*.test.js` files `@devvit/cli` ships
+ * (vitest), `@devvit/linkers`' `test/test-builder.js`
+ * (`@devvit/internal-examples`), and declaration files that name packages
+ * only for types.
  */
 
 /**
