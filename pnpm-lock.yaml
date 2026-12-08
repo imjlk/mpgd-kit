@@ -608,7 +608,7 @@ importers:
         specifier: 0.20.2
         version: 0.20.2
       '@types/node':
-        specifier: ^24.19.4
+        specifier: ^24.0.0
         version: 24.19.4
       ttsc:
         specifier: 0.37.2
@@ -639,7 +639,7 @@ importers:
         specifier: 0.37.2
         version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
       '@types/node':
-        specifier: ^24.19.4
+        specifier: ^24.0.0
         version: 24.19.4
       ttsc:
         specifier: 0.37.2
@@ -698,7 +698,7 @@ importers:
         specifier: 0.37.2
         version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
       '@types/node':
-        specifier: ^24.19.4
+        specifier: ^24.0.0
         version: 24.19.4
       devvit:
         specifier: 0.15.4
@@ -11465,7 +11465,7 @@ snapshots:
 
   '@types/cli-progress@3.11.6':
     dependencies:
-      '@types/node': 25.9.8
+      '@types/node': 24.19.4
 
   '@types/debug@4.1.13':
     dependencies:
@@ -11481,7 +11481,7 @@ snapshots:
 
   '@types/fs-extra@8.1.5':
     dependencies:
-      '@types/node': 25.9.8
+      '@types/node': 24.19.4
 
   '@types/hast@3.0.5':
     dependencies:
@@ -11490,7 +11490,7 @@ snapshots:
   '@types/jsonwebtoken@9.0.10':
     dependencies:
       '@types/ms': 2.1.0
-      '@types/node': 25.9.8
+      '@types/node': 24.19.4
 
   '@types/jsrsasign@10.5.15': {}
 
@@ -11506,7 +11506,7 @@ snapshots:
 
   '@types/node-fetch@2.6.13':
     dependencies:
-      '@types/node': 25.9.8
+      '@types/node': 24.19.4
       form-data: 4.0.6
 
   '@types/node@18.19.130':
@@ -11541,7 +11541,7 @@ snapshots:
 
   '@types/ws@8.5.12':
     dependencies:
-      '@types/node': 25.9.8
+      '@types/node': 24.19.4
 
   '@types/yargs-parser@21.0.3': {}
 
@@ -11551,7 +11551,7 @@ snapshots:
 
   '@types/yauzl@3.4.0':
     dependencies:
-      '@types/node': 25.9.8
+      '@types/node': 24.19.4
 
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true
@@ -14356,7 +14356,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.1
-      '@types/node': 25.9.8
+      '@types/node': 24.19.4
       long: 5.3.2
 
   protobufjs@7.6.6:
@@ -14370,7 +14370,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.1
-      '@types/node': 25.9.8
+      '@types/node': 24.19.4
       long: 5.3.2
 
   proxy-addr@2.0.7:
@@ -15151,7 +15151,7 @@ snapshots:
   terser@5.48.0:
     dependencies:
       '@jridgewell/source-map': 0.3.11
-      acorn: 8.17.0
+      acorn: 8.19.0
       commander: 2.20.3
       source-map-support: 0.5.21
     optional: true
