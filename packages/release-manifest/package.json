@@ -38,10 +38,10 @@
   },
   "dependencies": {
     "@mpgd/target-config": "workspace:*",
-    "typia": "15.4.1"
+    "typia": "15.5.0"
   },
   "devDependencies": {
-    "ttsc": "0.37.2",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2"
   },
   "main": "./dist/index.js",

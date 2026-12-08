@@ -21,9 +21,10 @@ This checklist tracks the Codex roadmap from the initial project brief.
 - [x] AGENTS.md written
 - [x] README.md draft written
 
-Note: `lint.config.ts` uses published config types under ttsc 0.37.2.
-`strip.config.js` remains a checked-JSDoc exception for the symlinked macOS
-temporary-directory loader issue; see `TTSC_TOOLCHAIN.md`.
+Note: `lint.config.ts` uses published config types under ttsc 0.39.3.
+`strip.config.ts` replaced the checked-JSDoc `strip.config.js` once ttsc 0.39.3
+loaded a TS config under the default macOS temporary directory; see
+`TTSC_TOOLCHAIN.md`.
 
 ## Phase 1 - Phaser 4 App
 

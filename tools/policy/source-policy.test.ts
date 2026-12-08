@@ -133,7 +133,7 @@ await test('the pure-package project compiles exactly the packages lint treats a
   ]);
 });
 
-await test('the stripped-call lint rule covers every call strip.config.js removes', () => {
+await test('the stripped-call lint rule covers every call strip.config.ts removes', () => {
   assert.deepEqual([...strippedCalls], stripConfig.calls);
 });
 
@@ -141,7 +141,7 @@ await test('game acceptance scans for the platform SDKs the lint boundaries name
   assert.deepEqual([...platformSdkPackages], [...platformSdks]);
 });
 
-await test('strip.config.js removes console output only, never assertions', () => {
+await test('strip.config.ts removes console output only, never assertions', () => {
   // A stripped call disappears from emitted code, tests included.
   for (const call of stripConfig.calls) {
     assert.match(call, /^console\.(?:log|debug|trace)$/);

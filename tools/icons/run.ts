@@ -48,7 +48,7 @@ for (const targetName of requestedTargets) {
       );
     }
 
-    // console.info: strip.config.js removes console.log when ttsx or ttsc compiles tools.
+    // console.info: strip.config.ts removes console.log when ttsx or ttsc compiles tools.
     console.info(`Generated ${targetName} icons at ${generated.outputDir}`);
   } else if (action === 'verify') {
     console.info(`Verified ${targetName} icons at ${generated.outputDir}`);
