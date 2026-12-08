@@ -1,5 +1,11 @@
 # @mpgd/adapter-capacitor
 
+## 0.19.9 — 2026-12-09
+
+### Patch changes
+
+- Updated dependencies: @mpgd/bridge@0.20.4, @mpgd/capacitor-game-services@0.9.13, @mpgd/game-runtime@0.10.8, @mpgd/game-services@0.37.1, @mpgd/platform@0.38.1, @mpgd/target-config@0.24.15
+
 ## 0.19.8 — 2026-11-23
 
 ### Changed

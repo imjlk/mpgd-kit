@@ -1,5 +1,16 @@
 # @mpgd/game-services
 
+## 0.37.1 — 2026-12-09
+
+### Changed
+
+- [cc0b0898](https://github.com/imjlk/mpgd-kit/commit/cc0b089827ed8d5e992a18f2ccd826eaed7018f2) The `@noble/secp256k1` dependency moves from 3.1.0 to 3.2.0. The release binds the recovery id to the message and signature when verifying recovered-format signatures and runs the generic point multiplication over the full 256-bit ladder. The server-side verification here passes compact signatures, so its results are unchanged. — Thanks @imjlk!
+- [66799482](https://github.com/imjlk/mpgd-kit/commit/66799482e5347b26a85b504d8ebd0f542e67d651) Move the anonymous authentication helpers to ait-kit 0.8.0: `@ait-kit/sdk` 0.8.0 behind the adapter's auth-code issuer and `@ait-kit/api-core` 0.8.0 behind the partner API client's code exchange. Each call still requests a fresh single-use code and exchanges it exactly once; the new ait-kit features (shared anonymous-key lookups, IAP purchaser checks) are not used. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/analytics@0.6.1, @mpgd/catalog@0.15.7, @mpgd/platform@0.38.1
+
 ## 0.37.0 — 2026-11-23
 
 ### Changed

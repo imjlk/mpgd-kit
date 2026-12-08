@@ -1,5 +1,15 @@
 # @mpgd/i18n
 
+## 0.6.36 — 2026-12-09
+
+### Changed
+
+- [cc0b0898](https://github.com/imjlk/mpgd-kit/commit/cc0b089827ed8d5e992a18f2ccd826eaed7018f2) The bundled Paraglide output is regenerated with `@inlang/paraglide-js` 2.29.3 and `@inlang/plugin-message-format` 4.6.3 (from 2.25.1 and 4.4.0). Every message renders the same text in every locale as before the upgrade. The runtime no longer throws when `localStorage` or `document.cookie` access is denied, for example in sandboxed iframes, ignores Accept-Language ranges with `q=0` or an invalid weight, and exports the new `cookieSameSite` setting (unset by default) and `cookieSecure` setting (`false` by default, so locale cookies are written as before). — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/platform@0.38.1
+
 ## 0.6.35 — 2026-11-23
 
 ### Patch changes

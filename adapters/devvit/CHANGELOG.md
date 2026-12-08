@@ -1,5 +1,15 @@
 # @mpgd/adapter-devvit
 
+## 0.15.7 — 2026-12-09
+
+### Changed
+
+- [c77e008f](https://github.com/imjlk/mpgd-kit/commit/c77e008f40798498dfaffca75791c1c8fb4cad9e) `@devvit/web` is now pinned to 0.15.7, the current stable Devvit SDK, so a game target that pins Devvit 0.15.7 resolves one SDK version and passes `mpgd kit devvit-check`. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/bridge@0.20.4, @mpgd/game-services@0.37.1, @mpgd/platform@0.38.1
+
 ## 0.15.6 — 2026-11-23
 
 ### Changed
