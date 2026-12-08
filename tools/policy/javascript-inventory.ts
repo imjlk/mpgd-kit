@@ -263,11 +263,6 @@ export const javascriptInventory = [
     reason: 'Plain Node consumer verifies shipped JavaScript without TypeScript loaders or workspace source aliases.',
   },
   {
-    file: 'strip.config.js',
-    disposition: 'runtime-exception',
-    reason: 'The pinned strip loader fails TS configs with symlinked macOS temporary roots; checked JSDoc preserves its config contract.',
-  },
-  {
     file: 'tools/ci/attest-pr-merge.mjs',
     disposition: 'migration-backlog',
     reason: 'Existing JavaScript orchestration or test awaiting a typed migration; this is not a runtime exception.',
