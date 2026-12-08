@@ -78,7 +78,7 @@
     "test": "pnpm build && vitest run && node test/dist-import.mjs && node test/phaser-dist-import.mjs && ttsc --noEmit -p test/tsconfig.json && ttsc --noEmit -p test/tsconfig.phaser.json && ttsc --noEmit -p test/tsconfig.dom.json && node test/package-import.mjs"
   },
   "devDependencies": {
-    "ttsc": "0.37.2",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2",
     "vitest": "^5.1.1",
     "phaser": "^4.2.1",

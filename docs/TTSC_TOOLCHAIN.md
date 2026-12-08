@@ -27,7 +27,7 @@ loaded machine. `pnpm test:template-tools` runs that command in both templates
 and lints them through the kit's plugin cache (`TTSC_CACHE_DIR`), so the test
 builds no second copy. `pnpm accept` executes the typed acceptance entry
 through that project with no authored JavaScript bootstrap. ttsx 0.32.1 and
-later (the pin is 0.37.2) forward terminal flags such as `--help` after the
+later (the pin is 0.39.3) forward terminal flags such as `--help` after the
 entry; the old 0.30.4 runner intercepted them even after `--`. Keep the argument-forwarding regression
 check when changing the runner.
 `pnpm test:template-tools` creates both templates in
@@ -198,7 +198,7 @@ setting, so a sibling checkout does not inherit the kit's narrower root.
 ## Go and typia requirements
 
 ttsc builds its plugins (typia, lint, strip, paths) from Go source on each
-machine. ttsc 0.37's own module declares `go 1.27` and its platform package
+machine. ttsc 0.39's own module declares `go 1.27` and its platform package
 bundles go1.27.4; typia has stated since 15.2 that its native plugin needs Go 1.27 or
 later, even though typia's own `native/go.mod` still says `go 1.26` (the build
 runs inside ttsc's module). `.mise.toml` therefore pins `go = "1.27.4"`, the
