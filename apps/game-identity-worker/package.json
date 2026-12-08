@@ -21,7 +21,7 @@
     "@cloudflare/vite-plugin": "^1.70.1",
     "@cloudflare/workers-types": "^5.20261121.1",
     "miniflare": "4.20260701.0",
-    "ttsc": "0.37.2",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2",
     "vite": "^8.4.1",
     "wrangler": "^4.166.0"

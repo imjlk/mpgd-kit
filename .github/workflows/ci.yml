@@ -378,12 +378,12 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: ${{ steps.release-pr-meta.outputs.docs_only != 'true' }}
         with:
-          version: 11.7.0
+          version: 11.29.0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: ${{ steps.release-pr-meta.outputs.docs_only != 'true' }}
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -460,10 +460,10 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.7.0
+          version: 11.29.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Cache compiled ttsc plugins
@@ -492,10 +492,10 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.7.0
+          version: 11.29.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm i18n:build
@@ -544,10 +544,10 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.7.0
+          version: 11.29.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm i18n:build
@@ -600,10 +600,10 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.7.0
+          version: 11.29.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm i18n:build
@@ -641,10 +641,10 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.7.0
+          version: 11.29.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm i18n:build
@@ -679,10 +679,10 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.7.0
+          version: 11.29.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm i18n:build
@@ -741,11 +741,11 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.7.0
+          version: 11.29.0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -824,11 +824,11 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.7.0
+          version: 11.29.0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -909,11 +909,11 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.7.0
+          version: 11.29.0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -958,11 +958,11 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.7.0
+          version: 11.29.0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.22.0
+          node-version: 24.23.0
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile

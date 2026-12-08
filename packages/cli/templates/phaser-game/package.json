@@ -81,9 +81,9 @@
     "@ait-co/console-cli": "^0.1.49",
     "@cloudflare/workers-types": "^5.20261121.1",
     "@mpgd/cli": "__MPGD_DEPENDENCY_VERSION_CLI__",
-    "@ttsc/unplugin": "0.37.2",
+    "@ttsc/unplugin": "0.39.3",
     "@types/node": "^24.0.0",
-    "ttsc": "0.37.2",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "wrangler": "^4.166.0"

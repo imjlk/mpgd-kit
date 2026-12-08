@@ -56,10 +56,10 @@
     "@mpgd/catalog": "workspace:*",
     "@mpgd/i18n": "workspace:*",
     "@mpgd/platform": "workspace:*",
-    "typia": "15.4.1"
+    "typia": "15.5.0"
   },
   "devDependencies": {
-    "ttsc": "0.37.2",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2",
     "jsdom": "24.1.0",
     "vitest": "^5.1.2",
