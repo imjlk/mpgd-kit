@@ -75,7 +75,7 @@
     "vite": "8.4.1",
     "yauzl": "3.4.0",
     "parse5": "7.3.0",
-    "postcss": "8.5.28",
+    "postcss": "8.5.34",
     "postcss-value-parser": "4.2.0"
   },
   "devDependencies": {
