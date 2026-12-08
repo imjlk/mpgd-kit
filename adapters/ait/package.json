@@ -83,7 +83,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ait-kit/sdk": "0.7.0",
+    "@ait-kit/sdk": "0.8.0",
     "@mpgd/bridge": "workspace:*",
     "@mpgd/catalog": "workspace:*",
     "@mpgd/platform": "workspace:*"
@@ -97,7 +97,7 @@
     }
   },
   "devDependencies": {
-    "@apps-in-toss/web-framework": "3.10.0",
+    "@apps-in-toss/web-framework": "3.12.1",
     "@mpgd/game-runtime": "workspace:*",
     "@types/node": "^24.0.0",
     "ttsc": "0.37.2",

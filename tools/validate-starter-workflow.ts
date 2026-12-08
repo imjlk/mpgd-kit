@@ -65,8 +65,8 @@ interface AitNavigationTargetsConfig {
   };
 }
 
-const aitWebFrameworkVersion = '3.10.0';
-const aitCliVersion = '3.10.0';
+const aitWebFrameworkVersion = '3.12.1';
+const aitCliVersion = '3.12.1';
 const aitWebFrameworkPeerRange = '>=3.0.0 <4';
 const peerDependencyRuleTestSelector = '@example/devtools>@example/web-framework';
 const peerDependencyRuleTestVersion = '1.2.3';

@@ -52,7 +52,7 @@
   },
   "dependencies": {
     "@ait-co/polyfill": "^0.1.19",
-    "@apps-in-toss/web-framework": "3.10.0",
+    "@apps-in-toss/web-framework": "3.12.1",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.2",
     "@mpgd/adapter-ait": "workspace:*",
