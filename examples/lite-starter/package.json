@@ -75,14 +75,14 @@
   },
   "devDependencies": {
     "@ait-co/console-cli": "^0.1.49",
-    "@cloudflare/workers-types": "^5.20261121.1",
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@mpgd/cli": "workspace:*",
     "@ttsc/unplugin": "0.39.3",
     "@types/node": "^24.0.0",
     "ttsc": "0.39.3",
     "typescript": "7.0.2",
     "vite": "8.4.1",
-    "wrangler": "^4.166.0",
+    "wrangler": "^4.171.0",
     "@types/matter-js": "0.20.2"
   }
 }
