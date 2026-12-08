@@ -61,7 +61,7 @@
     "@mpgd/platform": "workspace:*"
   },
   "devDependencies": {
-    "ttsc": "0.37.2",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2",
     "vitest": "^5.1.1"
   },

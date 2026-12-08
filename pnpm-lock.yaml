@@ -54,23 +54,23 @@ importers:
         specifier: 2.0.22
         version: 2.0.22(@rspack/core@2.2.7(@swc/helpers@0.5.23))(micromark-util-types@2.0.2)(micromark@4.0.2)
       '@ttsc/evidence':
-        specifier: 0.37.2
-        version: 0.37.2(@ttsc/lint@0.37.2(ttsc@0.37.2(typescript@7.0.2)))
+        specifier: 0.39.3
+        version: 0.39.3(@ttsc/lint@0.39.3(ttsc@0.39.3(typescript@7.0.2)))
       '@ttsc/graph':
-        specifier: 0.37.2
-        version: 0.37.2(supports-color@8.1.1)(ttsc@0.37.2(typescript@7.0.2))(zod@4.4.3)
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))(zod@4.4.3)
       '@ttsc/lint':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       '@ttsc/paths':
-        specifier: 0.37.2
-        version: 0.37.2
+        specifier: 0.39.3
+        version: 0.39.3
       '@ttsc/strip':
-        specifier: 0.37.2
-        version: 0.37.2
+        specifier: 0.39.3
+        version: 0.39.3
       '@ttsc/unplugin':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.2
@@ -99,14 +99,14 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.13.2)
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
       typia:
-        specifier: 15.4.1
-        version: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 15.5.0
+        version: 15.5.0(ttsc@0.39.3(typescript@7.0.2))
       undici:
         specifier: ^7.29.1
         version: 7.30.0
@@ -145,8 +145,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -161,8 +161,8 @@ importers:
         version: link:../../packages/platform
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -213,8 +213,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/game-runtime
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -241,8 +241,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.2
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -281,8 +281,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -300,8 +300,8 @@ importers:
         version: link:../../packages/platform
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -328,8 +328,8 @@ importers:
         specifier: 4.20260701.0
         version: 4.20260701.0
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -365,8 +365,8 @@ importers:
         specifier: 4.20260701.0
         version: 4.20260701.0
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -399,8 +399,8 @@ importers:
         specifier: 8.6.2
         version: 8.6.2(supports-color@8.1.1)
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -418,14 +418,14 @@ importers:
         specifier: 3.10.0
         version: 3.10.0(@babel/preset-env@7.28.5(@babel/core@7.29.7))(typanion@3.14.0)
       '@ttsc/unplugin':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.2
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -446,8 +446,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -474,8 +474,8 @@ importers:
         specifier: 0.15.4
         version: 0.15.4(twirp-ts@2.5.0)(vite@7.3.6(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0)(yaml@2.9.0))
       '@ttsc/unplugin':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.2
@@ -483,8 +483,8 @@ importers:
         specifier: 0.15.4
         version: 0.15.4(@devvit/server@0.15.4(twirp-ts@2.5.0))(@devvit/shared@0.15.4(twirp-ts@2.5.0))(@swc/core@1.15.8(@swc/helpers@0.5.23))(@types/node@24.13.2)(google-protobuf@3.21.4)(supports-color@8.1.1)(typescript@7.0.2)
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -495,8 +495,8 @@ importers:
   apps/target-web-preview:
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -517,8 +517,8 @@ importers:
         specifier: 1.62.1
         version: 1.62.1
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -602,8 +602,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/cli
       '@ttsc/unplugin':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       '@types/matter-js':
         specifier: 0.20.2
         version: 0.20.2
@@ -611,8 +611,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.2
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -636,14 +636,14 @@ importers:
         specifier: 3.10.0
         version: 3.10.0(@babel/preset-env@7.28.5(@babel/core@7.29.7))(typanion@3.14.0)
       '@ttsc/unplugin':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.2
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -661,11 +661,11 @@ importers:
         specifier: ^5.20261121.1
         version: 5.20261121.1
       '@ttsc/unplugin':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -695,8 +695,8 @@ importers:
         specifier: 0.15.4
         version: 0.15.4(twirp-ts@2.5.0)(vite@7.3.6(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0)(yaml@2.9.0))
       '@ttsc/unplugin':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.2
@@ -704,8 +704,8 @@ importers:
         specifier: 0.15.4
         version: 0.15.4(@devvit/server@0.15.4(twirp-ts@2.5.0))(@devvit/shared@0.15.4(twirp-ts@2.5.0))(@swc/core@1.15.8(@swc/helpers@0.5.23))(@types/node@24.13.2)(google-protobuf@3.21.4)(supports-color@8.1.1)(typescript@7.0.2)
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -765,14 +765,14 @@ importers:
         version: 4.2.1
     devDependencies:
       '@ttsc/unplugin':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.2
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -802,8 +802,8 @@ importers:
         specifier: 1.62.1
         version: 1.62.1
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -818,11 +818,11 @@ importers:
         version: link:../../packages/tutorial
     devDependencies:
       '@ttsc/unplugin':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -840,8 +840,8 @@ importers:
         specifier: 8.6.2
         version: 8.6.2
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -867,8 +867,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.2
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -894,8 +894,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/platform
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -908,12 +908,12 @@ importers:
         specifier: workspace:*
         version: link:../platform
       typia:
-        specifier: 15.4.1
-        version: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 15.5.0
+        version: 15.5.0(ttsc@0.39.3(typescript@7.0.2))
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -924,12 +924,12 @@ importers:
         specifier: workspace:*
         version: link:../platform
       typia:
-        specifier: 15.4.1
-        version: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 15.5.0
+        version: 15.5.0(ttsc@0.39.3(typescript@7.0.2))
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -949,15 +949,15 @@ importers:
         specifier: 2.0.0-beta.52
         version: 2.0.0-beta.52
       typia:
-        specifier: 15.4.1
-        version: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 15.5.0
+        version: 15.5.0(ttsc@0.39.3(typescript@7.0.2))
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.2
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -968,12 +968,12 @@ importers:
         specifier: workspace:*
         version: link:../platform
       typia:
-        specifier: 15.4.1
-        version: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 15.5.0
+        version: 15.5.0(ttsc@0.39.3(typescript@7.0.2))
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1044,8 +1044,8 @@ importers:
         specifier: 0.35.5
         version: 0.35.5(@types/node@24.13.2)
       typia:
-        specifier: 15.4.1
-        version: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 15.5.0
+        version: 15.5.0(ttsc@0.39.3(typescript@7.0.2))
       undici:
         specifier: ^7.29.1
         version: 7.30.0
@@ -1105,8 +1105,8 @@ importers:
         specifier: 3.4.0
         version: 3.4.0
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1121,8 +1121,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.2
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1130,8 +1130,8 @@ importers:
   packages/game-anti-cheat:
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1139,8 +1139,8 @@ importers:
   packages/game-core:
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1151,8 +1151,8 @@ importers:
   packages/game-economy:
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1173,8 +1173,8 @@ importers:
         specifier: ^4.2.1
         version: 4.2.1
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1185,12 +1185,12 @@ importers:
   packages/game-save:
     dependencies:
       typia:
-        specifier: 15.4.1
-        version: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 15.5.0
+        version: 15.5.0(ttsc@0.39.3(typescript@7.0.2))
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1229,8 +1229,8 @@ importers:
         specifier: 1.9.0
         version: 1.9.0
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1254,8 +1254,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.2
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1263,8 +1263,8 @@ importers:
   packages/input-controls:
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1275,8 +1275,8 @@ importers:
   packages/lite-shell:
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1294,8 +1294,8 @@ importers:
         specifier: 4.2.1
         version: 4.2.1
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1312,8 +1312,8 @@ importers:
         specifier: 4.2.1
         version: 4.2.1
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1324,15 +1324,15 @@ importers:
   packages/platform:
     dependencies:
       typia:
-        specifier: 15.4.1
-        version: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 15.5.0
+        version: 15.5.0(ttsc@0.39.3(typescript@7.0.2))
     devDependencies:
       '@ttsc/unplugin':
-        specifier: 0.37.2
-        version: 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 0.39.3
+        version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1346,12 +1346,12 @@ importers:
         specifier: workspace:*
         version: link:../target-config
       typia:
-        specifier: 15.4.1
-        version: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 15.5.0
+        version: 15.5.0(ttsc@0.39.3(typescript@7.0.2))
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1359,8 +1359,8 @@ importers:
   packages/runtime-diagnostics:
     devDependencies:
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1377,8 +1377,8 @@ importers:
         specifier: workspace:*
         version: link:../platform
       typia:
-        specifier: 15.4.1
-        version: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+        specifier: 15.5.0
+        version: 15.5.0(ttsc@0.39.3(typescript@7.0.2))
     devDependencies:
       '@types/node':
         specifier: 24.13.2
@@ -1387,8 +1387,8 @@ importers:
         specifier: 24.1.0
         version: 24.1.0
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1409,8 +1409,8 @@ importers:
         specifier: 24.1.0
         version: 24.1.0
       ttsc:
-        specifier: 0.37.2
-        version: 0.37.2(typescript@7.0.2)
+        specifier: 0.39.3
+        version: 0.39.3(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -4214,100 +4214,100 @@ packages:
   '@tsconfig/node16@1.0.4':
     resolution: {integrity: sha512-vxhUy4J8lyeyinH7Azl1pdd43GJhZH/tP2weN8TntQblOY+A0XbT8DJk1/oCPuOOyg/Ja757rG0CgHcWC8OfMA==}
 
-  '@ttsc/darwin-arm64@0.37.2':
-    resolution: {integrity: sha512-XcUVFL2/nZfxxmHTuzdllr8MLdCeuTDqCXn200NW79n9uSGmvkAWQwBc3pfe8pQvEbWpusSoxAXHEbtS8XwfMw==}
+  '@ttsc/darwin-arm64@0.39.3':
+    resolution: {integrity: sha512-6KNv/hxhRE47HMqruiv1uoKDY7gGH1OlftNRtxlJR4yltt9UcneK6SaFZi5D63yL3vJUd3mjKDeF4oiqcvOrMw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@ttsc/darwin-x64@0.37.2':
-    resolution: {integrity: sha512-hbV8mGjgEUTHOclTNykdfeXkC+JLzvz718kxxm3autKNS2xUnZtnxrROXVnwBidy1/5EC9+rE7A7a4fLA79ZLA==}
+  '@ttsc/darwin-x64@0.39.3':
+    resolution: {integrity: sha512-PXx+oGUYSqr4m5xoFaZNJ/1JehAc7nKhUlu7OSR8HW7d+ksCDbKi7mcSbQE56d5qYXsrZ0qCzvyy1IBRvyKgzw==}
     cpu: [x64]
     os: [darwin]
 
-  '@ttsc/evidence@0.37.2':
-    resolution: {integrity: sha512-aR9eL/Z0npJKFIKD2HYkGC5BwBpYarZp8FhfL5oIzOSle+unsvvG3ATkcKx612d6uIzpmOM9l2G/NFV8LciN0g==}
+  '@ttsc/evidence@0.39.3':
+    resolution: {integrity: sha512-VFF2j3uDOCDMmWKiVJgBMLkuSg433X2DHUv+SR3FpA27Ne0Ynyp4UrrwSXmTSI/BI7axHZnyHPMm8yYAVz3w5Q==}
     peerDependencies:
       '@ttsc/lint': '>=0.31.0'
 
-  '@ttsc/graph-darwin-arm64@0.37.2':
-    resolution: {integrity: sha512-pWbWt6MDU2I7aJLoxfu52bmYnK5/nEMNM881TR3EHDn7WNpPRj3z99/Df6iG3DjzvZgbRL6smhgqTnFprziGnA==}
+  '@ttsc/graph-darwin-arm64@0.39.3':
+    resolution: {integrity: sha512-/Zz+JEc/qRCPjVLgvlTt1EejzkcbeYrxaqqVBo3Bdqfj6MMtrJyjnYiAmMcICPd7v9Zn1i6TBTl2XdJXy8eGfg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@ttsc/graph-darwin-x64@0.37.2':
-    resolution: {integrity: sha512-r0AB6eFEzjIVF5ubIZqDciRwRF+Qb5WFMUP7wrR0zrb0EHKHUHmRGxSGNHVs9IRG/xwUAVKMfFGxim+f3aa4gA==}
+  '@ttsc/graph-darwin-x64@0.39.3':
+    resolution: {integrity: sha512-1da+ZB/+VwrvcNNu3CvhZbl6D26ETOx795GYgxJGYakju8o062T1eQJmUyAXAlYuWby7/EHNUpXKQ/rg6HfvXQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@ttsc/graph-linux-arm64@0.37.2':
-    resolution: {integrity: sha512-hofNiZcrXQZ0txfqV+SKB33OS2x/jcM2psFwzO6/1rTl9Bk12c8NiDxGvsmXSkrYKc60Qgl+fczhjjdBP1VvHw==}
+  '@ttsc/graph-linux-arm64@0.39.3':
+    resolution: {integrity: sha512-fnrzCpI8CouNBPe3ryxCysXPzgORDJgqpaIfEDg4FPJEKgBzwhxux9Y3xJudLcmo/bXIp2d/uUfFDF2f22j1TA==}
     cpu: [arm64]
     os: [linux]
 
-  '@ttsc/graph-linux-arm@0.37.2':
-    resolution: {integrity: sha512-PA/4pvR1UP4xSAM/QlByCODm7I6sPF6SJEXuF1iD8uDPQ/zQ4alZG6XehilwA9d2Mrx1H1ScUCS6bUGjsG39Og==}
+  '@ttsc/graph-linux-arm@0.39.3':
+    resolution: {integrity: sha512-AkKt1QCmS+bv6BcozN+Q/6w7bBX2YlMSw9DvopC3Zqs/Y4XwXjWxNRLNQ2RbiE/g7kUyQDJh0DjlFlqi1fSpNQ==}
     cpu: [arm]
     os: [linux]
 
-  '@ttsc/graph-linux-x64@0.37.2':
-    resolution: {integrity: sha512-+6zOHMUL+QfY2zeQkSxw6SQczgJGv+2MMK4jecuWWUmPwu4CdbYjfBJQkMw85Ewu8SJcmJbycmsHsCi/Kwxkaw==}
+  '@ttsc/graph-linux-x64@0.39.3':
+    resolution: {integrity: sha512-yh9y54Nn/wfR7OM9WFK9dMd+ha15vz7du0jAQcyyiLrb6pSdZ6WefTXxVtLp9iRvYZ3rn1EZVq//p6f5X9zlkw==}
     cpu: [x64]
     os: [linux]
 
-  '@ttsc/graph-win32-arm64@0.37.2':
-    resolution: {integrity: sha512-WvAEi4gz6k58a4gppbtkHJzIHKBNd+DB3r88sfG1kSl+s5E6TjWDQOrmaVSZgqk0vvl81CjsEJErnRNFPRrvGA==}
+  '@ttsc/graph-win32-arm64@0.39.3':
+    resolution: {integrity: sha512-7/2fBJGi8sJ4V3Lqj+uuhp32DsBvBVHV4YToq1DXIpXAEOFX8/LtSHxLcCJ11eiDX3Ck8gsuOyTiK5RFaiY4nA==}
     cpu: [arm64]
     os: [win32]
 
-  '@ttsc/graph-win32-x64@0.37.2':
-    resolution: {integrity: sha512-j+2l3uRnYtVZeREe+3S2spvM++nGr8hOngBFyhAvrxzCNDy1/x+zSR2AXgOKysAGaE+mEx77N/OR6bfYVRNGFQ==}
+  '@ttsc/graph-win32-x64@0.39.3':
+    resolution: {integrity: sha512-JDLM9iOCWfspcntrV60mTKjG5QJrBU1HdPS4zoydgec2ulBPXNOO7ykFMqZM2HnfmihHQ0bbyX8Uq7/BDa1rrQ==}
     cpu: [x64]
     os: [win32]
 
-  '@ttsc/graph@0.37.2':
-    resolution: {integrity: sha512-dTPJ83p8mIQgACQ0Ms0RpwgFHhMRkWlC4ZNufp3bvFca0vqu/99PWZ1ZSl5mheilyyGyTUSu1S+vcR+7o/kPng==}
+  '@ttsc/graph@0.39.3':
+    resolution: {integrity: sha512-OUbNnXCgwpUqVZkyawzT2ojdYo2CAA0YJ/+gkUjX3ma2+FnArpTQMQ9wIVXsZX0qk7DswZLH/ct7v7EDpRCtjQ==}
     hasBin: true
     peerDependencies:
-      ttsc: ^0.37.2
+      ttsc: ^0.39.3
 
-  '@ttsc/lint@0.37.2':
-    resolution: {integrity: sha512-5Xe37+lUfx3RzUNdqUO/LkR8F+2WHYf23pHOyD+QM6NmSIktDLjynXPmsAjU7NzVA7DgnFlKmBpv3YiuesdqxQ==}
+  '@ttsc/lint@0.39.3':
+    resolution: {integrity: sha512-P9LNWtY156EsBAudITO1CBITlxX9Ir4Eosnj8/avNyNtG3Qond6UCzvUefpRHnpMMPvB4h43VBMOGIz9uCX5Zw==}
     peerDependencies:
-      ttsc: ^0.37.2
+      ttsc: ^0.39.3
 
-  '@ttsc/linux-arm64@0.37.2':
-    resolution: {integrity: sha512-eRMpa6WSAHdVAoV3lzMhsop1yBgxoiY5sfDerNRQYPLttIit3wvqDl5bTNwAMHZAlqerkw17xCIp7esgw2DYuw==}
+  '@ttsc/linux-arm64@0.39.3':
+    resolution: {integrity: sha512-v2Z68j21hJKaemYBevy3Ac3nbq7VdvxWzAv8p+RsYzvPSX3/WQISifGbGDbyGcrQR3H9BkI9mIsz88x1dYP5yw==}
     cpu: [arm64]
     os: [linux]
 
-  '@ttsc/linux-arm@0.37.2':
-    resolution: {integrity: sha512-9cxLAkdZJ0RFY1RTXHnGdXqCEOHVQLNESFazgiOpwtx4BtHWnfNQasrBYZxIEL+ITXbB5e5GLlPtwYmO68mNQQ==}
+  '@ttsc/linux-arm@0.39.3':
+    resolution: {integrity: sha512-S4FVh2CtzUuhgrl7vklR5tq12aVCX95Ul/hqhIZA7oSggUkf4fsn21qvDe9mmtJVR9bnCRHi1TQnnLt/0QhyFw==}
     cpu: [arm]
     os: [linux]
 
-  '@ttsc/linux-x64@0.37.2':
-    resolution: {integrity: sha512-i7Hdx3PDxD0QLg0KJFzRdmtUgO34p47DT+nFr3tT/jiBn5LKB+MsmSlvw50wLXta7QehDBsN722WXpH3D1618A==}
+  '@ttsc/linux-x64@0.39.3':
+    resolution: {integrity: sha512-pmZEsI9XMxQ7raoDEJZFdfpPkK/XBRtlM3EbtAVgN2z6jK34dZKBMIVqxsEfdejEosSIjL3sRBF/sNPMD/d6AA==}
     cpu: [x64]
     os: [linux]
 
-  '@ttsc/paths@0.37.2':
-    resolution: {integrity: sha512-JE9dBghxqrlAbuzyI34DF/bdRFsB7OwgXRXsmKiB9Cd4dSy26fkvPhL6M6TXDwVx0xfJdFINQ7KNxD1lvbzU0g==}
+  '@ttsc/paths@0.39.3':
+    resolution: {integrity: sha512-0A+xdt8hlwVfj5m6AOi/nYG9M1jtKS8UhJKWh81N4sSJ1avEtMGfUGsIXQz6HBkMT8XkEzx/97eaSVagIiPikg==}
 
-  '@ttsc/strip@0.37.2':
-    resolution: {integrity: sha512-33syXPvqKVN+By52rgxm1C9DDKABufvB9KlvaD4pzp38HEL82mw07RkS8u0/W69rY7tqgXJD0rfmd7OYQjpi6A==}
+  '@ttsc/strip@0.39.3':
+    resolution: {integrity: sha512-HHJB/06mxSJdF/bxhYlJuKxuiP0IkEy62Xx1eOa5WL+leSMpjSRYQZ3SjQksu2a9vKWruh0vh38iD07qov5Qkg==}
 
-  '@ttsc/unplugin@0.37.2':
-    resolution: {integrity: sha512-7NCGRWfxhv3NqasUNf1D+vtmbDWWdYQq7PQBnlZDU1aYJ+MtTraxjOWNAWIXQjdOtDO5mzZibCXIdq7XzwyWYA==}
+  '@ttsc/unplugin@0.39.3':
+    resolution: {integrity: sha512-2A6ArQXmgxL2lb2Ck+ycTMvEFC0EnLi4UZM/J6D2kbV8acfOMPPuNaKQBn8f7dQh49v2ZoP3POQJ3yo1CkVl1A==}
     peerDependencies:
-      ttsc: ^0.37.2
+      ttsc: ^0.39.3
 
-  '@ttsc/win32-arm64@0.37.2':
-    resolution: {integrity: sha512-WwapMPw8qJ9IERp6jQXUFbaRNNpG/lOXerO0FkVgQDldkvN1bo8fpSlb+wqO5okc6Ut9G7d5HuIVgh4m4J+RcA==}
+  '@ttsc/win32-arm64@0.39.3':
+    resolution: {integrity: sha512-s0yToPeo0Icxq3+Jbl/qodQ0diQzFAS/dY4aUEvfrIAblxA53ffNttkOuAX3vEA1UvofrFF0Uu21Vjnrf6GZGQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@ttsc/win32-x64@0.37.2':
-    resolution: {integrity: sha512-Nd6AtOmKRYXqxV5ooe/zDAqbK2/piWYktkAmNWfslMszM6utv0UTDokymzNHWVDj8o3zjAuCHG00ObJ7RFkJeg==}
+  '@ttsc/win32-x64@0.39.3':
+    resolution: {integrity: sha512-G+k0ZhCiuiS7kR0jwMk2560fQEd82UhRsnP4M3Tyeqmb3QHmBy6d/8CvaTuPfG8MC4rH9q9RggXiYFs2DbHqZA==}
     cpu: [x64]
     os: [win32]
 
@@ -4524,6 +4524,9 @@ packages:
   '@typia/interface@15.4.1':
     resolution: {integrity: sha512-faKfnudnyAniFnI4X418qob1TfK1ubNIFabBELWP3ez93o99UmcNXFR3NcRVZmwrjVEw94zoh/AYujdq5PH+Yw==}
 
+  '@typia/interface@15.5.0':
+    resolution: {integrity: sha512-MT8Y1DXD2OqB9wXAQLyXnMxfi/KIavW0p0/vHLh/YxTdz7g9LOBoy+jboWvq+TDSxMNAtdEBMumxwhJV9kajow==}
+
   '@typia/mcp@15.1.0':
     resolution: {integrity: sha512-P/n+foBHDL8KluSACeDav14mVIU5czBLJrL0Ab41L6nFPowgr7Q3YVmUsuY3E+SE822YGDSdZU96UR+xzjXklg==}
     peerDependencies:
@@ -4531,6 +4534,9 @@ packages:
 
   '@typia/utils@15.4.1':
     resolution: {integrity: sha512-FZbVanZfCt/0senADKVe85UROUMrAtx5vEMZmftH3+f95Dx0ShNi0cCZATsFKe+Ll3FILe9wqBi4zyk0jMY0Jg==}
+
+  '@typia/utils@15.5.0':
+    resolution: {integrity: sha512-xMOnM991jjKmhZd/3carQGDWAX4ORyERgovbLhqp51nHr8Yt3AGlsKO6tO3WvShmiw6xB+0Df4eiX/Ot2qT+qw==}
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
@@ -7390,8 +7396,8 @@ packages:
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
 
-  ttsc@0.37.2:
-    resolution: {integrity: sha512-ws9B/XP0VQ52wRPdmmSfVE2vYlAj6xQ0kGbUBoTU9x8BaVGqV2PsfOs2eY/d3VqB/PAfLCKHApViiqCxiVhRuA==}
+  ttsc@0.39.3:
+    resolution: {integrity: sha512-zVpKWoQdfJf130T57VPbq2ddMcjgwjDMhbECsPrwN0YKRnQTCzUFe4474oWr1SPPGX1AqU272XZ1DIZ28KzYEw==}
     engines: {node: '>=22.15.0'}
     hasBin: true
     peerDependencies:
@@ -7450,6 +7456,14 @@ packages:
     resolution: {integrity: sha512-SH0atvfzxficDTB0JfAzN6PSFr+hH0jejmmTtUYHBUSZfJ+yhaXt1/5S2ly2ZPu1Nzw0YQSWWCDmoAMcJMn77Q==}
     peerDependencies:
       ttsc: '>=0.37.0'
+    peerDependenciesMeta:
+      ttsc:
+        optional: true
+
+  typia@15.5.0:
+    resolution: {integrity: sha512-ZiwOS2p6kDpS3LjEXmx4Kj5o17ly12MWmvkHPC1/8wXQCEYP8nxBXYToL/OC5ZNaD8+iWxcLVmhVv/a5WDRM3g==}
+    peerDependencies:
+      ttsc: '>=0.38.0'
     peerDependenciesMeta:
       ttsc:
         optional: true
@@ -10262,7 +10276,7 @@ snapshots:
       '@types/react': 19.3.0
       react: 19.3.0
 
-  '@modelcontextprotocol/sdk@1.29.0(supports-color@8.1.1)(zod@4.4.3)':
+  '@modelcontextprotocol/sdk@1.29.0(zod@4.4.3)':
     dependencies:
       '@hono/node-server': 1.19.14(hono@4.12.27)
       ajv: 8.20.0
@@ -10272,8 +10286,8 @@ snapshots:
       cross-spawn: 7.0.6
       eventsource: 3.0.7
       eventsource-parser: 3.1.0
-      express: 5.2.1(supports-color@8.1.1)
-      express-rate-limit: 8.5.2(express@5.2.1(supports-color@8.1.1))
+      express: 5.2.1
+      express-rate-limit: 8.5.2(express@5.2.1)
       hono: 4.12.27
       jose: 6.2.3
       json-schema-typed: 8.0.2
@@ -10964,88 +10978,88 @@ snapshots:
 
   '@tsconfig/node16@1.0.4': {}
 
-  '@ttsc/darwin-arm64@0.37.2':
+  '@ttsc/darwin-arm64@0.39.3':
     optional: true
 
-  '@ttsc/darwin-x64@0.37.2':
+  '@ttsc/darwin-x64@0.39.3':
     optional: true
 
-  '@ttsc/evidence@0.37.2(@ttsc/lint@0.37.2(ttsc@0.37.2(typescript@7.0.2)))':
+  '@ttsc/evidence@0.39.3(@ttsc/lint@0.39.3(ttsc@0.39.3(typescript@7.0.2)))':
     dependencies:
       '@prisma/prisma-schema-wasm': 7.10.0-2.d0368e25c88e68caa4d283b5f2d88d1b76ed9356
-      '@ttsc/lint': 0.37.2(ttsc@0.37.2(typescript@7.0.2))
+      '@ttsc/lint': 0.39.3(ttsc@0.39.3(typescript@7.0.2))
       '@typia/interface': 15.4.1
       '@typia/utils': 15.4.1
       yaml: 2.9.0
 
-  '@ttsc/graph-darwin-arm64@0.37.2':
+  '@ttsc/graph-darwin-arm64@0.39.3':
     optional: true
 
-  '@ttsc/graph-darwin-x64@0.37.2':
+  '@ttsc/graph-darwin-x64@0.39.3':
     optional: true
 
-  '@ttsc/graph-linux-arm64@0.37.2':
+  '@ttsc/graph-linux-arm64@0.39.3':
     optional: true
 
-  '@ttsc/graph-linux-arm@0.37.2':
+  '@ttsc/graph-linux-arm@0.39.3':
     optional: true
 
-  '@ttsc/graph-linux-x64@0.37.2':
+  '@ttsc/graph-linux-x64@0.39.3':
     optional: true
 
-  '@ttsc/graph-win32-arm64@0.37.2':
+  '@ttsc/graph-win32-arm64@0.39.3':
     optional: true
 
-  '@ttsc/graph-win32-x64@0.37.2':
+  '@ttsc/graph-win32-x64@0.39.3':
     optional: true
 
-  '@ttsc/graph@0.37.2(supports-color@8.1.1)(ttsc@0.37.2(typescript@7.0.2))(zod@4.4.3)':
+  '@ttsc/graph@0.39.3(ttsc@0.39.3(typescript@7.0.2))(zod@4.4.3)':
     dependencies:
-      '@modelcontextprotocol/sdk': 1.29.0(supports-color@8.1.1)(zod@4.4.3)
-      '@typia/mcp': 15.1.0(@modelcontextprotocol/sdk@1.29.0(supports-color@8.1.1)(zod@4.4.3))
-      ttsc: 0.37.2(typescript@7.0.2)
-      typia: 15.4.1(ttsc@0.37.2(typescript@7.0.2))
+      '@modelcontextprotocol/sdk': 1.29.0(zod@4.4.3)
+      '@typia/mcp': 15.1.0(@modelcontextprotocol/sdk@1.29.0(zod@4.4.3))
+      ttsc: 0.39.3(typescript@7.0.2)
+      typia: 15.4.1(ttsc@0.39.3(typescript@7.0.2))
     optionalDependencies:
-      '@ttsc/graph-darwin-arm64': 0.37.2
-      '@ttsc/graph-darwin-x64': 0.37.2
-      '@ttsc/graph-linux-arm': 0.37.2
-      '@ttsc/graph-linux-arm64': 0.37.2
-      '@ttsc/graph-linux-x64': 0.37.2
-      '@ttsc/graph-win32-arm64': 0.37.2
-      '@ttsc/graph-win32-x64': 0.37.2
+      '@ttsc/graph-darwin-arm64': 0.39.3
+      '@ttsc/graph-darwin-x64': 0.39.3
+      '@ttsc/graph-linux-arm': 0.39.3
+      '@ttsc/graph-linux-arm64': 0.39.3
+      '@ttsc/graph-linux-x64': 0.39.3
+      '@ttsc/graph-win32-arm64': 0.39.3
+      '@ttsc/graph-win32-x64': 0.39.3
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
       - zod
 
-  '@ttsc/lint@0.37.2(ttsc@0.37.2(typescript@7.0.2))':
+  '@ttsc/lint@0.39.3(ttsc@0.39.3(typescript@7.0.2))':
     dependencies:
-      ttsc: 0.37.2(typescript@7.0.2)
+      ttsc: 0.39.3(typescript@7.0.2)
 
-  '@ttsc/linux-arm64@0.37.2':
+  '@ttsc/linux-arm64@0.39.3':
     optional: true
 
-  '@ttsc/linux-arm@0.37.2':
+  '@ttsc/linux-arm@0.39.3':
     optional: true
 
-  '@ttsc/linux-x64@0.37.2':
+  '@ttsc/linux-x64@0.39.3':
     optional: true
 
-  '@ttsc/paths@0.37.2': {}
+  '@ttsc/paths@0.39.3': {}
 
-  '@ttsc/strip@0.37.2': {}
+  '@ttsc/strip@0.39.3': {}
 
-  '@ttsc/unplugin@0.37.2(ttsc@0.37.2(typescript@7.0.2))':
+  '@ttsc/unplugin@0.39.3(ttsc@0.39.3(typescript@7.0.2))':
     dependencies:
-      ttsc: 0.37.2(typescript@7.0.2)
+      ttsc: 0.39.3(typescript@7.0.2)
       unplugin: 2.3.11
     optionalDependencies:
       fsevents: 2.3.3
 
-  '@ttsc/win32-arm64@0.37.2':
+  '@ttsc/win32-arm64@0.39.3':
     optional: true
 
-  '@ttsc/win32-x64@0.37.2':
+  '@ttsc/win32-x64@0.39.3':
     optional: true
 
   '@tybys/wasm-util@0.10.3':
@@ -11210,15 +11224,21 @@ snapshots:
 
   '@typia/interface@15.4.1': {}
 
-  '@typia/mcp@15.1.0(@modelcontextprotocol/sdk@1.29.0(supports-color@8.1.1)(zod@4.4.3))':
+  '@typia/interface@15.5.0': {}
+
+  '@typia/mcp@15.1.0(@modelcontextprotocol/sdk@1.29.0(zod@4.4.3))':
     dependencies:
-      '@modelcontextprotocol/sdk': 1.29.0(supports-color@8.1.1)(zod@4.4.3)
+      '@modelcontextprotocol/sdk': 1.29.0(zod@4.4.3)
       '@typia/interface': 15.4.1
       '@typia/utils': 15.4.1
 
   '@typia/utils@15.4.1':
     dependencies:
       '@typia/interface': 15.4.1
+
+  '@typia/utils@15.5.0':
+    dependencies:
+      '@typia/interface': 15.5.0
 
   '@ungap/structured-clone@1.4.0': {}
 
@@ -11444,7 +11464,7 @@ snapshots:
       inherits: 2.0.4
       readable-stream: 3.6.2
 
-  body-parser@2.3.0(supports-color@8.1.1):
+  body-parser@2.3.0:
     dependencies:
       bytes: 3.1.2
       content-type: 2.0.0
@@ -12087,15 +12107,15 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  express-rate-limit@8.5.2(express@5.2.1(supports-color@8.1.1)):
+  express-rate-limit@8.5.2(express@5.2.1):
     dependencies:
-      express: 5.2.1(supports-color@8.1.1)
+      express: 5.2.1
       ip-address: 10.2.0
 
-  express@5.2.1(supports-color@8.1.1):
+  express@5.2.1:
     dependencies:
       accepts: 2.0.0
-      body-parser: 2.3.0(supports-color@8.1.1)
+      body-parser: 2.3.0
       content-disposition: 1.1.0
       content-type: 1.0.5
       cookie: 0.7.2
@@ -12105,7 +12125,7 @@ snapshots:
       encodeurl: 2.0.0
       escape-html: 1.0.3
       etag: 1.8.1
-      finalhandler: 2.1.1(supports-color@8.1.1)
+      finalhandler: 2.1.1
       fresh: 2.0.0
       http-errors: 2.0.1
       merge-descriptors: 2.0.0
@@ -12116,8 +12136,8 @@ snapshots:
       proxy-addr: 2.0.7
       qs: 6.16.0
       range-parser: 1.3.0
-      router: 2.2.0(supports-color@8.1.1)
-      send: 1.2.1(supports-color@8.1.1)
+      router: 2.2.0
+      send: 1.2.1
       serve-static: 2.2.1
       statuses: 2.0.2
       type-is: 2.1.0
@@ -12208,7 +12228,7 @@ snapshots:
     dependencies:
       to-regex-range: 5.0.1
 
-  finalhandler@2.1.1(supports-color@8.1.1):
+  finalhandler@2.1.1:
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
       encodeurl: 2.0.0
@@ -14243,7 +14263,7 @@ snapshots:
       '@rollup/rollup-win32-x64-msvc': 4.62.5
       fsevents: 2.3.3
 
-  router@2.2.0(supports-color@8.1.1):
+  router@2.2.0:
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
       depd: 2.0.0
@@ -14303,7 +14323,7 @@ snapshots:
 
   semver@7.8.5: {}
 
-  send@1.2.1(supports-color@8.1.1):
+  send@1.2.1:
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
       encodeurl: 2.0.0
@@ -14324,7 +14344,7 @@ snapshots:
       encodeurl: 2.0.0
       escape-html: 1.0.3
       parseurl: 1.3.3
-      send: 1.2.1(supports-color@8.1.1)
+      send: 1.2.1
     transitivePeerDependencies:
       - supports-color
 
@@ -14734,19 +14754,19 @@ snapshots:
 
   tslib@2.8.1: {}
 
-  ttsc@0.37.2(typescript@7.0.2):
+  ttsc@0.39.3(typescript@7.0.2):
     dependencies:
       acorn: 8.16.0
       cjs-module-lexer: 2.2.1
       typescript: 7.0.2
     optionalDependencies:
-      '@ttsc/darwin-arm64': 0.37.2
-      '@ttsc/darwin-x64': 0.37.2
-      '@ttsc/linux-arm': 0.37.2
-      '@ttsc/linux-arm64': 0.37.2
-      '@ttsc/linux-x64': 0.37.2
-      '@ttsc/win32-arm64': 0.37.2
-      '@ttsc/win32-x64': 0.37.2
+      '@ttsc/darwin-arm64': 0.39.3
+      '@ttsc/darwin-x64': 0.39.3
+      '@ttsc/linux-arm': 0.39.3
+      '@ttsc/linux-arm64': 0.39.3
+      '@ttsc/linux-x64': 0.39.3
+      '@ttsc/win32-arm64': 0.39.3
+      '@ttsc/win32-x64': 0.39.3
       fsevents: 2.3.3
 
   tunnel-agent@0.6.0:
@@ -14809,13 +14829,21 @@ snapshots:
       '@typescript/typescript-win32-arm64': 7.0.2
       '@typescript/typescript-win32-x64': 7.0.2
 
-  typia@15.4.1(ttsc@0.37.2(typescript@7.0.2)):
+  typia@15.4.1(ttsc@0.39.3(typescript@7.0.2)):
     dependencies:
       '@typia/interface': 15.4.1
       '@typia/utils': 15.4.1
       randexp: 0.5.3
     optionalDependencies:
-      ttsc: 0.37.2(typescript@7.0.2)
+      ttsc: 0.39.3(typescript@7.0.2)
+
+  typia@15.5.0(ttsc@0.39.3(typescript@7.0.2)):
+    dependencies:
+      '@typia/interface': 15.5.0
+      '@typia/utils': 15.5.0
+      randexp: 0.5.3
+    optionalDependencies:
+      ttsc: 0.39.3(typescript@7.0.2)
 
   uint8array-extras@1.5.0: {}
 
@@ -14909,7 +14937,7 @@ snapshots:
     dependencies:
       '@jridgewell/remapping': 2.3.5
       acorn: 8.17.0
-      picomatch: 4.0.4
+      picomatch: 4.0.7
       webpack-virtual-modules: 0.6.2
 
   untildify@4.0.0: {}
