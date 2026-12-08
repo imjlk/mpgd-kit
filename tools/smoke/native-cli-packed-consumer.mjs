@@ -81,7 +81,7 @@ try {
     devDependencies: {
       '@capacitor/cli': '8.6.2',
       '@mpgd/cli': `file:${tarball}`,
-      vite: '8.1.3',
+      vite: '8.4.1',
     },
   }, null, 2)}\n`);
   writeFileSync(join(gameRoot, 'pnpm-workspace.yaml'), [

@@ -124,7 +124,7 @@
     "@ttsc/unplugin": "0.39.3",
     "ttsc": "0.39.3",
     "typescript": "7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
