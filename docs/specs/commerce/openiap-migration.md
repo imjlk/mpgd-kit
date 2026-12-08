@@ -18,20 +18,20 @@ verifies every receipt and owns every grant.
 
 | Component | Version | Source |
 | --- | --- | --- |
-| OpenIAP Apple | `4.0.7` (git tag `4.0.7`, `99c97d70`) | SwiftPM `.package(url: "https://github.com/hyodotdev/openiap.git", exact: "4.0.7")` |
-| OpenIAP Google | `4.0.8` (git tag `google-4.0.8`, `0f7dbf68`) | Maven Central `io.github.hyochan.openiap:openiap-google:4.0.8` (Play flavor) |
-| OpenIAP Client Protocol | `1.3.1` | carried by both cores (`openiap-versions.json`) |
+| OpenIAP Apple | `4.4.1` (git tag `4.4.1`, `efa43cad`) | SwiftPM `.package(url: "https://github.com/hyodotdev/openiap.git", exact: "4.4.1")` |
+| OpenIAP Google | `4.4.1` (git tag `google-4.4.1`, `d56e892e`) | Maven Central `io.github.hyochan.openiap:openiap-google:4.4.1` (Play flavor) |
+| OpenIAP Client Protocol | `1.7.0` | carried by both cores (`openiap-versions.json`) |
 | Capacitor | 8.6.2 | the reference shell; the engine swap ran on 8.5.2 and did not change it. The StoreKit plugin's Swift package accepts `capacitor-swift-pm` from 8.5.1, matching its npm peer |
 | iOS | deployment target 15, swift-tools 5.9, Swift 5 language mode | unchanged; OpenIAP Apple declares the same |
-| Xcode / Swift used here | Xcode 26.6, Swift 6.3.3 | local verification; CI runs `macos-26` |
+| Xcode / Swift used here | Xcode 27.0, Swift 6.4 (latest bump; the migration ran on Xcode 26.6, Swift 6.3.3) | local verification; CI runs `macos-26` |
 | Android | minSdk 24, compile/target 36 | unchanged; OpenIAP Google needs minSdk 23 |
 | Play Billing | 9.1.0 | now OpenIAP's `api` dependency; the plugin no longer declares it |
-| Kotlin | Gradle plugin 2.2.20 unless the shell sets `kotlin_version` | new; OpenIAP Google needs a 2.1.20+ compiler |
+| Kotlin | Gradle plugin 2.2.20 unless the shell sets `kotlin_version` | new; OpenIAP Google (built with Kotlin 2.2.0, `kotlin-stdlib` 2.2.0) needs a 2.1.20+ compiler |
 | JVM | Java/Kotlin bytecode 21 | matches `capacitor-android` |
 | AGP / Gradle | 8.13.0 / 8.14.3 | the reference shell; unchanged |
 
 These are the newest Apple and Google releases at the time of the latest
-bump (`gh release list -R hyodotdev/openiap`, 2026-10-31; see
+bump (`gh release list -R hyodotdev/openiap`, 2026-12-08; see
 [Pin history](#pin-history)). No floating `main`,
 `latest`, or version range is used. Change a pin only with the checks under
 [Verification](#verification).
@@ -58,6 +58,7 @@ What the dependency adds to a consumer:
 | --- | --- | --- | --- |
 | 2026-10-26 | `4.0.5` | `4.0.6` | first pins (the migration) |
 | 2026-10-31 | `4.0.7` | `4.0.8` | Apple `4.0.6` changed only the generated version strings in `packages/apple/Sources`, and Google `4.0.7` only `packages/google/package.json`. Apple `4.0.7` ([#574](https://github.com/hyodotdev/openiap/pull/574), `5db82f74`) no longer finishes inactive auto-renewable subscription transactions on its own (difference 18), lets `getAvailablePurchases` publish its verified entries when `alsoPublishToEventListenerIOS` is set and one entry fails (it still throws), and maps StoreKit's new `invalidPresentationContext` error under Swift 6.4+ compilers. Google `4.0.8` ([#575](https://github.com/hyodotdev/openiap/pull/575), `30ef2786`) clears `OpenIapStore.currentPurchase` in `OpenIapStore.finishTransaction`; the plugin calls neither. The published dependencies of `openiap-google` and `openiap-core` are unchanged. No shim or workaround below became removable. |
+| 2026-12-08 | `4.4.1` | `4.4.1` | Every release in between was read (Apple `4.0.8`-`4.4.1`, Google `4.0.9`-`4.4.1`; Client Protocol `1.3.1` to `1.7.0`). Apple `4.0.8` and `4.0.9` changed only generated version strings in `packages/apple/Sources`, and `4.4.0` only adds the `purchaseInProgress` error case (no Apple path raises it; the policy would map it to `STOREKIT_PURCHASE_UNCERTAIN`); `4.1.0`-`4.3.0` add Alternative Billing Only, the shared external purchase link (`4.2.0` also reports a custom-link open only once UIKit opened it), and IAPKit Horizon sandbox labels; `4.2.1` (#619) treats an empty `getActiveSubscriptions` id list as all and registers the iOS < 16.4 promoted-purchase observer asynchronously when the module is created off the main thread (either way the observer finishes nothing); `4.4.1` (#641) makes `verifyPurchase` answer `isValid: false` for revoked, upgraded, or lapsed transactions. The plugin calls none of these APIs, and `requestPurchase`, the update listener, `finishTransaction`, `syncIOS`, `getPendingTransactionsIOS`, and `getAvailablePurchases` are unchanged, as are `PurchaseIOS`, `ProductIOS`, and the listener options. Google `4.0.9` and `4.0.10` changed no library source or build script; `4.1.0`-`4.3.0` add Alternative Billing Only, the external purchase link, and Play `verifyPurchase` state checks (#619), none called by the plugin. Google `4.4.0` (#634) refuses a second `requestPurchase` with the new `PurchaseInProgress` instead of `DeveloperError` (the plugin now maps it to `PLAY_BILLING_BUSY`, difference 10), and gives a purchase update with no cached product and no matching request the type Play's subscription list says, waiting at most 5 s and delivering updates in order (difference 19); `4.4.1` (#638) refuses before validating and keeps the in-flight purchase's facade state when another request fails. The published POM and Gradle module of `openiap-google` and `openiap-core` differ from `4.0.8` only in their own versions: Play Billing 9.1.0 and every other transitive dependency are unchanged. Neither shim nor any workaround became removable (upstream requests 1-9 are all still open). |
 
 ## Layers
 
@@ -121,7 +122,7 @@ on this contract:
 | `sync` | `syncIOS()` (`AppStore.sync`) | user-initiated only; the reconciler's automatic passes never call it |
 | `finishTransaction` | lookup through `RecoveryReadShim` (unfinished, then `Transaction.all`); the finish itself is `finishTransaction(purchase:isConsumable:)` | verified, one-time, not revoked, `appAccountToken` equals the session token; OpenIAP's own `storeId` check still runs |
 | `finishTransaction` with `revoked` | lookup through `RecoveryReadShim.unfinished()` only; the same OpenIAP finish (it takes the transaction by id from `Transaction.unfinished` and does not check the revocation date) | verified, **revoked**, consumable, `appAccountToken` equals the session token (`finishableRevoked`); anything else answers `finished: false`. A build from before the flag ignores it and refuses the revoked transaction. The `ledgerEntryId` the method requires is the reversed grant's entry, or a `revoked-without-grant:` marker the SDK fills when nothing was granted |
-| revocations | not delivered by OpenIAP 4.0.7 | `RevocationUpdatesShim` (below) |
+| revocations | not delivered by OpenIAP 4.4.1 | `RevocationUpdatesShim` (below) |
 
 ### Android
 
@@ -138,7 +139,7 @@ on this contract:
 
 1. **Revocations (blocker in the spec).** OpenIAP Apple's update listener
    skips any transaction with a `revocationDate`
-   (`OpenIapStoreKitModule.swift` line 2149 at `4.0.7`). The 0.3 plugin
+   (`OpenIapStoreKitModule.swift` line 2199 at `4.4.1`). The 0.3 plugin
    forwarded them with `revokedAt`, and `StoreSdk` maps them to
    `state: 'revoked'` so the server re-checks the grant.
    `RevocationUpdatesShim` observes `Transaction.updates` and forwards only
@@ -155,7 +156,7 @@ on this contract:
    dropped non-one-time transactions. Upstream request 2.
 3. **Unverified transactions (recovery read shim).** OpenIAP's
    `getPendingTransactionsIOS` and `getAvailablePurchases` throw on the first
-   unverified entry (`checkVerified`, line 2215), so one transaction StoreKit
+   unverified entry (`checkVerified`, line 2265), so one transaction StoreKit
    cannot verify (tampering, or a device clock StoreKit rejects) would hide
    every verified transaction on that device from recovery and block
    finishing them. The 0.3 plugin skipped an unverified entry on its own.
@@ -174,7 +175,7 @@ on this contract:
    `testAnUnverifiableTransactionIsSkippedNextToVerifiedOnes`,
    `testAnUnverifiableTransactionDoesNotBlockFinishingAVerifiedOne`.
 4. **Purchase results also reach the listener.** OpenIAP emits the result of
-   `requestPurchase` to its update listener (line 577). The same transaction
+   `requestPurchase` to its update listener (line 579). The same transaction
    now arrives as the `purchase` result and as `transactionUpdated`; the
    reconciler journals it once, verifies once, and finishes once
    (`openiap-engine-swap.test.ts` case 1). Google Play behaved this way
@@ -183,7 +184,7 @@ on this contract:
    `dedupeTransactionIOS: false`, so every StoreKit replay is forwarded as
    the 0.3 `Transaction.updates` loop did; the reconciler deduplicates.
 6. **Finish takes an id.** OpenIAP finishes whatever purchase it is handed
-   and treats an unknown one as already finished (line 753). The plugin
+   and treats an unknown one as already finished (line 755). The plugin
    resolves the full verified purchase first and answers `finished: false`
    only when no purchase passes the gate, so finishing an already finished
    durable stays an idempotent `finished: true`. A finished consumable is
@@ -199,24 +200,32 @@ on this contract:
    first finish keeps the native answer.
 7. **Purchase presentation.** On iOS 17+ OpenIAP calls
    `purchase(confirmIn:)` with the active window scene and fails before the
-   sheet when there is none (line 2454); a Capacitor app always has one. When
+   sheet when there is none (line 2504); a Capacitor app always has one. When
    `AppStore.canMakePayments` is false (Screen Time, MDM) OpenIAP fails before
-   the sheet (line 448): `STOREKIT_UNAVAILABLE`.
+   the sheet (line 450): `STOREKIT_UNAVAILABLE`.
 8. **Ask to Buy** is OpenIAP's `deferredPayment` and stays `pending`, never
    `cancelled`.
 9. **Already owned (Google).** OpenIAP resolves `ITEM_ALREADY_OWNED` with the
-   owned purchase (line 1993 at `google-4.0.8`) and delivers it to
+   owned purchase (line 2075 at `google-4.4.1`) and delivers it to
    listeners. The plugin keeps the 0.3 rejection,
    `PLAY_BILLING_ALREADY_OWNED`, by comparing the result's token with the
    in-app purchases Play reported just before the flow; the owned purchase
    reaches JavaScript through `purchaseUpdated`, and the reconciler grants it
    once (`openiap-engine-swap.test.ts`, Play).
 10. **Flow hold (Google).** OpenIAP holds a launched flow up to 15 minutes
-    (line 255) and admits one at a time (line 218). The plugin's 180 s call
-    timeout stays; after it, a new purchase answers `PLAY_BILLING_BUSY` until
-    OpenIAP releases the flow, and the flow's cancel or failure is then sent
-    as the late terminal `purchaseUpdated` event. The 0.3 plugin let a new
-    purchase start right after its timeout.
+    (line 262) and admits one at a time (lines 224 and 1739; the
+    `OpenIapStore` facade also refuses while its own request runs,
+    `OpenIapStore.kt` line 459). The plugin's 180 s call timeout stays; after
+    it, a new purchase answers `PLAY_BILLING_BUSY` until OpenIAP releases the
+    flow, and the flow's cancel or failure is then sent as the late terminal
+    `purchaseUpdated` event. The 0.3 plugin let a new purchase start right
+    after its timeout. The plugin's own flag already answers
+    `PLAY_BILLING_BUSY` before OpenIAP is asked; should OpenIAP still refuse,
+    its refusal is `PurchaseInProgress` from Google `4.4.0` (a
+    `DeveloperError` before, which mapped to
+    `PLAY_BILLING_CONFIGURATION_ERROR`), and the plugin maps it to
+    `PLAY_BILLING_BUSY` too (`errorsKeepThe03Codes`). The refused request
+    launches nothing; the open flow still reports its outcome.
 11. **Order id (Google).** OpenIAP fills `Purchase.id` with the purchase
     token when Play has no order id (`BillingConverters.kt` line 324);
     `transactionId` stays null (line 341). The plugin reads `transactionId`,
@@ -225,7 +234,7 @@ on this contract:
     keeps the distinction.)
 12. **In-app only (Google).** `OpenIapStore.getAvailablePurchases` also
     queries subscriptions (`Helpers.kt` line 28). The plugin uses the
-    provider's `getAvailableItems(InApp)` (line 2180), which the facade does
+    provider's `getAvailableItems(InApp)` (line 2262), which the facade does
     not expose, so a subscription never enters the one-time recovery list.
 13. **Product details (Google).** OpenIAP caches product details per
     connection for `fetchProducts`; every purchase flow queries them again,
@@ -237,7 +246,7 @@ on this contract:
     example `BILLING_UNAVAILABLE` to `PLAY_BILLING_ERROR`). Both map to an
     unavailable store in TypeScript.
 15. **Extra refresh (Google).** `OpenIapStore` re-reads owned purchases
-    500 ms after every update (`OpenIapStore.kt` line 158). It only updates
+    500 ms after every update (`OpenIapStore.kt` line 167). It only updates
     the facade's state; nothing is delivered or finished.
 16. **iOS 15 currency.** OpenIAP reads the product currency from the
     product's price locale below iOS 16; the 0.3 plugin used
@@ -257,6 +266,18 @@ on this contract:
     outside `finishTransaction`" holds for every transaction. The plugins sell
     no subscriptions; an inactive subscription transaction stays unfinished,
     and the policy drops it as before (difference 2).
+19. **Purchase update type and order (Google).** From Google `4.4.0` a
+    purchase update whose product type neither the product cache, the
+    matching request, nor auto-renewal settles waits for Play's subscription
+    list (`querySubscriptionTokens`, line 2885) for at most 5 s (line 261),
+    and updates reach listeners in the order Play sent them, so one waiting
+    update holds back the later ones. A failed or late list maps the purchase
+    as one-time, as before. The plugin fetches the product before every
+    purchase, so its own results are typed at once (they wait only behind an
+    earlier update that is still waiting); an update for an uncached product
+    (for example a pending purchase completing after a restart) can reach
+    `purchaseUpdated` up to 5 s later, well inside the 180 s call timeout. The plugin does not read the
+    type, and nothing is dropped or finished.
 
 None of these changes recovery, account binding, or refund handling of a
 verified transaction, so OpenIAP is the default engine on both platforms. No
@@ -324,6 +345,18 @@ TypeScript suites, `validate:capacitor-alignment`,
 `smoke:native-packed-consumer`, and `smoke:native-packed-store-plugins android`
 passed. The generic-simulator `xcodebuild` step and the packed iOS compile are
 left to CI, as above. mpgd-games was not rebuilt.
+
+Pin bump to Apple `4.4.1` / Google `4.4.1` (2026-12-08, macOS 26, Xcode 27.0,
+Swift 6.4, Temurin JDK 21 as in CI): SwiftPM resolved `openiap` at `4.4.1`
+(`efa43cad`) and the 24 bridge XCTests passed with no warning in the plugin
+sources; `swift build --target MpgdCapacitorStoreKit` for the iOS 15
+simulator and CI's generic-simulator `xcodebuild` step both passed. Gradle
+resolved `openiap-google` and `openiap-core` `4.4.1` with Play Billing 9.1.0
+and coroutines 1.11.0 (still the newest stable), the 23 JVM tests passed
+(`errorsKeepThe03Codes` now covers `PurchaseInProgress`), and the release AAR
+assembled. The plugin TypeScript suites, `smoke:native-packed-store-plugins
+ios` and `android`, `pnpm check`, and `pnpm docs:evidence` passed. Nothing
+ran against a real store, and mpgd-games was not rebuilt.
 
 mpgd-games (`80dc56a0`, Nep Nep Nem Nep), same commands for three
 dependency sets: the game's own 0.3.7 (patched), npm 0.3.9 (the last

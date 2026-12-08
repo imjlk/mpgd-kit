@@ -122,6 +122,10 @@ internal object PlayBillingPolicy {
         is OpenIapError.BillingError,
         is OpenIapError.PurchaseFailed -> "PLAY_BILLING_TRANSIENT_ERROR"
         is OpenIapError.ItemAlreadyOwned -> "PLAY_BILLING_ALREADY_OWNED"
+        // OpenIAP refused this request because its own earlier flow is still
+        // open (from Google 4.4.0; before, a `DeveloperError`). Nothing was
+        // launched; the open flow still reports its outcome as an event.
+        is OpenIapError.PurchaseInProgress -> "PLAY_BILLING_BUSY"
         is OpenIapError.ItemUnavailable,
         is OpenIapError.SkuNotFound,
         is OpenIapError.ProductNotFound -> "PLAY_BILLING_PRODUCT_UNAVAILABLE"
