@@ -54,8 +54,8 @@
     "@capacitor/core": "^8.5.1"
   },
   "devDependencies": {
-    "@capacitor/core": "8.6.2",
-    "ttsc": "0.37.2",
+    "@capacitor/core": "8.6.3",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2"
   },
   "main": "./dist/index.js",

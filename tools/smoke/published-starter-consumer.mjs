@@ -589,12 +589,12 @@ async function main() {
       {
         private: true,
         type: 'module',
-        packageManager: 'pnpm@11.7.0',
+        packageManager: 'pnpm@11.29.0',
         dependencies: {
           '@mpgd/cli': cliVersion,
           '@mpgd/create-game': createVersion,
           'npm-package-arg': '13.0.2',
-          yaml: '2.9.0',
+          yaml: '2.9.1',
         },
       },
       null,

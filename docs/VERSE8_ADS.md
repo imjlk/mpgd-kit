@@ -8,12 +8,14 @@ The separate operation idempotency key remains the claim journal identity.
 
 ## Native closure integration
 
-The pinned `@verse8/ads@0.4.0` SDK resolves a rewarded H5 view at `adViewed`,
+The pinned `@verse8/ads@0.5.1` SDK resolves a rewarded H5 view at `adViewed`,
 before `adBreakDone`. A rewarded Promise therefore confirms local eligibility,
 not screen closure. Its `VERSE8_ADS_EVENT` protocol is a reserved no-op, and
 `render_result_dispatched` telemetry is not a closure fact. The SDK also removes
 a pending request on timeout, so late host results cannot be recovered by
-reopening the same SDK request.
+reopening the same SDK request. Since 0.5.0 the SDK has no default request
+deadline; the adapter always passes its own `timeoutMs` (`adsTimeoutMs`,
+30000 ms by default).
 
 Provide the game-owned target assembly with `adPresentation`, a
 `Verse8AdPresentationSource` backed by trusted host observations. Each event

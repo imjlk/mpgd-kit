@@ -71,17 +71,17 @@ try {
     name: 'mpgd-external-native-consumer',
     private: true,
     version: '1.2.3',
-    packageManager: 'pnpm@11.7.0',
+    packageManager: 'pnpm@11.29.0',
     type: 'module',
     dependencies: {
       '@capacitor/app': '8.1.2',
-      '@capacitor/core': '8.6.2',
+      '@capacitor/core': '8.6.3',
       '@mpgd/adapter-capacitor': adapterVersion,
     },
     devDependencies: {
-      '@capacitor/cli': '8.6.2',
+      '@capacitor/cli': '8.6.3',
       '@mpgd/cli': `file:${tarball}`,
-      vite: '8.1.3',
+      vite: '8.4.1',
     },
   }, null, 2)}\n`);
   writeFileSync(join(gameRoot, 'pnpm-workspace.yaml'), [
@@ -266,7 +266,7 @@ try {
   const nestedGame = join(nestedRoot, 'games', 'alpha');
   mkdirSync(nestedGame, { recursive: true });
   writeFileSync(join(nestedRoot, 'package.json'), JSON.stringify({
-    name: 'game-monorepo', private: true, packageManager: 'pnpm@11.7.0',
+    name: 'game-monorepo', private: true, packageManager: 'pnpm@11.29.0',
   }));
   writeFileSync(join(nestedRoot, 'pnpm-workspace.yaml'), [
     'packages:',

@@ -24,10 +24,10 @@
   },
   "devDependencies": {
     "@devvit/start": "0.15.7",
-    "@ttsc/unplugin": "0.37.2",
-    "@types/node": "^24.0.0",
+    "@ttsc/unplugin": "0.39.3",
+    "@types/node": "^24.19.4",
     "devvit": "0.15.7",
-    "ttsc": "0.37.2",
+    "ttsc": "0.39.3",
     "typescript": "7.0.2",
     "vite": "7.3.8"
   }

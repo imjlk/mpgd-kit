@@ -65,8 +65,8 @@ interface AitNavigationTargetsConfig {
   };
 }
 
-const aitWebFrameworkVersion = '3.10.0';
-const aitCliVersion = '3.10.0';
+const aitWebFrameworkVersion = '3.12.1';
+const aitCliVersion = '3.12.1';
 const aitWebFrameworkPeerRange = '>=3.0.0 <4';
 const peerDependencyRuleTestSelector = '@example/devtools>@example/web-framework';
 const peerDependencyRuleTestVersion = '1.2.3';
@@ -147,7 +147,7 @@ const devvitMcpLaunchDocs = [
   'packages/cli/templates/phaser-game/apps/target-devvit/README.md',
 ] as const;
 /** Verified Vite baseline for generated games and kit targets. */
-const expectedViteVersion = '8.1.3';
+const expectedViteVersion = '8.4.1';
 /**
  * Devvit targets pin Vite 7.3.x (@devvit/start 0.15.7 needs >=7.3.8); Vite 8
  * is not verified with @devvit/start yet.
