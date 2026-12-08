@@ -18,7 +18,8 @@ reuse `OpenIapModule` and `OpenIapStore` and add no store logic of its own.
 game that sells consumables and non-consumables, verifies every receipt on
 its own backend, and grants only through a server ledger. Since mpgd-kit's
 OpenIAP migration both plugins call the OpenIAP Apple and Google cores
-(pinned at 4.0.7 and 4.0.8 since 2026-10-31; first 4.0.5 and 4.0.6). What
+(pinned at Apple 4.4.1 and Google 4.4.1 since 2026-12-08; first 4.0.5 and
+4.0.6, then 4.0.7 and 4.0.8). Every request below is still open at 4.4.1. What
 has been verified is listed in the migration record:
 native unit tests of the mapping, compiled and packed consumer builds, and
 the game's checkout and recovery suites. No sandbox purchase has run yet; the
