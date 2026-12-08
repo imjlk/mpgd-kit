@@ -17,10 +17,6 @@ allowBuilds:
   workerd: true
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
-minimumReleaseAgeExclude:
-  # Reviewed first-party releases: imjlk/ait-kit PRs #52 and #53.
-  - '@ait-kit/api-core@0.6.0'
-  - '@ait-kit/sdk@0.7.0'
 # Devvit 0.15.4 packages import these at runtime without declaring them. A
 # hoisted node_modules resolves them by accident; pnpm's global virtual store
 # and other isolated layouts fail the Devvit build or upload instead. Keep the

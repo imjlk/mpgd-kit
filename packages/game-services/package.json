@@ -243,7 +243,7 @@
     "test:app-store-server": "vitest run"
   },
   "dependencies": {
-    "@ait-kit/api-core": "0.6.0",
+    "@ait-kit/api-core": "0.8.0",
     "@mpgd/analytics": "workspace:*",
     "@mpgd/catalog": "workspace:*",
     "@mpgd/platform": "workspace:*",
