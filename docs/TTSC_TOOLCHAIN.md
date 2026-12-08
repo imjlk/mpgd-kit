@@ -27,7 +27,7 @@ loaded machine. `pnpm test:template-tools` runs that command in both templates
 and lints them through the kit's plugin cache (`TTSC_CACHE_DIR`), so the test
 builds no second copy. `pnpm accept` executes the typed acceptance entry
 through that project with no authored JavaScript bootstrap. ttsx 0.32.1 and
-later (the pin is 0.37.2) forward terminal flags such as `--help` after the
+later (the pin is 0.39.3) forward terminal flags such as `--help` after the
 entry; the old 0.30.4 runner intercepted them even after `--`. Keep the argument-forwarding regression
 check when changing the runner.
 `pnpm test:template-tools` creates both templates in
@@ -49,21 +49,24 @@ boundaries, not a precedent for unrelated scripts:
   loaders or source aliases. Browser-executed JS fixtures test that same boundary.
 - The authored `.js` sibling fixture tests that runners preserve existing
   JavaScript sources.
-- `strip.config.js` remains a small, type-checked loader boundary: the 0.32.1
-  native strip loader resolved the config under the wrong root when macOS
-  `TMPDIR` is a symlink. Re-measured on 0.37.1 and again on 0.37.2 with a root `strip.config.ts`:
-  under the default macOS `TMPDIR` (`/var/folders/...`, a symlink into
-  `/private`), `pnpm check`, `pnpm test:ttsx-assertions`,
-  `pnpm test:template-tools`, and `pnpm test:cli-output` all stop with
-  `@ttsc/strip: load TypeScript config file ... Cannot find module
-  '/private/<checkout>/strip.config.js'`: the generated loader prefixes the
-  checkout path with the temporary directory's `/private` root. With `TMPDIR`
-  set to its real `/private/var/folders/...` path the same commands load the
-  config. The boundary stays until a TS config loads without that override. Its `@satisfies` contract is checked by the maintenance
-  project. Do not normalize users' environments just to hide this limitation.
-  The lint entry is `lint.config.ts` with typed Evidence options. Source rules
-  live in `lint.source.config.ts` with `satisfies` and a checkout-relative
-  `files` scope so external workspace dependencies are not linted as Kit sources.
+
+The strip config is `strip.config.ts`, checked with `satisfies ITtscStripConfig`
+by the maintenance project. From 0.32.1 through 0.37.2 it had to be the
+checked-JSDoc `strip.config.js`: under the default macOS `TMPDIR`
+(`/var/folders/...`, a symlink into `/private`) the native strip loader looked
+for a TS config at `/private/<checkout>/strip.config.js`, so `pnpm check`,
+`pnpm test:ttsx-assertions`, `pnpm test:template-tools`, and
+`pnpm test:cli-output` stopped. Re-measured on 0.39.3 with the default `TMPDIR`:
+from a checkout under `/private/tmp`, `pnpm test:ttsx-assertions` passes; from
+a checkout under `/Users`, both of its canary runs (passing and
+`--expect-failure`) behave as the smoke requires, `console.log` is removed from
+an emitted tool while `console.info` stays, and adding `console.info` to the
+config's `calls` removes it too, so the TS file is what the loader reads. If a
+later ttsc fails to load it again, record the failure here; do not normalize
+users' environments to hide it. The lint entry is `lint.config.ts` with typed
+Evidence options. Source rules live in `lint.source.config.ts` with `satisfies`
+and a checkout-relative `files` scope so external workspace dependencies are
+not linted as Kit sources.
 
 Windows package builds run in parallel, like the other platforms. They built
 one package at a time from 0.32.1, whose isolated config evaluator raced on
@@ -198,7 +201,7 @@ setting, so a sibling checkout does not inherit the kit's narrower root.
 ## Go and typia requirements
 
 ttsc builds its plugins (typia, lint, strip, paths) from Go source on each
-machine. ttsc 0.37's own module declares `go 1.27` and its platform package
+machine. ttsc 0.39's own module declares `go 1.27` and its platform package
 bundles go1.27.4; typia has stated since 15.2 that its native plugin needs Go 1.27 or
 later, even though typia's own `native/go.mod` still says `go 1.26` (the build
 runs inside ttsc's module). `.mise.toml` therefore pins `go = "1.27.4"`, the

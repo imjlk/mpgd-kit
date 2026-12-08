@@ -4,7 +4,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { initializeNativeDeployWorkflow } from './native-deploy-workflow.js';
+import {
+  generatedWorkflowPnpmVersion,
+  initializeNativeDeployWorkflow,
+} from './native-deploy-workflow.js';
 
 const fixture = mkdtempSync(join(tmpdir(), 'mpgd-native-deploy-workflow-'));
 try {
@@ -63,6 +66,10 @@ try {
   assert.equal(workflow.split('  deploy_android:')[0]?.includes('secrets.'), false);
   assert.equal(workflow.includes('pull_request_target'), false);
   assert.equal(workflow.includes('cancel-in-progress: true'), false);
+  // No repository manifest pins pnpm, so each pnpm/action-setup step names the release.
+  const pnpmSetup = `- uses: pnpm/action-setup@v6\n        with:\n          version: ${generatedWorkflowPnpmVersion}\n`;
+  assert.equal(workflow.split(pnpmSetup).length - 1, 3);
+  assert.equal(workflow.match(/^ {10}version: /gmu)?.length, 3);
   assertGeneratedShellParses(workflow);
   const repeatedInput = {
     game,
@@ -91,6 +98,12 @@ try {
   mkdirSync(singleRepo);
   execFileSync('git', ['init', '-q', singleRepo]);
   createGame(singleRepo);
+  // pnpm/action-setup fails when its version input differs from packageManager,
+  // so a repository that pins pnpm keeps its own release.
+  writeFileSync(
+    join(singleRepo, 'package.json'),
+    '{"name":"single","packageManager":"pnpm@11.7.0"}\n',
+  );
   const singleInput = {
     game: singleRepo,
     profile: 'beta',
@@ -102,6 +115,11 @@ try {
   assert.match(singleWorkflow, /GAME_PATH: '\.'/u);
   assert.match(singleWorkflow, /github\.ref == 'refs\/heads\/release\/main'/u);
   assert.equal(singleWorkflow.includes('deploy_android:'), false);
+  assert.equal(
+    singleWorkflow.match(/- uses: pnpm\/action-setup@v6\n {6}- uses: actions\/setup-node@v5\n/gu)?.length,
+    2,
+  );
+  assert.doesNotMatch(singleWorkflow, /^ {10}version: /mu);
   assertGeneratedShellParses(singleWorkflow);
 
   if (process.platform !== 'win32') {

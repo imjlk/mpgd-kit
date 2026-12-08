@@ -14,7 +14,7 @@
     "tools/docs/verify-evidence-entrypoints.ts",
     "lint.source.config.ts",
     "lint.config.ts",
-    "strip.config.js",
+    "strip.config.ts",
     "tools/fixtures/typed-config-canary.ts",
     "tools/policy/**/*.ts",
     "tools/graph/*.ts",
