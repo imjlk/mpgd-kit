@@ -1,6 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
 import {
@@ -157,6 +164,7 @@ export function initializeNativeDeployWorkflow(
     secretPrefix,
     signingNames,
     submissionNames,
+    manifestPinsPnpm: rootManifestPinsPnpm(repositoryRoot),
   };
   const content = renderNativeDeployWorkflow(renderInput);
   writeFileSync(file, content, { flag: 'wx', mode: 0o644 });
@@ -174,6 +182,40 @@ interface WorkflowRenderInput {
   readonly secretPrefix: string;
   readonly signingNames: Readonly<Record<string, string>>;
   readonly submissionNames: Readonly<Record<string, string>>;
+  readonly manifestPinsPnpm: boolean;
+}
+
+/** The pnpm release generated workflows install when the repository pins none. */
+export const generatedWorkflowPnpmVersion = '11.29.0';
+
+/**
+ * Whether the repository root `package.json` pins pnpm through `packageManager`.
+ * `pnpm/action-setup` reads that pin and fails when a `version` input names
+ * another release, so the generated step leaves the choice to the manifest.
+ */
+function rootManifestPinsPnpm(repositoryRoot: string): boolean {
+  const manifestPath = join(repositoryRoot, 'package.json');
+  if (!existsSync(manifestPath)) {
+    return false;
+  }
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  } catch {
+    return false;
+  }
+  return typeof manifest === 'object' && manifest !== null && 'packageManager' in manifest
+    && typeof manifest.packageManager === 'string' && manifest.packageManager.startsWith('pnpm@');
+}
+
+function renderPnpmSetup(input: WorkflowRenderInput): string[] {
+  return input.manifestPinsPnpm
+    ? ['      - uses: pnpm/action-setup@v6']
+    : [
+        '      - uses: pnpm/action-setup@v6',
+        '        with:',
+        `          version: ${generatedWorkflowPnpmVersion}`,
+      ];
 }
 
 function expression(value: string): string {
@@ -236,9 +278,7 @@ function renderNativeDeployWorkflow(input: WorkflowRenderInput): string {
     '      - uses: actions/checkout@v5',
     '        with:',
     '          persist-credentials: false',
-    '      - uses: pnpm/action-setup@v6',
-    '        with:',
-    '          version: 11.7.0',
+    ...renderPnpmSetup(input),
     '      - uses: actions/setup-node@v5',
     '        with:',
     '          node-version: 24',
@@ -296,9 +336,7 @@ function renderDeployJob(
     '        with:',
     '          fetch-depth: 0',
     '          persist-credentials: false',
-    '      - uses: pnpm/action-setup@v6',
-    '        with:',
-    '          version: 11.7.0',
+    ...renderPnpmSetup(input),
     '      - uses: actions/setup-node@v5',
     '        with:',
     '          node-version: 24',
