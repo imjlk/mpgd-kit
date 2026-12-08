@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@googleapis/androidpublisher": "42.0.0"
+    "@googleapis/androidpublisher": "42.4.0"
   }
 }

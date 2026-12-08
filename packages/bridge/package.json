@@ -61,7 +61,7 @@
     "typia": "15.5.0"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.4",
     "ttsc": "0.39.3",
     "typescript": "7.0.2"
   },
