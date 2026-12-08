@@ -31,7 +31,7 @@ function pinnedDevvitVersion(): string {
   return version;
 }
 
-function check(packageExtensions: unknown, devvitVersion = '0.15.4'): string[] {
+function check(packageExtensions: unknown, devvitVersion = '0.15.6'): string[] {
   return checkDevvitPackageExtensions({
     path: 'pnpm-workspace.yaml',
     workspace: { packages: ['apps/*'], packageExtensions },
@@ -40,11 +40,11 @@ function check(packageExtensions: unknown, devvitVersion = '0.15.4'): string[] {
 }
 
 await test('the extensions for the pinned version pass', () => {
-  assert.deepEqual(check(devvitPackageExtensions('0.15.4')), []);
-  assert.deepEqual(Object.keys(devvitPackageExtensions('0.15.4')).sort(), [
-    '@devvit/build-pack@0.15.4',
-    '@devvit/media@0.15.4',
-    '@devvit/protos@0.15.4',
+  assert.deepEqual(check(devvitPackageExtensions('0.15.6')), []);
+  assert.deepEqual(Object.keys(devvitPackageExtensions('0.15.6')).sort(), [
+    '@devvit/build-pack@0.15.6',
+    '@devvit/media@0.15.6',
+    '@devvit/protos@0.15.6',
   ]);
 });
 
@@ -52,10 +52,10 @@ await test('a workspace without them fails for each entry', () => {
   const failures = checkDevvitPackageExtensions({
     path: 'pnpm-workspace.yaml',
     workspace: { packages: ['apps/*'] },
-    devvitVersion: '0.15.4',
+    devvitVersion: '0.15.6',
   });
   assert.equal(failures.length, 3);
-  for (const selector of Object.keys(devvitPackageExtensions('0.15.4'))) {
+  for (const selector of Object.keys(devvitPackageExtensions('0.15.6'))) {
     assert.ok(
       failures.some((failure) => failure.includes(`must declare '${selector}'`)),
       selector,
@@ -65,46 +65,46 @@ await test('a workspace without them fails for each entry', () => {
 });
 
 await test('a Devvit bump that leaves the keys behind fails', () => {
-  const previous = devvitPackageExtensions('0.15.4');
-  const failures = check(previous, '0.15.5').join('\n');
+  const previous = devvitPackageExtensions('0.15.6');
+  const failures = check(previous, '0.15.7').join('\n');
   for (const name of ['@devvit/build-pack', '@devvit/media', '@devvit/protos']) {
-    assert.match(failures, new RegExp(`must declare '${name}@0\\.15\\.5'`, 'u'));
-    assert.match(failures, new RegExp(`'${name}@0\\.15\\.4' is not an extension Devvit`, 'u'));
+    assert.match(failures, new RegExp(`must declare '${name}@0\\.15\\.7'`, 'u'));
+    assert.match(failures, new RegExp(`'${name}@0\\.15\\.6' is not an extension Devvit`, 'u'));
   }
   // Adding the new keys next to the old ones still leaves stale keys.
-  const both = check({ ...previous, ...devvitPackageExtensions('0.15.5') }, '0.15.5');
+  const both = check({ ...previous, ...devvitPackageExtensions('0.15.7') }, '0.15.7');
   assert.equal(both.length, 3);
-  assert.ok(both.every((failure) => /@0\.15\.4' is not an extension Devvit 0\.15\.5/u.test(failure)));
+  assert.ok(both.every((failure) => /@0\.15\.6' is not an extension Devvit 0\.15\.7/u.test(failure)));
 });
 
 await test('a range key or another dependency version fails', () => {
-  const pinned = devvitPackageExtensions('0.15.4');
-  const range = { dependencies: { '@devvit/shared-types': '0.15.4' } };
+  const pinned = devvitPackageExtensions('0.15.6');
+  const range = { dependencies: { '@devvit/shared-types': '0.15.6' } };
   assert.match(
     check({ ...pinned, '@devvit/media@0.15.x': range }).join('\n'),
     /'@devvit\/media@0\.15\.x' is not an extension/u,
   );
   assert.match(
-    check({ ...pinned, devvit: { dependencies: { '@devvit/cli': '0.15.4' } } }).join('\n'),
+    check({ ...pinned, devvit: { dependencies: { '@devvit/cli': '0.15.6' } } }).join('\n'),
     /'devvit' is not an extension/u,
   );
   assert.match(
     check({
       ...pinned,
-      '@devvit/media@0.15.4': { dependencies: { '@devvit/shared-types': '0.15.3' } },
+      '@devvit/media@0.15.6': { dependencies: { '@devvit/shared-types': '0.15.4' } },
     }).join('\n'),
-    /'@devvit\/media@0\.15\.4' must be .*0\.15\.4.*not .*0\.15\.3/u,
+    /'@devvit\/media@0\.15\.6' must be .*0\.15\.6.*not .*0\.15\.4/u,
   );
   assert.match(
-    check({ ...pinned, '@devvit/protos@0.15.4': { dependencies: { long: '^5.0.0' } } }).join('\n'),
-    /'@devvit\/protos@0\.15\.4' must be/u,
+    check({ ...pinned, '@devvit/protos@0.15.6': { dependencies: { long: '^5.0.0' } } }).join('\n'),
+    /'@devvit\/protos@0\.15\.6' must be/u,
   );
 });
 
 await test('extensions of other packages are not checked', () => {
   assert.deepEqual(
     check({
-      ...devvitPackageExtensions('0.15.4'),
+      ...devvitPackageExtensions('0.15.6'),
       '@astryxdesign/core@0.7.10': { peerDependencies: { '@types/react': '>=19.0.0' } },
       'devvit-like@1.0.0': { dependencies: { long: '5.3.2' } },
     }),
@@ -114,7 +114,7 @@ await test('extensions of other packages are not checked', () => {
 
 await test('selectors name their package', () => {
   assert.equal(selectorPackageName('devvit'), 'devvit');
-  assert.equal(selectorPackageName('devvit@0.15.4'), 'devvit');
+  assert.equal(selectorPackageName('devvit@0.15.6'), 'devvit');
   assert.equal(selectorPackageName('@devvit/media'), '@devvit/media');
   assert.equal(selectorPackageName('@devvit/media@0.15.x'), '@devvit/media');
   assert.equal(selectorPackageName('@devvitx/media@1.0.0'), '@devvitx/media');

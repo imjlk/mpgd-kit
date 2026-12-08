@@ -20,18 +20,18 @@
     "check:sdk": "pnpm exec mpgd kit devvit-check --project ."
   },
   "dependencies": {
-    "@devvit/web": "0.15.4",
+    "@devvit/web": "0.15.6",
     "@mpgd/adapter-devvit": "workspace:*",
     "@mpgd/bridge": "workspace:*",
     "@mpgd/catalog": "workspace:*"
   },
   "devDependencies": {
-    "@devvit/start": "0.15.4",
+    "@devvit/start": "0.15.6",
     "@ttsc/unplugin": "0.37.2",
     "@types/node": "^24.0.0",
-    "devvit": "0.15.4",
+    "devvit": "0.15.6",
     "ttsc": "0.37.2",
     "typescript": "7.0.2",
-    "vite": "7.3.6"
+    "vite": "7.3.8"
   }
 }
