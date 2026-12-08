@@ -53,11 +53,15 @@ beforeEach(() => {
     observe() {}
     unobserve() {}
   });
+  // driver.js 1.10.2+ scrolls a target clipped by a scrollable ancestor into
+  // view; jsdom does not implement Element.scrollIntoView.
+  Element.prototype.scrollIntoView = () => undefined;
 });
 
 afterEach(() => {
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 
 describe('Driver tutorial presenter', () => {
@@ -276,7 +280,7 @@ describe('Driver tutorial presenter', () => {
       expect(blockedPopover).not.toBe(interactivePopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .toBe('block');
+        .not.toBe('none');
 
       styleText.data = '.stylesheet-controlled { pointer-events: auto; }';
       await nextFrame();
@@ -1321,20 +1325,28 @@ describe('Driver tutorial presenter', () => {
 
   it('reselects duplicates after geometry moves without a root resize', async () => {
     const driverPointerRules = installDriverPointerRules();
-    const resizeObserved = new Set<Element>();
+    // driver.js 1.12+ owns a ResizeObserver too; track each observer's
+    // targets separately so its disconnect does not hide the presenter's.
+    const resizeObserved: Set<Element>[] = [];
     const intersectionObserved = new Set<Element>();
     let intersectionCallback: IntersectionObserverCallback | undefined;
     vi.stubGlobal('ResizeObserver', class {
+      private readonly targets = new Set<Element>();
+
+      constructor() {
+        resizeObserved.push(this.targets);
+      }
+
       disconnect() {
-        resizeObserved.clear();
+        this.targets.clear();
       }
 
       observe(target: Element) {
-        resizeObserved.add(target);
+        this.targets.add(target);
       }
 
       unobserve(target: Element) {
-        resizeObserved.delete(target);
+        this.targets.delete(target);
       }
     });
     vi.stubGlobal('IntersectionObserver', class {
@@ -1394,7 +1406,7 @@ describe('Driver tutorial presenter', () => {
       await nextFrame();
       const initialPopover = document.querySelector('[data-mpgd-tutorial-popover]');
       expect(first.classList.contains('driver-active-element')).toBe(true);
-      expect(resizeObserved).toEqual(new Set([root, first, second]));
+      expect(resizeObserved).toContainEqual(new Set([root, first, second]));
       expect(intersectionObserved).toEqual(new Set([first, second]));
       focusAnchor.focus();
 
@@ -1882,7 +1894,7 @@ describe('Driver tutorial presenter', () => {
       await nextFrame();
 
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .toBe('block');
+        .not.toBe('none');
     } finally {
       presenter.destroy();
     }
@@ -2162,7 +2174,7 @@ describe('Driver tutorial presenter', () => {
       expect(firstPointerStyle?.isConnected).toBe(false);
       expect(shadowRoot.querySelector('style')).toBeNull();
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .toBe('block');
+        .not.toBe('none');
 
       target.style.removeProperty('pointer-events');
       await nextFrame();
@@ -2225,7 +2237,7 @@ describe('Driver tutorial presenter', () => {
       expect(hitTestCount).toBeGreaterThanOrEqual(1);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
       const next = document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]');
-      expect(next?.style.display).toBe('block');
+      expect(next?.style.display).not.toBe('none');
       target.click();
       expect(onAcknowledge).not.toHaveBeenCalled();
       next?.click();
@@ -2365,7 +2377,7 @@ describe('Driver tutorial presenter', () => {
 
       const next = document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]');
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
-      expect(next?.style.display).toBe('block');
+      expect(next?.style.display).not.toBe('none');
       target.click();
       expect(onAcknowledge).not.toHaveBeenCalled();
       next?.click();
@@ -2420,7 +2432,7 @@ describe('Driver tutorial presenter', () => {
       const overlay = document.querySelector<SVGElement>('.driver-overlay');
       expect(overlay?.style.pointerEvents).toBe('none');
       expect(document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('block');
+        .toBe('none');
       const blockers = document.querySelectorAll<HTMLElement>(
         '[data-mpgd-tutorial-outside-blocker]',
       );
@@ -2474,14 +2486,14 @@ describe('Driver tutorial presenter', () => {
       });
       await nextFrame();
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('block');
+        .toBe('none');
 
       obstructed = true;
       document.body.appendChild(document.createElement('div'));
       await nextFrame();
 
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .toBe('block');
+        .not.toBe('none');
     } finally {
       presenter.destroy();
 
@@ -2744,7 +2756,7 @@ describe('Driver tutorial presenter', () => {
       await nextFrame();
       expect(disabledTarget.classList.contains('driver-active-element')).toBe(true);
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .toBe('block');
+        .not.toBe('none');
 
       const enabledTarget = document.createElement('button');
       enabledTarget.dataset.mpgdTutorialTarget = 'duplicate';
@@ -2820,7 +2832,7 @@ describe('Driver tutorial presenter', () => {
       await clickAndFlush(target);
       expect(onAcknowledge).not.toHaveBeenCalled();
       const next = document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]');
-      expect(next?.style.display).toBe('block');
+      expect(next?.style.display).not.toBe('none');
       next?.click();
       expect(onAcknowledge).toHaveBeenCalledExactlyOnceWith('blocked');
     } finally {
@@ -2862,7 +2874,7 @@ describe('Driver tutorial presenter', () => {
       expect(blockedPopover).not.toBe(interactivePopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .toBe('block');
+        .not.toBe('none');
 
       delete wrapper.dataset.mode;
       await nextFrame();
@@ -2919,7 +2931,7 @@ describe('Driver tutorial presenter', () => {
       expect(blockedPopover).not.toBe(interactivePopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .toBe('block');
+        .not.toBe('none');
 
       delete mode.dataset.mode;
       await nextFrame();
@@ -3022,7 +3034,7 @@ describe('Driver tutorial presenter', () => {
       expect(blockedPopover).not.toBe(interactivePopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .toBe('block');
+        .not.toBe('none');
 
       hostStyle.textContent = '';
       await nextFrame();
@@ -3105,7 +3117,7 @@ describe('Driver tutorial presenter', () => {
       await nextFrame();
 
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('block');
+        .toBe('none');
       const initialPopover = document.querySelector('[data-mpgd-tutorial-popover]');
       await clickAndFlush(target);
       expect(onAcknowledge).toHaveBeenCalledTimes(1);
@@ -3116,7 +3128,7 @@ describe('Driver tutorial presenter', () => {
       expect(blockedPopover).not.toBe(initialPopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .toBe('block');
+        .not.toBe('none');
       target.click();
       expect(onAcknowledge).toHaveBeenCalledTimes(1);
 
@@ -3125,7 +3137,7 @@ describe('Driver tutorial presenter', () => {
       expect(document.querySelector('[data-mpgd-tutorial-popover]')).not.toBe(blockedPopover);
       expect(target.classList.contains('driver-no-interaction')).toBe(false);
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('block');
+        .toBe('none');
       await clickAndFlush(target);
       expect(onAcknowledge).toHaveBeenCalledTimes(2);
       expect(onActiveChange).toHaveBeenCalledExactlyOnceWith(true);
@@ -3260,7 +3272,7 @@ describe('Driver tutorial presenter', () => {
       target.disabled = true;
       await nextFrame();
       expect(document.querySelector<HTMLElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .toBe('block');
+        .not.toBe('none');
       expect(target.classList.contains('driver-active-element')).toBe(true);
       expect(target.classList.contains('driver-no-interaction')).toBe(true);
       expect(target.getAttribute('aria-controls')).toBe('driver-popover-content');
@@ -3308,7 +3320,7 @@ describe('Driver tutorial presenter', () => {
       await nextFrame();
 
       const next = document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]');
-      expect(next?.style.display).toBe('block');
+      expect(next?.style.display).not.toBe('none');
       target.click();
       expect(onAcknowledge).not.toHaveBeenCalled();
       next?.click();
@@ -3340,12 +3352,12 @@ describe('Driver tutorial presenter', () => {
       });
       await nextFrame();
       expect(document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]')?.style.display)
-        .not.toBe('block');
+        .toBe('none');
 
       target.disabled = true;
       await vi.waitFor(() => expect(
         document.querySelector<HTMLButtonElement>('[data-mpgd-tutorial-next]')?.style.display,
-      ).toBe('block'));
+      ).not.toBe('none'));
     } finally {
       presenter.destroy();
     }

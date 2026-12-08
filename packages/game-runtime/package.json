@@ -82,7 +82,7 @@
     "typescript": "7.0.2",
     "vitest": "^5.1.1",
     "phaser": "^4.2.1",
-    "@types/node": "^24.0.0"
+    "@types/node": "^24.19.4"
   },
   "dependencies": {
     "@mpgd/game-services": "workspace:*",

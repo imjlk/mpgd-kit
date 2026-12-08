@@ -99,7 +99,7 @@
   "devDependencies": {
     "@apps-in-toss/web-framework": "3.10.0",
     "@mpgd/game-runtime": "workspace:*",
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.4",
     "ttsc": "0.37.2",
     "typescript": "7.0.2",
     "vitest": "^5.1.1"

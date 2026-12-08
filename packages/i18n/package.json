@@ -52,9 +52,9 @@
     "@mpgd/platform": "workspace:*"
   },
   "devDependencies": {
-    "@inlang/paraglide-js": "2.25.1",
-    "@inlang/plugin-message-format": "4.4.0",
-    "@types/node": "^24.0.0",
+    "@inlang/paraglide-js": "2.29.3",
+    "@inlang/plugin-message-format": "4.6.3",
+    "@types/node": "^24.19.4",
     "ttsc": "0.37.2",
     "typescript": "7.0.2"
   },

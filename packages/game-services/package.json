@@ -247,7 +247,7 @@
     "@mpgd/analytics": "workspace:*",
     "@mpgd/catalog": "workspace:*",
     "@mpgd/platform": "workspace:*",
-    "@noble/secp256k1": "3.1.0",
+    "@noble/secp256k1": "3.2.0",
     "@orpc/client": "2.0.0-beta.52",
     "@orpc/contract": "2.0.0-beta.52",
     "@orpc/server": "2.0.0-beta.52"
@@ -262,7 +262,7 @@
   },
   "devDependencies": {
     "@apple/app-store-server-library": "3.1.0",
-    "@opentelemetry/api": "1.9.0",
+    "@opentelemetry/api": "1.10.0",
     "ttsc": "0.37.2",
     "typescript": "7.0.2",
     "vitest": "^5.1.1"

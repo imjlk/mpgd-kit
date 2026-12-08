@@ -78,7 +78,7 @@
     "@cloudflare/workers-types": "^5.20261121.1",
     "@mpgd/cli": "workspace:*",
     "@ttsc/unplugin": "0.37.2",
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.4",
     "ttsc": "0.37.2",
     "typescript": "7.0.2",
     "vite": "8.1.3",
