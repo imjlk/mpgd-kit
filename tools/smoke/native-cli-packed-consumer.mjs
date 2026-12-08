@@ -75,11 +75,11 @@ try {
     type: 'module',
     dependencies: {
       '@capacitor/app': '8.1.2',
-      '@capacitor/core': '8.6.2',
+      '@capacitor/core': '8.6.3',
       '@mpgd/adapter-capacitor': adapterVersion,
     },
     devDependencies: {
-      '@capacitor/cli': '8.6.2',
+      '@capacitor/cli': '8.6.3',
       '@mpgd/cli': `file:${tarball}`,
       vite: '8.4.1',
     },

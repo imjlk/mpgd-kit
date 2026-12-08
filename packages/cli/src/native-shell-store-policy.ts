@@ -992,7 +992,7 @@ export const iosPushEntitlementsXml = [
  * the plugin observes `.capacitorDidRegisterForRemoteNotifications` and hands
  * the APNs token to Firebase, so without them it never gets an FCM token.
  * The plugin README's third method (`didReceiveRemoteNotification`) is left
- * out: the kit sends no silent pushes, and plugin 8.6.0 never calls the
+ * out: the kit sends no silent pushes, and plugin 8.7.0 never calls the
  * completion handler it is given.
  */
 export const iosAppDelegatePushForwardingSwift: readonly string[] = [
@@ -1011,7 +1011,7 @@ export const iosAppDelegatePushForwardingSwift: readonly string[] = [
 const iosSceneDelegateColdStartCall: readonly string[] = [
   '// A killed-app tap is only in connectionOptions.notificationResponse.',
   "// Capacitor 8.6's scene proxy replays URL contexts on capacitorViewDidAppear",
-  '// and does not read this, and @capacitor/ios 8.6.2 never does either.',
+  '// and does not read this, and @capacitor/ios 8.6.3 never does either.',
   'forwardColdStartNotification(connectionOptions.notificationResponse)',
 ];
 

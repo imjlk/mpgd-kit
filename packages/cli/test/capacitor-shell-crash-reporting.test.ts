@@ -151,7 +151,7 @@ function createGame(): string {
   writeJson('package.json', {
     name: '@game/crash',
     private: true,
-    dependencies: { '@capacitor/core': '8.6.2', '@capacitor/app': '8.1.2' },
+    dependencies: { '@capacitor/core': '8.6.3', '@capacitor/app': '8.1.2' },
   });
   writeJson('node_modules/@mpgd/adapter-capacitor/package.json', {
     name: '@mpgd/adapter-capacitor',
@@ -304,7 +304,7 @@ try {
     const shellPackage = {
       name: 'shell',
       private: true,
-      dependencies: { '@capacitor/core': '8.6.2' },
+      dependencies: { '@capacitor/core': '8.6.3' },
     };
     writeFileSync(path.join(shell, 'package.json'), JSON.stringify(shellPackage));
     assert.equal(shellUsesCrashlytics(shellPackage), false);
@@ -395,10 +395,10 @@ try {
         name: '@game/crash-native-shell',
         private: true,
         dependencies: {
-          '@capacitor/android': '8.6.2',
+          '@capacitor/android': '8.6.3',
           '@capacitor/app': '8.1.2',
-          '@capacitor/core': '8.6.2',
-          '@capacitor/ios': '8.6.2',
+          '@capacitor/core': '8.6.3',
+          '@capacitor/ios': '8.6.3',
           '@mpgd/capacitor-game-services': '0.7.1',
           [crashReportingPlugin]: '7.0.0',
         },

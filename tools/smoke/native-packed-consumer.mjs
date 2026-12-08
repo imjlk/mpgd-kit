@@ -147,7 +147,7 @@ function writeConsumer(packed) {
     type: 'module',
     dependencies: {
       ...dependencies,
-      '@capacitor/core': '8.6.2',
+      '@capacitor/core': '8.6.3',
       '@capacitor/app': '8.1.2',
     },
     devDependencies: {
