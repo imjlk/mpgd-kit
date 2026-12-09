@@ -1,0 +1,127 @@
+# Moving a game to Capacitor 9
+
+`@mpgd/adapter-capacitor`, the kit's native plugins and
+`mpgd target init capacitor` accept both Capacitor 8 and Capacitor 9. New games
+still start on Capacitor 8.6.3, the version the game template and the
+reference shell pin. This guide moves an existing game's shell
+(`apps/mobile-capacitor`) to Capacitor 9.
+
+Keep a game on Capacitor 8 if it uses the AdMob rewarded provider. The
+`@capacitor-community/admob` 8.x plugin installs only with Capacitor 8, and its
+9.x line moves to a different Google Mobile Ads SDK that the kit does not
+support yet.
+
+## What Capacitor 9 changes
+
+- **Toolchain.**
+  - iOS needs Xcode 27 and a minimum deployment target of iOS 16.
+  - Android needs SDK platform 37 (`sdkmanager "platforms;android-37.0"`) and
+    a minimum SDK of 26. It builds with AGP 9 and Gradle 9.
+  - The 9.x Capacitor plugins compile with a Java 21 toolchain, so point
+    `JAVA_HOME` at a JDK 21 when building Android.
+- **iOS app structure.** A SwiftUI `App` (`App.swift`) now owns the window, and
+  `CapacitorView.swift` hosts the bridge.
+  - `App.swift` delivers deep links through `.onOpenURL`.
+  - `SceneDelegate` must not create a window or implement
+    `scene(_:openURLContexts:)`.
+  - `AppDelegate` is no longer the `@main` entry point.
+- **Android release builds.** R8 minification is on by default, and the app
+  draws edge to edge. Check release builds and safe-area layout on a device.
+- **Swift packages.** `cap sync` builds Capacitor from the app's own
+  `@capacitor/ios` through `ios/App/CapApp-SPM/symlinks/`. It also rewrites
+  each plugin's `Package.swift` inside `node_modules`.
+
+## Versions
+
+Pin exact versions, the same in the game's `package.json` and in
+`apps/mobile-capacitor/package.json`:
+
+| Package | Capacitor 9 version |
+| --- | --- |
+| `@capacitor/core`, `@capacitor/android`, `@capacitor/ios`, `@capacitor/cli` | 9.1.1 |
+| `@capacitor/app` | 9.0.2 |
+| `@capacitor/local-notifications` (notifications provider) | 9.0.0 |
+| `@capacitor-firebase/messaging`, `@capacitor-firebase/crashlytics` | stay on 8.7.0 |
+| `@capawesome/capacitor-app-review` | stays on 8.1.0 |
+
+The Firebase and app-review 8.x plugins install and build in a Capacitor 9
+app. `cap sync` warns that they are "built for Capacitor 8"; the warning is
+expected.
+
+Use a kit release that includes Capacitor 9 support for `@mpgd/cli` and the
+`@mpgd/*` packages.
+
+## Regenerate the native projects (recommended)
+
+`mpgd target init capacitor` applies all of the kit's native edits when it
+generates a platform. Regenerating gives you the Capacitor 9 project layout
+with those edits in place.
+
+1. Commit the game. Then list any native edits the game made by hand, such as
+   signing, extra Info.plist keys, Gradle changes or native code. You will port
+   them in step 6.
+2. Bump the versions above in both manifests, then run `pnpm install` at the
+   game root.
+3. Move `apps/mobile-capacitor/android` and `apps/mobile-capacitor/ios`
+   outside the shell. Keep them; you will copy files back from them.
+4. Rerun the initializer with the providers the game already uses:
+
+   ```bash
+   pnpm exec mpgd target init capacitor --game . --app-id <app id> --display-name "<name>" --providers <same providers>
+   ```
+
+5. Check that the initializer did the following. It installs the shell
+   outside the workspace with pnpm's global virtual store turned off, then
+   runs `cap add` and `cap sync`. After that it reapplies the kit's edits:
+   - the Android manifest and Gradle changes;
+   - push forwarding in `AppDelegate.swift`;
+   - cold-start notification forwarding in the SwiftUI `SceneDelegate.swift`;
+   - the push entitlement, the privacy manifest, the shared scheme and the
+     smoke Info.plist.
+6. Copy back what the game owns, from the old projects:
+   - `android/app/google-services.json`;
+   - `ios/App/App/GoogleService-Info.plist`, added to the App target in Xcode;
+   - the hand-made edits from step 1.
+
+   Port Swift code to the SwiftUI structure: URL handling belongs in
+   `App.swift`, not in the scene delegate.
+7. Build both platforms and test on devices:
+
+   ```bash
+   pnpm exec mpgd target build android <profile>
+   pnpm exec mpgd target build ios <profile> --variant simulator
+   ```
+
+   On the devices, test the following:
+   - purchases and their restore;
+   - a notification tap that launches the app;
+   - deep links;
+   - the layout under the system bars;
+   - a release build with R8.
+
+## Migrating in place with `npx cap migrate`
+
+`cap migrate` also produces a project that builds, but it is not written for
+workspaces. Expect three issues:
+
+- **Version ranges.** It rewrites the shell's pins to `^` ranges, and the
+  initializer refuses ranges. Restore the exact versions before rerunning it.
+- **Workspace install.** It installs dependencies in workspace mode, which
+  points the native projects at the game root's `node_modules`. Rerunning the
+  initializer reinstalls the shell on its own and repairs those paths.
+- **Old scene delegate.** It keeps a scene delegate that has code of its own.
+  A Capacitor 8 scene delegate creates a second window and takes URL delivery
+  away from `App.swift`. The initializer warns when it finds one; remove the
+  window setup and the URL handlers, or regenerate the iOS project instead.
+
+## pnpm's global virtual store
+
+With pnpm's global virtual store enabled, packages in `node_modules` are links
+into a store shared by every project on the machine. Capacitor 9's `cap sync`
+edits plugin files in `node_modules`, so it would change those shared copies.
+The initializer installs the shell with the global virtual store turned off. If
+you install the shell yourself, do the same:
+
+```bash
+pnpm --dir apps/mobile-capacitor install --ignore-workspace --config.enable-global-virtual-store=false
+```
