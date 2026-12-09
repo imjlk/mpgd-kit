@@ -228,6 +228,50 @@ try {
     true,
     'a comment that names the response is not the forwarding',
   );
+
+  // Capacitor 9's SwiftUI entry point generates an empty scene delegate
+  // (@capacitor/cli 9.1.1 ios-spm-template, copied word for word).
+  const swiftUiSceneDelegate = [
+    'import UIKit',
+    '',
+    '// Deliberately empty. SwiftUI owns the window, and a scene delegate that implements',
+    "// scene(_:openURLContexts:) would take URL delivery away from App.swift's .onOpenURL.",
+    '// This exists so per-scene UIKit APIs that SwiftUI does not surface have somewhere to go.',
+    'class SceneDelegate: UIResponder, UIWindowSceneDelegate {}',
+    '',
+  ].join('\n');
+  const swiftUiPatched = applyIosSceneDelegateColdStartForwarding(swiftUiSceneDelegate);
+  assert.ok(swiftUiPatched !== undefined, "Capacitor 9's scene delegate takes the forwarding");
+  assert.equal(swiftForwardsColdStartNotification(swiftUiPatched), true);
+  assert.match(swiftUiPatched, /^import UIKit\nimport Capacitor\nimport UserNotifications\n/u);
+  assert.doesNotMatch(swiftUiPatched, /Deliberately empty/u, 'the template comment is replaced');
+  assert.match(swiftUiPatched, /openURLContexts:\) here/u);
+  assert.doesNotMatch(
+    stripSwiftCommentsAndStrings(swiftUiPatched),
+    /openURLContexts|SceneDelegateProxy/u,
+    'URL delivery stays with App.swift',
+  );
+  assert.match(
+    swiftUiPatched,
+    /func scene\(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene\.ConnectionOptions\) \{\n {8}connectedScene = scene as\? UIWindowScene\n/u,
+  );
+  assert.equal(
+    applyIosSceneDelegateColdStartForwarding(swiftUiPatched),
+    swiftUiPatched,
+    'the patched SwiftUI scene delegate is kept',
+  );
+  assert.equal(
+    applyIosSceneDelegateColdStartForwarding(crlf(swiftUiSceneDelegate)),
+    crlf(swiftUiPatched),
+    'CRLF sources keep their line endings',
+  );
+  assert.equal(
+    applyIosSceneDelegateColdStartForwarding(
+      swiftUiSceneDelegate.replace('{}', '{\n    var window: UIWindow?\n}'),
+    ),
+    undefined,
+    'a SwiftUI scene delegate with members of its own is left to the game',
+  );
   assert.equal(swiftForwardsColdStartNotification(capacitorSceneDelegate), false);
   assert.equal(swiftForwardsColdStartNotification(referenceSceneDelegate), true);
 

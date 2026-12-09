@@ -25,7 +25,7 @@ import {
   notificationsCapacitorSupportFiles,
   notificationsCapacitorTemplateSupportFiles,
   notificationsCapacitorTemplateSupportImporters,
-  notificationsGameDependencies,
+  notificationsGameDependenciesFor,
   notificationsMessagingFirebaseRange,
   notificationsMessagingPlugin,
   notificationsProviderId,
@@ -305,8 +305,8 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     || !/^\d+\.\d+\.\d+$/u.test(appVersion)) {
     throw new Error('Capacitor shell requires exact @capacitor/core and @capacitor/app versions.');
   }
-  const capacitorMajor = capacitorVersion.split('.')[0];
-  if (!supportedCapacitorMajors.includes(capacitorMajor ?? '')
+  const capacitorMajor = capacitorVersion.split('.')[0] ?? '';
+  if (!supportedCapacitorMajors.includes(capacitorMajor)
     || appVersion.split('.')[0] !== capacitorMajor) {
     throw new Error(
       'Capacitor shell requires Capacitor 8.x or 9.x, with @capacitor/app on the same major as @capacitor/core.',
@@ -449,6 +449,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
         templateRoot: input.templateRoot,
         displayName: input.displayName,
         gameDependencies,
+        capacitorMajor,
         existingShellPackage: packageContent,
         plannedGateways: storeGatewayFiles,
         warnings,
@@ -927,7 +928,18 @@ export function materializeCapacitorShellStarter(
     // allowBuilds entry can review a dependency build script here and pnpm 11
     // fails on any (firebase brings two when the shell resolves it). The
     // shell's packages need none: Gradle and Xcode build the native code.
-    ['--dir', shellPath, 'install', '--ignore-workspace', '--ignore-scripts', '--no-frozen-lockfile'],
+    // From Capacitor 9, `cap sync` rewrites each plugin's Package.swift inside
+    // node_modules. A global virtual store would share those files with every
+    // project on the machine, so the shell always gets its own copies.
+    [
+      '--dir',
+      shellPath,
+      'install',
+      '--ignore-workspace',
+      '--ignore-scripts',
+      '--no-frozen-lockfile',
+      '--config.enable-global-virtual-store=false',
+    ],
     plan.gameRoot,
   );
   for (const platform of plan.nativePlatformsToAdd) {
@@ -3582,11 +3594,13 @@ function planNotificationsProvider(input: {
   readonly templateRoot: string | undefined;
   readonly displayName: string;
   readonly gameDependencies: Readonly<Record<string, unknown>>;
+  readonly capacitorMajor: string;
   readonly existingShellPackage: string | undefined;
   readonly plannedGateways: readonly PlannedFile[];
   readonly warnings: string[];
 }): PlannedNotificationsProvider {
   const { gameRoot, gameDependencies, warnings } = input;
+  const starterDependencies = notificationsGameDependenciesFor(input.capacitorMajor);
   const shellDependencies = input.existingShellPackage === undefined
     ? {}
     : requireObject(
@@ -3620,7 +3634,7 @@ function planNotificationsProvider(input: {
           + 'initializing the shell.',
       );
     }
-    const version = notificationsGameDependencies[name];
+    const version = starterDependencies[name];
     if (version === undefined) {
       throw new Error(`No starter version is known for ${name}.`);
     }
@@ -3735,7 +3749,7 @@ function planNotificationsProvider(input: {
     }
   }
   const gamePackages = Object.fromEntries(
-    Object.keys(notificationsGameDependencies).map((name) => [name, versionOf(name).version]),
+    Object.keys(starterDependencies).map((name) => [name, versionOf(name).version]),
   );
 
   const register = 'register createStarterCapacitorNotifications (src/platform/capacitorNotifications.ts) '

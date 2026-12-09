@@ -222,11 +222,15 @@ try {
   const gameDependencies = gamePackage.dependencies as Record<string, string>;
   gameDependencies['@capacitor/core'] = '7.0.0';
   writeJson('package.json', gamePackage);
-  assert.throws(() => planCapacitorShellStarter(options), /Capacitor 8.x/u);
+  assert.throws(() => planCapacitorShellStarter(options), /Capacitor 8.x or 9.x/u);
   gameDependencies['@capacitor/core'] = '8.6.3';
   gameDependencies['@capacitor/app'] = '7.0.0';
   writeJson('package.json', gamePackage);
-  assert.throws(() => planCapacitorShellStarter(options), /Capacitor 8.x/u);
+  assert.throws(() => planCapacitorShellStarter(options), /Capacitor 8.x or 9.x/u);
+  // Core and app must share a major: a Capacitor 9 app plugin is 9-only.
+  gameDependencies['@capacitor/app'] = '9.0.2';
+  writeJson('package.json', gamePackage);
+  assert.throws(() => planCapacitorShellStarter(options), /same major/u);
   gameDependencies['@capacitor/app'] = '8.1.2';
   writeJson('package.json', gamePackage);
 
@@ -412,7 +416,7 @@ try {
   });
   assert.deepEqual(commands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false',
     'pnpm --dir apps/mobile-capacitor cap add android',
     'pnpm --dir apps/mobile-capacitor cap add ios',
   ]);
@@ -550,7 +554,7 @@ try {
   });
   assert.deepEqual(retryCommands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false',
   ]);
   const completeRetryCommands: string[] = [];
   materializeCapacitorShellStarter(planCapacitorShellStarter(options), {
@@ -560,7 +564,7 @@ try {
   });
   assert.deepEqual(completeRetryCommands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false',
   ]);
   writeFileSync(path.join(root, 'apps/mobile-capacitor/ios/CustomViewController.swift'), 'custom');
   const withNativeProjects = planCapacitorShellStarter(options);
@@ -1898,7 +1902,7 @@ try {
   });
   assert.deepEqual(providerCommands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false',
     'pnpm --dir apps/mobile-capacitor cap sync android',
   ]);
   assert.equal(
