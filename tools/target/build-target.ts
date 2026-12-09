@@ -679,7 +679,8 @@ function replaceDirectoryWithoutNodeModules(source: string, destination: string)
 function copyIosSyncSwiftPackages(shellApp: string, releaseArtifact: string): void {
   const shellPackageFile = `${shellApp}/ios/App/CapApp-SPM/Package.swift`;
   const contents = readFileSync(shellPackageFile, 'utf8');
-  const references = [...contents.matchAll(/\.package\(name: "([^"]+)", path: "([^"]+)"\)/gu)];
+  // A reference may carry trailing arguments, such as package traits.
+  const references = [...contents.matchAll(/\.package\(name: "([^"]+)", path: "([^"]+)"/gu)];
   for (const [, swiftPackageName, packagePath] of references) {
     if (swiftPackageName === undefined || packagePath === undefined
       || swiftPackageName === 'capacitor-ios') {
