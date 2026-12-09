@@ -307,7 +307,8 @@ export function createCapacitorAdMobRewardedProvider(
   // call may have configured the SDK meanwhile; ask once more for the current one.
   const requestConsent = async (): Promise<boolean> => {
     const allowed = await requestConsentOnce();
-    if (!allowed || consentReady()) {
+    // A refusal stands only for the audience it was given for.
+    if (consentReady() || !allowed && readAudience() === consentAudience) {
       return allowed;
     }
     return await requestConsentOnce() && consentReady();

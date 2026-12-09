@@ -489,6 +489,36 @@ describe('Capacitor AdMob rewarded provider', () => {
     expect((await provider.getAvailability()).rewardedAds).toBe('available');
   });
 
+  it('asks for the current answer when the request it joined was refused for an earlier one', async () => {
+    const fake = createSdk();
+    let audience: AdMobAudience = 'general';
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const answer = vi.mocked(fake.sdk.requestConsentInfo).getMockImplementation();
+    vi.mocked(fake.sdk.requestConsentInfo).mockImplementationOnce(async (options) => {
+      await held;
+      return { ...await answer!(options), canRequestAds: false };
+    });
+    const provider = createCapacitorAdMobRewardedProvider({
+      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1',
+      audience: () => audience,
+    });
+    const first = provider.requestConsent();
+    await turns();
+    audience = 'under-age-of-consent';
+    const joined = provider.requestConsent();
+    release();
+    expect(await first).toBe(true);
+    expect(await joined).toBe(true);
+    expect(fake.sdk.requestConsentInfo).toHaveBeenCalledTimes(2);
+    expect(fake.sdk.requestConsentInfo).toHaveBeenLastCalledWith({ tagForUnderAgeOfConsent: true });
+
+    // A refusal for the audience the game still names is not asked twice.
+    fake.setConsent(false);
+    expect(await provider.requestConsent()).toBe(false);
+    expect(fake.sdk.requestConsentInfo).toHaveBeenCalledTimes(3);
+  });
+
   it('loads no ad when the answer changes while a show is getting ready', async () => {
     const fake = createSdk();
     let audience: AdMobAudience = 'general';
