@@ -514,6 +514,13 @@ export function createCapacitorAdMobRewardedProvider(
       if (typeof loaded.adUnitId !== 'string' || !unitPattern.test(loaded.adUnitId)) {
         return noStart('transient-failure');
       }
+      // The answer may also have changed while the ad was loading. An ad
+      // requested for the earlier audience is not presented to the new one.
+      // The SDK's configuration is not read again here: the request already
+      // carried the one it was made under.
+      if (readAudience() !== audience) {
+        return noStart('action-required', 'unavailable');
+      }
       // At this point SSV is attached to the original operation. Lookup correlation
       // is useful even when the caller's deadline precedes an earned SDK callback.
       emit({ type: 'requested', claimEvidence: candidate });

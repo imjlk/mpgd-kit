@@ -679,8 +679,8 @@ Google asks.
 After a different answer, rewarded ads report `action-required` until
 `requestConsent()` runs again; that call configures the SDK and asks the
 privacy message for the new audience, so the next ad is requested for it. An
-answer that changes while a show is still getting ready ends that show as
-`action-required` before any ad is requested. The request configuration is the
+answer that changes while a show is still getting ready, or while its ad is
+loading, ends that show as `action-required` with no ad presented. The request configuration is the
 SDK's own: when two providers share one SDK and name different audiences, each
 is `action-required` after the other configured it, until its own
 `requestConsent()` runs again.

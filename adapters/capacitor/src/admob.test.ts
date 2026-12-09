@@ -521,6 +521,33 @@ describe('Capacitor AdMob rewarded provider', () => {
     expect(fake.prepare.mock.calls[0]?.[0]).toMatchObject({ npa: true });
   });
 
+  it('presents no ad when the answer changes while the ad is loading', async () => {
+    const fake = createSdk();
+    let audience: AdMobAudience = 'general';
+    let load = (): void => {};
+    fake.prepare.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => { load = resolve; });
+      return { adUnitId: unit };
+    });
+    const provider = createCapacitorAdMobRewardedProvider({
+      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1',
+      audience: () => audience,
+    });
+    await provider.requestConsent();
+    const shown = provider.bridge.request(bridgeRequest('ads.showRewarded', {
+      placementId: 'CONTINUE', idempotencyKey: 'operation-1',
+    }));
+    await turns();
+    expect(fake.prepare).toHaveBeenCalledOnce();
+    // The game learns it is talking to a child before the general-audience ad arrives.
+    audience = 'child';
+    load();
+    expect(await shown).toMatchObject({ ok: true, data: { status: 'unavailable', rewardGranted: false } });
+    expect(fake.show).not.toHaveBeenCalled();
+    expect(fake.listenerCount()).toBe(0);
+    expect((await provider.getAvailability()).rewardedAds).toBe('action-required');
+  });
+
   it.each([
     ['throws', (): AdMobAudience => {
       throw new Error('storage unavailable');
