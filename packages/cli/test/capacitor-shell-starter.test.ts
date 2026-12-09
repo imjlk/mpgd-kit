@@ -222,11 +222,22 @@ try {
   const gameDependencies = gamePackage.dependencies as Record<string, string>;
   gameDependencies['@capacitor/core'] = '7.0.0';
   writeJson('package.json', gamePackage);
-  assert.throws(() => planCapacitorShellStarter(options), /Capacitor 8.x/u);
+  assert.throws(() => planCapacitorShellStarter(options), /Capacitor 8.x or 9.x/u);
   gameDependencies['@capacitor/core'] = '8.6.3';
   gameDependencies['@capacitor/app'] = '7.0.0';
   writeJson('package.json', gamePackage);
-  assert.throws(() => planCapacitorShellStarter(options), /Capacitor 8.x/u);
+  assert.throws(() => planCapacitorShellStarter(options), /Capacitor 8.x or 9.x/u);
+  // Core and app must share a major: a Capacitor 9 app plugin is 9-only.
+  gameDependencies['@capacitor/app'] = '9.0.2';
+  writeJson('package.json', gamePackage);
+  assert.throws(() => planCapacitorShellStarter(options), /same major/u);
+  // AdMob 8.x peers only on Capacitor 8.
+  gameDependencies['@capacitor/core'] = '9.1.1';
+  gameDependencies['@capacitor-community/admob'] = '8.5.1';
+  writeJson('package.json', gamePackage);
+  assert.throws(() => planCapacitorShellStarter(options), /Keep this game on Capacitor 8/u);
+  gameDependencies['@capacitor/core'] = '8.6.3';
+  delete gameDependencies['@capacitor-community/admob'];
   gameDependencies['@capacitor/app'] = '8.1.2';
   writeJson('package.json', gamePackage);
 
@@ -412,9 +423,9 @@ try {
   });
   assert.deepEqual(commands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor cap add android',
-    'pnpm --dir apps/mobile-capacitor cap add ios',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy',
+    'pnpm --dir apps/mobile-capacitor --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy cap add android',
+    'pnpm --dir apps/mobile-capacitor --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy cap add ios',
   ]);
   const cli = path.join(root, 'apps/mobile-capacitor/node_modules/.bin/cap');
   assert.equal(existsSync(cli), true);
@@ -550,7 +561,7 @@ try {
   });
   assert.deepEqual(retryCommands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy',
   ]);
   const completeRetryCommands: string[] = [];
   materializeCapacitorShellStarter(planCapacitorShellStarter(options), {
@@ -560,7 +571,7 @@ try {
   });
   assert.deepEqual(completeRetryCommands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy',
   ]);
   writeFileSync(path.join(root, 'apps/mobile-capacitor/ios/CustomViewController.swift'), 'custom');
   const withNativeProjects = planCapacitorShellStarter(options);
@@ -1898,8 +1909,8 @@ try {
   });
   assert.deepEqual(providerCommands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor cap sync android',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy',
+    'pnpm --dir apps/mobile-capacitor --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy cap sync android',
   ]);
   assert.equal(
     (readJson('package.json').dependencies as Record<string, string>)['@mpgd/capacitor-play-billing'],

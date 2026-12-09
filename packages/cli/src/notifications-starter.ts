@@ -29,6 +29,19 @@ export const notificationsGameDependencies: Readonly<Record<string, string>> = O
 });
 
 /**
+ * The packages for a shell on Capacitor `capacitorMajor`. Capacitor 9 shells
+ * get the 9.x local-notifications plugin, whose peer is Capacitor 9 only; the
+ * Firebase messaging 8.x line installs on both majors.
+ */
+export function notificationsGameDependenciesFor(
+  capacitorMajor: string,
+): Readonly<Record<string, string>> {
+  return capacitorMajor === '9'
+    ? Object.freeze({ ...notificationsGameDependencies, '@capacitor/local-notifications': '9.0.0' })
+    : notificationsGameDependencies;
+}
+
+/**
  * The `firebase` range the starter's `@capacitor-firebase/messaging` version
  * declares as its peer (its web fallback imports the SDK). A game that keeps
  * its own `firebase` must be in it before the starter adds the plugin; the

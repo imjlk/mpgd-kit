@@ -1053,6 +1053,99 @@ export const iosSceneDelegateColdStartSwift: readonly string[] = [
   '    }',
 ];
 
+/**
+ * A Capacitor 9 iOS project whose SwiftUI `App` owns the window but whose
+ * scene delegate, carried over from Capacitor 8 (`npx cap migrate` keeps one
+ * with code of its own), still creates a window or takes URL delivery.
+ * Returns the step to take, or undefined when the project is not SwiftUI or
+ * the scene delegate already fits it.
+ */
+export function inspectIosSwiftUiSceneDelegate(
+  appSwift: string,
+  sceneDelegate: string,
+): string | undefined {
+  if (!swiftDeclaresSwiftUiApp(appSwift)) {
+    return undefined;
+  }
+  const code = stripSwiftCommentsAndStrings(sceneDelegate);
+  const createsWindow = /\bUIWindow\s*\(/u.test(code);
+  const takesUrls = /\bopenURLContexts\b|\bcontinue\s+userActivity\b/u.test(code);
+  if (!createsWindow && !takesUrls) {
+    return undefined;
+  }
+  return 'ios/App/App/SceneDelegate.swift still '
+    + [createsWindow ? 'creates its own window' : undefined,
+      takesUrls ? 'handles URL contexts or user activities' : undefined]
+      .filter((part) => part !== undefined).join(' and ')
+    + ', but the SwiftUI App owns the window from Capacitor 9: remove the window setup and the '
+    + 'URL handlers (App.swift routes them), or move the native folders aside and rerun '
+    + 'mpgd target init capacitor to regenerate the project.';
+}
+
+/** Replaces Capacitor 9's "deliberately empty" comment once the class forwards the tap. */
+const iosSwiftUiSceneDelegateComment: readonly string[] = [
+  '// SwiftUI owns the window. This scene delegate only replays a notification tap',
+  '// that launched the app (added by mpgd target init capacitor --providers',
+  '// notifications). Do not implement scene(_:openURLContexts:) here: it would take',
+  "// URL delivery away from App.swift's .onOpenURL.",
+];
+
+/**
+ * The cold-start forwarding for Capacitor 9's SwiftUI entry point, whose
+ * generated `SceneDelegate` is empty: SwiftUI owns the window, so the scene
+ * delegate gains `scene(_:willConnectTo:options:)` and finds the bridge in
+ * the scene's view controllers rather than in its own window.
+ */
+export const iosSwiftUiSceneDelegateColdStartSwift: readonly string[] = [
+  '    private weak var connectedScene: UIWindowScene?',
+  '',
+  '    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {',
+  '        connectedScene = scene as? UIWindowScene',
+  '        // A killed-app tap is only in connectionOptions.notificationResponse,',
+  '        // and @capacitor/ios 9 does not read it.',
+  '        forwardColdStartNotification(connectionOptions.notificationResponse)',
+  '    }',
+  '',
+  '    /// Replays a cold-start notification response once plugins have registered',
+  "    /// with Capacitor's notification router, which happens before",
+  '    /// `capacitorViewDidAppear`.',
+  '    private func forwardColdStartNotification(_ response: UNNotificationResponse?) {',
+  '        guard let response else { return }',
+  '        var token: NSObjectProtocol?',
+  '        token = NotificationCenter.default.addObserver(',
+  '            forName: .capacitorViewDidAppear,',
+  '            object: nil,',
+  '            queue: .main',
+  '        ) { _ in',
+  '            if let token {',
+  '                NotificationCenter.default.removeObserver(token)',
+  '            }',
+  '            self.deliverColdStartNotification(response)',
+  '        }',
+  '    }',
+  '',
+  '    private func deliverColdStartNotification(_ response: UNNotificationResponse) {',
+  '        let center = UNUserNotificationCenter.current()',
+  '        if let delegate = center.delegate {',
+  '            delegate.userNotificationCenter?(center, didReceive: response, withCompletionHandler: {})',
+  '            return',
+  '        }',
+  '        var controllers = connectedScene?.windows.compactMap(\\.rootViewController) ?? []',
+  '        while let controller = controllers.popLast() {',
+  '            if let bridgeController = controller as? CAPBridgeViewController,',
+  '               let bridge = bridgeController.bridge {',
+  '                bridge.notificationRouter.userNotificationCenter(',
+  '                    center,',
+  '                    didReceive: response,',
+  '                    withCompletionHandler: {}',
+  '                )',
+  '                return',
+  '            }',
+  '            controllers.append(contentsOf: controller.children)',
+  '        }',
+  '    }',
+];
+
 /** Whether the shell's package.json installs the Firebase messaging plugin (`--providers notifications`). */
 export function shellUsesFirebaseMessaging(shellPackage: unknown): boolean {
   if (!isRecord(shellPackage)) {
@@ -1253,6 +1346,9 @@ export function applyIosSceneDelegateColdStartForwarding(source: string): string
   const proxyCalls = [...code.matchAll(
     /SceneDelegateProxy\s*\.\s*shared\s*\.\s*scene\s*\(\s*scene\s*,\s*willConnectTo\s*:\s*session\s*,\s*options\s*:\s*connectionOptions\s*\)/gu,
   )];
+  if (proxyCalls.length === 0) {
+    return applySwiftUiSceneDelegateColdStartForwarding(source, code);
+  }
   const capacitorImport = /^import[ \t]+Capacitor[ \t]*(?=\r?$)/mu.exec(code);
   if (proxyCalls.length !== 1 || capacitorImport === null
     || /\bforwardColdStartNotification\b|\bdeliverColdStartNotification\b/u.test(code)) {
@@ -1280,6 +1376,62 @@ export function applyIosSceneDelegateColdStartForwarding(source: string): string
   }
   const importEnd = capacitorImport.index + capacitorImport[0].length;
   return `${withCall.slice(0, importEnd)}${newline}import UserNotifications${withCall.slice(importEnd)}`;
+}
+
+/**
+ * Capacitor 9's generated `SceneDelegate` is an empty class under a SwiftUI
+ * `App`. It gains `iosSwiftUiSceneDelegateColdStartSwift` and the imports it
+ * needs; a scene delegate that already connects scenes itself, or has other
+ * members, is left to the game.
+ */
+function applySwiftUiSceneDelegateColdStartForwarding(source: string, code: string): string | undefined {
+  if (/\bwillConnectTo\b|\bforwardColdStartNotification\b|\bdeliverColdStartNotification\b/u.test(
+    code,
+  )) {
+    return undefined;
+  }
+  const close = findSwiftClassClose(code, 'SceneDelegate', 'UIWindowSceneDelegate');
+  if (close === undefined) {
+    return undefined;
+  }
+  const open = code.lastIndexOf('{', close);
+  if (code.slice(open + 1, close).trim() !== '') {
+    return undefined;
+  }
+  const uiKitImport = /^import[ \t]+UIKit[ \t]*(?=\r?$)/mu.exec(code);
+  if (uiKitImport === null) {
+    return undefined;
+  }
+  const newline = source.includes('\r\n') ? '\r\n' : '\n';
+  // The template's comment says the class is deliberately empty; once it
+  // forwards the tap, that comment is replaced with one that says why.
+  const declaration = [...code.slice(0, open).matchAll(/\bclass\s+SceneDelegate\b/gu)].at(
+    -1,
+  )?.index;
+  if (declaration === undefined) {
+    return undefined;
+  }
+  const lineStart = source.lastIndexOf('\n', declaration) + 1;
+  const commentLines = source.slice(0, lineStart).split(/\r?\n/u);
+  commentLines.pop();
+  let commentStart = lineStart;
+  while (commentLines.length > 0 && /^\/\/(?!\/)/u.test(commentLines.at(-1) ?? '')) {
+    const line = commentLines.pop() ?? '';
+    commentStart -= line.length + newline.length;
+  }
+  const templateComment = source.slice(commentStart, lineStart);
+  const header = /Deliberately empty/u.test(templateComment)
+    ? iosSwiftUiSceneDelegateComment.map((line) => `${line}${newline}`).join('')
+    : templateComment;
+  const body = `{${newline}${iosSwiftUiSceneDelegateColdStartSwift.join(newline)}${newline}}`;
+  const withMethods = `${source.slice(0, commentStart)}${header}${
+    source.slice(lineStart, open)}${body}${source.slice(close + 1)}`;
+  const imports = ['Capacitor', 'UserNotifications']
+    .filter((module) => !new RegExp(`^import[ \\t]+${module}[ \\t]*(?=\\r?$)`, 'mu').test(code))
+    .map((module) => `${newline}import ${module}`)
+    .join('');
+  const importEnd = uiKitImport.index + uiKitImport[0].length;
+  return `${withMethods.slice(0, importEnd)}${imports}${withMethods.slice(importEnd)}`;
 }
 
 /** The App target's Release `CODE_SIGN_ENTITLEMENTS`, without quotes, or undefined. */
@@ -1399,6 +1551,20 @@ export const iosPushColdStartStep = 'copy forwardColdStartNotification and '
   + 'UserNotifications, and call forwardColdStartNotification(connectionOptions.notificationResponse) '
   + 'right after SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)';
 
+/** The same step for Capacitor 9's SwiftUI layout, whose scene delegate has no window. */
+export const iosSwiftUiPushColdStartStep = 'give SceneDelegate a '
+  + 'scene(_:willConnectTo:options:) that keeps the UIWindowScene and calls '
+  + 'forwardColdStartNotification(connectionOptions.notificationResponse), with the '
+  + 'forwardColdStartNotification and deliverColdStartNotification that mpgd target init capacitor '
+  + '--providers notifications writes into a new Capacitor 9 project, and import Capacitor and '
+  + 'UserNotifications; do not create a window or handle URLs there (App.swift does)';
+
+/** A SwiftUI `@main` App with a window group: Capacitor 9's iOS entry point. */
+export function swiftDeclaresSwiftUiApp(source: string): boolean {
+  const code = stripSwiftCommentsAndStrings(source);
+  return /@main\b/u.test(code) && /\bWindowGroup\b/u.test(code);
+}
+
 /**
  * What a shell with `@capacitor-firebase/messaging` still lacks on iOS: the
  * `aps-environment` entitlement on the App target's Release configuration,
@@ -1436,7 +1602,9 @@ export function inspectIosPushWiring(input: IosPushWiringInput): readonly Native
       message: 'The shell installs @capacitor-firebase/messaging, but its iOS SceneDelegate does '
         + 'not forward connectionOptions.notificationResponse, so a tap on a notification while '
         + "the app is not running opens the game without the notification's route: "
-        + `${iosPushColdStartStep}${guide}`,
+        + `${input.swiftSources.some(swiftDeclaresSwiftUiApp)
+          ? iosSwiftUiPushColdStartStep
+          : iosPushColdStartStep}${guide}`,
     });
   }
   return issues;

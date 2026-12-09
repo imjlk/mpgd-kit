@@ -15,6 +15,7 @@ import {
 import {
   applyNotificationsStarter,
   notificationsGameDependencies,
+  notificationsGameDependenciesFor,
   notificationsMessagingFirebaseRange,
   readGameCreateProviders,
   type NotificationsStarterFile,
@@ -174,6 +175,13 @@ for (const [name, version] of Object.entries(notificationsGameDependencies)) {
   assert.equal(manifest.dependencies[name], version);
 }
 assert.equal(manifest.dependencies['@capacitor/push-notifications'], undefined);
+// A Capacitor 9 shell gets the 9.x local-notifications plugin (its peer is
+// Capacitor 9 only); the messaging 8.x line installs on both majors.
+assert.equal(notificationsGameDependenciesFor('8'), notificationsGameDependencies);
+assert.deepEqual(notificationsGameDependenciesFor('9'), {
+  ...notificationsGameDependencies,
+  '@capacitor/local-notifications': '9.0.0',
+});
 assert.deepEqual(Object.keys(manifest.dependencies), Object.keys(manifest.dependencies).sort());
 const devvitManifest = JSON.parse(byPath(phaser, 'apps/target-devvit/package.json')) as {
   readonly dependencies: Record<string, string>;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -34,6 +35,18 @@ try {
     'dir',
   );
 
+  // A linked Capacitor plugin with a Swift package gets private files in the
+  // stage, so the stage's cap sync cannot rewrite the source's manifest.
+  const pluginRoot = path.join(root, 'node_modules/.pnpm/plugin');
+  mkdirSync(pluginRoot, { recursive: true });
+  writeFileSync(path.join(pluginRoot, 'package.json'), '{"capacitor":{"ios":{"src":"ios"}}}');
+  writeFileSync(path.join(pluginRoot, 'Package.swift'), 'source-manifest');
+  symlinkSync(
+    '../../../../node_modules/.pnpm/plugin',
+    path.join(shell, 'node_modules/@example/plugin'),
+    'dir',
+  );
+
   const first = createNativeShellStage({ shellApp: shell, webDir: web });
   const second = createNativeShellStage({ shellApp: shell, webDir: web });
   try {
@@ -43,6 +56,15 @@ try {
     assert.equal(
       existsSync(path.join(first.shellApp, 'node_modules/@example/example/package.json')),
       true,
+    );
+    const stagedPlugin = path.join(first.shellApp, 'node_modules/@example/plugin');
+    assert.equal(lstatSync(stagedPlugin).isSymbolicLink(), false);
+    writeFileSync(path.join(stagedPlugin, 'Package.swift'), 'staged-manifest');
+    assert.equal(readFileSync(path.join(pluginRoot, 'Package.swift'), 'utf8'), 'source-manifest');
+    assert.equal(
+      lstatSync(path.join(first.shellApp, 'node_modules/@example/example')).isSymbolicLink(),
+      true,
+      'a package that is not a Capacitor Swift plugin stays linked',
     );
     writeFileSync(path.join(first.webDir, 'index.html'), 'android-target');
     writeFileSync(path.join(second.webDir, 'index.html'), 'ios-target');
@@ -70,12 +92,66 @@ try {
       }),
     /inside/u,
   );
+  // Capacitor 9's SPM link to the app's @capacitor/ios is left to the stage's
+  // own cap sync; a link elsewhere under ios/ is still refused.
+  mkdirSync(path.join(shell, 'ios/App/CapApp-SPM/symlinks'), { recursive: true });
+  writeFileSync(path.join(shell, 'ios/App/CapApp-SPM/Package.swift'), 'spm');
+  symlinkSync(
+    '../../../../node_modules/@example/example',
+    path.join(shell, 'ios/App/CapApp-SPM/symlinks/capacitor-ios'),
+    'dir',
+  );
+  const spmStage = createNativeShellStage({ shellApp: shell, webDir: web });
+  try {
+    assert.equal(
+      existsSync(path.join(spmStage.shellApp, 'ios/App/CapApp-SPM/Package.swift')),
+      true,
+    );
+    assert.equal(
+      existsSync(path.join(spmStage.shellApp, 'ios/App/CapApp-SPM/symlinks/capacitor-ios')),
+      false,
+    );
+  } finally {
+    spmStage.dispose();
+  }
+  symlinkSync(
+    '../../../node_modules/@example/example',
+    path.join(shell, 'ios/App/CapApp-SPM/capacitor-ios'),
+    'dir',
+  );
+  assert.throws(
+    () => createNativeShellStage({ shellApp: shell, webDir: web }),
+    /symlink is unsupported in mutable project inputs: ios\/App\/CapApp-SPM\/capacitor-ios/u,
+  );
+  rmSync(path.join(shell, 'ios/App/CapApp-SPM/capacitor-ios'));
   mkdirSync(path.join(shell, 'android/app/src/main'), { recursive: true });
   symlinkSync(path.join(shell, 'android/app'), path.join(shell, 'android/app/src/main/res'), 'dir');
   assert.throws(
     () => createNativeShellStage({ shellApp: shell, webDir: web }),
     /symlink is unsupported/u,
   );
+  // A shell whose node_modules is itself a link keeps the shared directory
+  // untouched while the stage privatizes its plugins.
+  const linkedShell = path.join(root, 'apps/linked-shell');
+  const sharedModules = path.join(root, 'shared-modules');
+  mkdirSync(path.join(linkedShell, 'www'), { recursive: true });
+  mkdirSync(path.join(sharedModules, '@example'), { recursive: true });
+  symlinkSync(pluginRoot, path.join(sharedModules, '@example/plugin'), 'dir');
+  symlinkSync(sharedModules, path.join(linkedShell, 'node_modules'), 'dir');
+  const linkedStage = createNativeShellStage({
+    shellApp: linkedShell,
+    webDir: path.join(linkedShell, 'www'),
+  });
+  try {
+    const stagedPlugin = path.join(linkedStage.shellApp, 'node_modules/@example/plugin');
+    assert.equal(lstatSync(stagedPlugin).isSymbolicLink(), false);
+    writeFileSync(path.join(stagedPlugin, 'Package.swift'), 'staged-manifest');
+    assert.equal(lstatSync(path.join(sharedModules, '@example/plugin')).isSymbolicLink(), true);
+    assert.equal(readFileSync(path.join(pluginRoot, 'Package.swift'), 'utf8'), 'source-manifest');
+  } finally {
+    linkedStage.dispose();
+  }
+  assert.equal(existsSync(path.join(sharedModules, '@example/plugin')), true);
   console.info('Native shell staging isolation passed.');
 } finally {
   rmSync(root, { recursive: true, force: true });

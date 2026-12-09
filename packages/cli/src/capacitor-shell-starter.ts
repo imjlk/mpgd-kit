@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -25,7 +26,7 @@ import {
   notificationsCapacitorSupportFiles,
   notificationsCapacitorTemplateSupportFiles,
   notificationsCapacitorTemplateSupportImporters,
-  notificationsGameDependencies,
+  notificationsGameDependenciesFor,
   notificationsMessagingFirebaseRange,
   notificationsMessagingPlugin,
   notificationsProviderId,
@@ -51,6 +52,7 @@ import {
   applyIosProjectPushEntitlements,
   applyIosSceneDelegateColdStartForwarding,
   inspectIosPushWiring,
+  inspectIosSwiftUiSceneDelegate,
   iosAppPrivacyManifestFile,
   iosAppPrivacyManifestXml,
   iosPushEntitlementsFile,
@@ -98,6 +100,21 @@ const javaKeywords = new Set(`
   synchronized this throw throws transient try void volatile while true false null record sealed
   permits var yield
 `.trim().split(/\s+/u));
+
+/** Capacitor majors whose `cap add` templates the shell patches understand. */
+const supportedCapacitorMajors: readonly string[] = ['8', '9'];
+
+/**
+ * Passed to every pnpm command on the shell. From Capacitor 9, `cap sync`
+ * rewrites each plugin's Package.swift inside node_modules. A global virtual
+ * store, or files hard-linked from pnpm's content store, would carry that
+ * edit to every project on the machine. pnpm 11 may reinstall before running
+ * a script, so the flags go on the `cap` commands as well as on the install.
+ */
+const shellLocalStoreFlags: readonly string[] = [
+  '--config.enable-global-virtual-store=false',
+  '--config.package-import-method=clone-or-copy',
+];
 
 interface PlannedFile {
   readonly path: string;
@@ -302,8 +319,25 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     || !/^\d+\.\d+\.\d+$/u.test(appVersion)) {
     throw new Error('Capacitor shell requires exact @capacitor/core and @capacitor/app versions.');
   }
-  if (!capacitorVersion.startsWith('8.') || !appVersion.startsWith('8.')) {
-    throw new Error('Capacitor shell requires Capacitor 8.x for core and app.');
+  const capacitorMajor = capacitorVersion.split('.')[0] ?? '';
+  if (!supportedCapacitorMajors.includes(capacitorMajor)
+    || appVersion.split('.')[0] !== capacitorMajor) {
+    throw new Error(
+      'Capacitor shell requires Capacitor 8.x or 9.x, with @capacitor/app on the same major as @capacitor/core.',
+    );
+  }
+  const existingShellPackageFile = path.join(gameRoot, shellPath, 'package.json');
+  const existingShellManifestDependencies = existsSync(existingShellPackageFile)
+    ? readJsonObject(existingShellPackageFile).dependencies
+    : undefined;
+  const existingShellDeclaresAdMob = isRecord(existingShellManifestDependencies)
+    && existingShellManifestDependencies['@capacitor-community/admob'] !== undefined;
+  if (capacitorMajor === '9'
+    && (gameDependencies['@capacitor-community/admob'] !== undefined || existingShellDeclaresAdMob)) {
+    throw new Error(
+      'The game or its shell declares @capacitor-community/admob, which the kit supports only on '
+        + 'Capacitor 8 (its 8.x line peers on Capacitor 8). Keep this game on Capacitor 8.',
+    );
   }
   const adapterFile = path.join(gameRoot, 'node_modules/@mpgd/adapter-capacitor/package.json');
   if (!existsSync(adapterFile)) {
@@ -442,6 +476,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
         templateRoot: input.templateRoot,
         displayName: input.displayName,
         gameDependencies,
+        capacitorMajor,
         existingShellPackage: packageContent,
         plannedGateways: storeGatewayFiles,
         warnings,
@@ -498,6 +533,10 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
         }
       }
     }
+  }
+  const sceneDelegateWarning = readIosSwiftUiSceneDelegateWarning(gameRoot);
+  if (sceneDelegateWarning !== undefined) {
+    warnings.push(`${shellPath}/ios is game-owned and not rewritten: ${sceneDelegateWarning}`);
   }
   if (notifications !== undefined) {
     // The starter exposes notifications on both platforms; the provider still
@@ -903,6 +942,48 @@ export interface CapacitorShellCommandRunner {
   run(command: string, args: readonly string[], cwd: string): void;
 }
 
+/**
+ * Gives each Capacitor plugin in the shell a Package.swift of its own before
+ * `cap add` or `cap sync` runs. From Capacitor 9 the sync rewrites that file,
+ * and a shell installed earlier with hard links keeps sharing it with pnpm's
+ * content store (a later install with another import method reports "Already
+ * up to date" and leaves the link), so the edit would reach other projects.
+ */
+export function detachSharedPluginManifests(shellDirectory: string): void {
+  const nodeModules = path.join(shellDirectory, 'node_modules');
+  if (!existsSync(nodeModules)) {
+    return;
+  }
+  const entries = readdirSync(nodeModules).flatMap((name) =>
+    name.startsWith('@') && statSync(path.join(nodeModules, name)).isDirectory()
+      ? readdirSync(path.join(nodeModules, name)).map((scoped) => path.join(name, scoped))
+      : [name],
+  );
+  for (const entry of entries) {
+    const manifest = path.join(nodeModules, entry, 'Package.swift');
+    const packageFile = path.join(nodeModules, entry, 'package.json');
+    if (!existsSync(manifest) || !existsSync(packageFile)) {
+      continue;
+    }
+    let metadata: unknown;
+    try {
+      metadata = JSON.parse(readFileSync(packageFile, 'utf8'));
+    } catch {
+      continue;
+    }
+    if (typeof metadata !== 'object' || metadata === null
+      || typeof (metadata as { readonly capacitor?: unknown }).capacitor !== 'object') {
+      continue;
+    }
+    const file = realpathSync(manifest);
+    if (statSync(file).nlink > 1) {
+      const contents = readFileSync(file);
+      unlinkSync(file);
+      writeFileSync(file, contents);
+    }
+  }
+}
+
 /** Materialize only missing native projects after the non-destructive plan is applied. */
 export function materializeCapacitorShellStarter(
   plan: CapacitorShellStarterPlan,
@@ -920,13 +1001,26 @@ export function materializeCapacitorShellStarter(
     // allowBuilds entry can review a dependency build script here and pnpm 11
     // fails on any (firebase brings two when the shell resolves it). The
     // shell's packages need none: Gradle and Xcode build the native code.
-    ['--dir', shellPath, 'install', '--ignore-workspace', '--ignore-scripts', '--no-frozen-lockfile'],
+    [
+      '--dir',
+      shellPath,
+      'install',
+      '--ignore-workspace',
+      '--ignore-scripts',
+      '--no-frozen-lockfile',
+      ...shellLocalStoreFlags,
+    ],
     plan.gameRoot,
   );
+  detachSharedPluginManifests(path.join(plan.gameRoot, shellPath));
   for (const platform of plan.nativePlatformsToAdd) {
     const generatedNow = !existsSync(path.join(plan.gameRoot, shellPath, platform));
     if (generatedNow) {
-      runner.run('pnpm', ['--dir', shellPath, 'cap', 'add', platform], plan.gameRoot);
+      runner.run(
+        'pnpm',
+        ['--dir', shellPath, ...shellLocalStoreFlags, 'cap', 'add', platform],
+        plan.gameRoot,
+      );
     }
     const manifest = readJsonObject(path.join(plan.gameRoot, shellPath, 'mpgd.native-shell.json'));
     if (platform === 'android' && generatedNow) {
@@ -974,7 +1068,11 @@ export function materializeCapacitorShellStarter(
       && !plan.nativePlatformsToAdd.includes(platform)
       && existsSync(path.join(plan.gameRoot, shellPath, platform))
     ) {
-      runner.run('pnpm', ['--dir', shellPath, 'cap', 'sync', platform], plan.gameRoot);
+      runner.run(
+        'pnpm',
+        ['--dir', shellPath, ...shellLocalStoreFlags, 'cap', 'sync', platform],
+        plan.gameRoot,
+      );
     }
   }
   const afterInstall = planCapacitorShellStarter(plan.input);
@@ -1223,6 +1321,20 @@ export function materializeIosPushWiring(gameRoot: string): void {
 export function iosPushWiringWarnings(gameRoot: string): readonly string[] {
   return (readIosPushWiringIssues(gameRoot) ?? []).map((issue) =>
     `${shellPath}/ios is game-owned and not rewritten: ${issue.message}`);
+}
+
+/** The Capacitor 9 scene delegate step for an existing iOS project, if it needs one. */
+function readIosSwiftUiSceneDelegateWarning(gameRoot: string): string | undefined {
+  const appDirectory = safeDestination(gameRoot, `${shellPath}/ios/App/App`);
+  const appFile = path.join(appDirectory, 'App.swift');
+  const sceneFile = path.join(appDirectory, 'SceneDelegate.swift');
+  if (![appFile, sceneFile].every((file) => existsSync(file) && lstatSync(file).isFile())) {
+    return undefined;
+  }
+  return inspectIosSwiftUiSceneDelegate(
+    readFileSync(appFile, 'utf8'),
+    readFileSync(sceneFile, 'utf8'),
+  );
 }
 
 /** What the shell's iOS project lacks for push, or undefined when it has no project yet. */
@@ -2829,7 +2941,16 @@ function runCommand(command: string, args: readonly string[], cwd: string): void
   const result = spawnSync(resolvedCommand, [...args], {
     cwd,
     stdio: 'inherit',
-    env: process.env,
+    // pnpm 12 lets the environment override the flag, so set both.
+    env: shellLocalStoreFlags.every((flag) => args.includes(flag))
+      ? {
+        ...process.env,
+        pnpm_config_enable_global_virtual_store: 'false',
+        PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE: 'false',
+        pnpm_config_package_import_method: 'clone-or-copy',
+        PNPM_CONFIG_PACKAGE_IMPORT_METHOD: 'clone-or-copy',
+      }
+      : process.env,
     shell: process.platform === 'win32',
     timeout: 600_000,
   });
@@ -2873,7 +2994,11 @@ function assertCompatibleExistingPackage(
       );
     }
     if (dependencies[name] !== version) {
-      throw new Error(`Existing shell ${name} differs; refusing to rewrite dependencies.`);
+      throw new Error(
+        `Existing shell ${name} is ${String(dependencies[name])} but the game uses ${version}; `
+          + "refusing to rewrite dependencies. Pin the shell package to the game's exact versions "
+          + '(npx cap migrate writes ^ ranges) before rerunning.',
+      );
     }
   }
   const scripts = requireObject(value.scripts, 'existing shell scripts');
@@ -2883,7 +3008,11 @@ function assertCompatibleExistingPackage(
   const devDependencies = requireObject(value.devDependencies, 'existing shell dev dependencies');
   if (devDependencies['@capacitor/cli'] !== capacitorVersion
     || devDependencies.typescript !== typescriptVersion) {
-    throw new Error('Existing shell must include the pinned Capacitor CLI and TypeScript.');
+    throw new Error(
+      `Existing shell must pin @capacitor/cli ${capacitorVersion} and typescript `
+        + `${typescriptVersion}; it has ${String(devDependencies['@capacitor/cli'])} and `
+        + `${String(devDependencies.typescript)}.`,
+    );
   }
 }
 
@@ -3575,11 +3704,13 @@ function planNotificationsProvider(input: {
   readonly templateRoot: string | undefined;
   readonly displayName: string;
   readonly gameDependencies: Readonly<Record<string, unknown>>;
+  readonly capacitorMajor: string;
   readonly existingShellPackage: string | undefined;
   readonly plannedGateways: readonly PlannedFile[];
   readonly warnings: string[];
 }): PlannedNotificationsProvider {
   const { gameRoot, gameDependencies, warnings } = input;
+  const starterDependencies = notificationsGameDependenciesFor(input.capacitorMajor);
   const shellDependencies = input.existingShellPackage === undefined
     ? {}
     : requireObject(
@@ -3613,7 +3744,7 @@ function planNotificationsProvider(input: {
           + 'initializing the shell.',
       );
     }
-    const version = notificationsGameDependencies[name];
+    const version = starterDependencies[name];
     if (version === undefined) {
       throw new Error(`No starter version is known for ${name}.`);
     }
@@ -3728,7 +3859,7 @@ function planNotificationsProvider(input: {
     }
   }
   const gamePackages = Object.fromEntries(
-    Object.keys(notificationsGameDependencies).map((name) => [name, versionOf(name).version]),
+    Object.keys(starterDependencies).map((name) => [name, versionOf(name).version]),
   );
 
   const register = 'register createStarterCapacitorNotifications (src/platform/capacitorNotifications.ts) '

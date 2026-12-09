@@ -53,6 +53,7 @@ import {
 } from './monetization-catalog-env';
 import { beginNativeBuildAttempt } from './native-build-attempt';
 import { executeNativeTargetBuild } from './native-build-execution';
+import { nativeShellLocalStoreEnvironment, nativeShellLocalStoreFlags } from './native-build-stage';
 import { resolveNativeCommandLaunch } from './native-command-launcher';
 import { nativeReleaseDelivery, resolveNativeBuildPlan } from './native-build-mode';
 import { nativeInspectionEnvironment } from './native-inspection-environment';
@@ -701,6 +702,34 @@ function copyIosSyncSwiftPackage(
     targetPath(`${releaseArtifact}/node_modules/${packageName}`),
   );
   rewriteIosSyncSwiftPackagePath(releaseArtifact, packageName, swiftPackageName);
+  vendorIosSyncCapacitorSource(releaseArtifact, packageName);
+}
+
+/**
+ * From Capacitor 9, `cap sync` builds Capacitor from the app's own
+ * `@capacitor/ios` through `App/CapApp-SPM/symlinks/capacitor-ios`, and points
+ * each plugin's Package.swift there. The export gets a copy of that source in
+ * place of the link, and the vendored plugin's reference is rebased onto it.
+ */
+function vendorIosSyncCapacitorSource(releaseArtifact: string, packageName: string): void {
+  const capacitorSource = targetPath(`${releaseArtifact}/App/CapApp-SPM/symlinks/capacitor-ios`);
+  if (!existsSync(capacitorSource)) {
+    return;
+  }
+  if (lstatSync(capacitorSource).isSymbolicLink()) {
+    const resolvedSource = realpathSync(capacitorSource);
+    rmSync(capacitorSource);
+    replaceDirectoryWithoutNodeModules(resolvedSource, capacitorSource);
+  }
+  const vendoredPackage = targetPath(`${releaseArtifact}/node_modules/${packageName}`);
+  const packageFile = join(vendoredPackage, 'Package.swift');
+  const contents = readFileSync(packageFile, 'utf8');
+  const marker = /(\.package\(\s*name:\s*"capacitor-ios",\s*path:\s*")[^"]*(")/u;
+  if (!marker.test(contents)) {
+    return;
+  }
+  const rebased = relative(vendoredPackage, capacitorSource).split(/[\\/]+/u).join('/');
+  writeFileSync(packageFile, contents.replace(marker, `$1${rebased}$2`));
 }
 
 function rewriteIosSyncSwiftPackagePath(
@@ -769,7 +798,11 @@ function ensureCapacitorPlatform(
   commandEnv: NodeJS.ProcessEnv,
 ): void {
   if (!existsSync(`${shellApp}/${platform}`)) {
-    run('pnpm', ['--dir', shellApp, 'cap', 'add', platform], commandEnv);
+    run(
+      'pnpm',
+      ['--dir', shellApp, ...nativeShellLocalStoreFlags, 'cap', 'add', platform],
+      nativeShellLocalStoreEnvironment(commandEnv),
+    );
   }
 }
 

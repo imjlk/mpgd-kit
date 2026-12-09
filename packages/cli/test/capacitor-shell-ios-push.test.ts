@@ -1,17 +1,31 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { iosPushWiringWarnings, materializeIosPushWiring } from '../src/capacitor-shell-starter.js';
+import {
+  detachSharedPluginManifests,
+  iosPushWiringWarnings,
+  materializeIosPushWiring,
+} from '../src/capacitor-shell-starter.js';
 import {
   applyIosAppDelegatePushForwarding,
   applyIosProjectPushEntitlements,
   applyIosSceneDelegateColdStartForwarding,
   inspectIosFirebaseConfig,
   inspectIosPushWiring,
+  inspectIosSwiftUiSceneDelegate,
   iosAppBundlesResource,
   iosAppDelegatePushForwardingSwift,
   iosPushEntitlementsFile,
@@ -22,6 +36,7 @@ import {
   resolveIosEntitlementsSetting,
   shellUsesFirebaseMessaging,
   stripSwiftCommentsAndStrings,
+  swiftDeclaresSwiftUiApp,
   swiftForwardsColdStartNotification,
   swiftForwardsPushToken,
 } from '../src/native-shell-store-policy.js';
@@ -227,6 +242,84 @@ try {
     )?.includes('forwardColdStartNotification(connectionOptions.notificationResponse)'),
     true,
     'a comment that names the response is not the forwarding',
+  );
+
+  // Capacitor 9's SwiftUI entry point generates an empty scene delegate
+  // (@capacitor/cli 9.1.1 ios-spm-template, copied word for word).
+  const swiftUiSceneDelegate = [
+    'import UIKit',
+    '',
+    '// Deliberately empty. SwiftUI owns the window, and a scene delegate that implements',
+    "// scene(_:openURLContexts:) would take URL delivery away from App.swift's .onOpenURL.",
+    '// This exists so per-scene UIKit APIs that SwiftUI does not surface have somewhere to go.',
+    'class SceneDelegate: UIResponder, UIWindowSceneDelegate {}',
+    '',
+  ].join('\n');
+  const swiftUiPatched = applyIosSceneDelegateColdStartForwarding(swiftUiSceneDelegate);
+  assert.ok(swiftUiPatched !== undefined, "Capacitor 9's scene delegate takes the forwarding");
+  assert.equal(swiftForwardsColdStartNotification(swiftUiPatched), true);
+  assert.match(swiftUiPatched, /^import UIKit\nimport Capacitor\nimport UserNotifications\n/u);
+  assert.doesNotMatch(swiftUiPatched, /Deliberately empty/u, 'the template comment is replaced');
+  assert.match(swiftUiPatched, /openURLContexts:\) here/u);
+  assert.doesNotMatch(
+    stripSwiftCommentsAndStrings(swiftUiPatched),
+    /openURLContexts|SceneDelegateProxy/u,
+    'URL delivery stays with App.swift',
+  );
+  assert.match(
+    swiftUiPatched,
+    /func scene\(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene\.ConnectionOptions\) \{\n {8}connectedScene = scene as\? UIWindowScene\n/u,
+  );
+  assert.equal(
+    applyIosSceneDelegateColdStartForwarding(swiftUiPatched),
+    swiftUiPatched,
+    'the patched SwiftUI scene delegate is kept',
+  );
+  assert.equal(
+    applyIosSceneDelegateColdStartForwarding(crlf(swiftUiSceneDelegate)),
+    crlf(swiftUiPatched),
+    'CRLF sources keep their line endings',
+  );
+  assert.equal(
+    applyIosSceneDelegateColdStartForwarding(
+      swiftUiSceneDelegate.replace('{}', '{\n    var window: UIWindow?\n}'),
+    ),
+    undefined,
+    'a SwiftUI scene delegate with members of its own is left to the game',
+  );
+
+  // A Capacitor 8 scene delegate kept in a Capacitor 9 SwiftUI project.
+  const swiftUiApp = [
+    'import SwiftUI',
+    'import Capacitor',
+    '',
+    '@main',
+    'struct CapacitorApp: App {',
+    '    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate',
+    '',
+    '    var body: some Scene {',
+    '        WindowGroup {',
+    '            CapacitorView()',
+    '                .onOpenURL { url in',
+    '                    SceneDelegateProxy.shared.handle(openURL: url)',
+    '                }',
+    '        }',
+    '    }',
+    '}',
+    '',
+  ].join('\n');
+  assert.match(
+    inspectIosSwiftUiSceneDelegate(swiftUiApp, referenceSceneDelegate) ?? '',
+    /creates its own window and handles URL contexts/u,
+  );
+  assert.equal(swiftDeclaresSwiftUiApp(swiftUiApp), true);
+  assert.equal(swiftDeclaresSwiftUiApp(referenceSceneDelegate), false);
+  assert.equal(inspectIosSwiftUiSceneDelegate(swiftUiApp, swiftUiPatched), undefined);
+  assert.equal(inspectIosSwiftUiSceneDelegate(swiftUiApp, swiftUiSceneDelegate), undefined);
+  assert.equal(
+    inspectIosSwiftUiSceneDelegate('// @main WindowGroup\n', referenceSceneDelegate),
+    undefined,
+    'a UIKit (Capacitor 8) project keeps its scene delegate',
   );
   assert.equal(swiftForwardsColdStartNotification(capacitorSceneDelegate), false);
   assert.equal(swiftForwardsColdStartNotification(referenceSceneDelegate), true);
@@ -623,6 +716,36 @@ try {
   console.info('iOS push wiring for generated Capacitor shells passed.');
 } finally {
   for (const root of roots) {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+// A plugin manifest hard-linked from a content store gets a file of its own
+// before Capacitor 9's sync rewrites it.
+{
+  const root = mkdtempSync(path.join(tmpdir(), 'mpgd-detach-manifest-'));
+  try {
+    const store = path.join(root, 'store-Package.swift');
+    writeFileSync(store, 'shared-manifest');
+    const plugin = path.join(root, 'shell/node_modules/@example/plugin');
+    const other = path.join(root, 'shell/node_modules/other');
+    mkdirSync(plugin, { recursive: true });
+    mkdirSync(other, { recursive: true });
+    writeFileSync(path.join(plugin, 'package.json'), '{"capacitor":{"ios":{"src":"ios"}}}');
+    linkSync(store, path.join(plugin, 'Package.swift'));
+    writeFileSync(path.join(other, 'package.json'), '{}');
+    linkSync(store, path.join(other, 'Package.swift'));
+    detachSharedPluginManifests(path.join(root, 'shell'));
+    assert.equal(statSync(path.join(plugin, 'Package.swift')).nlink, 1);
+    assert.equal(readFileSync(path.join(plugin, 'Package.swift'), 'utf8'), 'shared-manifest');
+    writeFileSync(path.join(plugin, 'Package.swift'), 'synced-manifest');
+    assert.equal(readFileSync(store, 'utf8'), 'shared-manifest');
+    assert.equal(
+      statSync(store).nlink,
+      2,
+      'a package that is not a Capacitor plugin keeps its link',
+    );
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
