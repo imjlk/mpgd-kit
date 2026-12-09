@@ -130,6 +130,28 @@ try {
     () => createNativeShellStage({ shellApp: shell, webDir: web }),
     /symlink is unsupported/u,
   );
+  // A shell whose node_modules is itself a link keeps the shared directory
+  // untouched while the stage privatizes its plugins.
+  const linkedShell = path.join(root, 'apps/linked-shell');
+  const sharedModules = path.join(root, 'shared-modules');
+  mkdirSync(path.join(linkedShell, 'www'), { recursive: true });
+  mkdirSync(path.join(sharedModules, '@example'), { recursive: true });
+  symlinkSync(pluginRoot, path.join(sharedModules, '@example/plugin'), 'dir');
+  symlinkSync(sharedModules, path.join(linkedShell, 'node_modules'), 'dir');
+  const linkedStage = createNativeShellStage({
+    shellApp: linkedShell,
+    webDir: path.join(linkedShell, 'www'),
+  });
+  try {
+    const stagedPlugin = path.join(linkedStage.shellApp, 'node_modules/@example/plugin');
+    assert.equal(lstatSync(stagedPlugin).isSymbolicLink(), false);
+    writeFileSync(path.join(stagedPlugin, 'Package.swift'), 'staged-manifest');
+    assert.equal(lstatSync(path.join(sharedModules, '@example/plugin')).isSymbolicLink(), true);
+    assert.equal(readFileSync(path.join(pluginRoot, 'Package.swift'), 'utf8'), 'source-manifest');
+  } finally {
+    linkedStage.dispose();
+  }
+  assert.equal(existsSync(path.join(sharedModules, '@example/plugin')), true);
   console.info('Native shell staging isolation passed.');
 } finally {
   rmSync(root, { recursive: true, force: true });

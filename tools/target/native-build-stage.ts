@@ -3,10 +3,12 @@ import {
   cpSync,
   existsSync,
   lstatSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
 } from 'node:fs';
 import path from 'node:path';
 
@@ -138,6 +140,9 @@ function privatizeCapacitorPluginPackages(stage: string): void {
   if (!existsSync(nodeModules)) {
     return;
   }
+  if (lstatSync(nodeModules).isSymbolicLink()) {
+    mirrorLinkedNodeModules(nodeModules);
+  }
   const entries = readdirSync(nodeModules).flatMap((name) =>
     name.startsWith('@') && lstatSync(path.join(nodeModules, name)).isDirectory()
       ? readdirSync(path.join(nodeModules, name)).map((scoped) => path.join(name, scoped))
@@ -163,6 +168,28 @@ function privatizeCapacitorPluginPackages(stage: string): void {
       dereference: true,
       filter: (source) => !path.relative(target, source).split(path.sep).includes('node_modules'),
     });
+  }
+}
+
+/**
+ * A shell whose node_modules is itself a link would share it with the stage.
+ * The stage gets a directory of links to the same entries instead, so that
+ * replacing a plugin there leaves the shared directory alone.
+ */
+function mirrorLinkedNodeModules(nodeModules: string): void {
+  const shared = realpathSync(nodeModules);
+  rmSync(nodeModules);
+  mkdirSync(nodeModules);
+  for (const name of readdirSync(shared)) {
+    const source = path.join(shared, name);
+    if (name.startsWith('@') && lstatSync(source).isDirectory()) {
+      mkdirSync(path.join(nodeModules, name));
+      for (const scoped of readdirSync(source)) {
+        symlinkSync(path.join(source, scoped), path.join(nodeModules, name, scoped));
+      }
+    } else {
+      symlinkSync(source, path.join(nodeModules, name));
+    }
   }
 }
 
