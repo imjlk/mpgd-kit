@@ -55,7 +55,6 @@
     "test": "vitest run && node test/package-import.mjs && node test/native-http-runtime.mjs"
   },
   "dependencies": {
-    "@capacitor/app": "8.1.2",
     "@mpgd/bridge": "workspace:*",
     "@mpgd/capacitor-game-services": "workspace:*",
     "@mpgd/game-services": "workspace:*",
@@ -66,6 +65,7 @@
     "@capacitor-community/admob": "^8.1.0",
     "@capacitor-firebase/crashlytics": "^8.5.2",
     "@capacitor-firebase/messaging": "^8.5.2",
+    "@capacitor/app": "^8.1.2 || ^9.0.0",
     "@capacitor/core": "^8.5.1 || ^9.0.0",
     "@capacitor/local-notifications": "^8.3.1 || ^9.0.0",
     "@capawesome/capacitor-app-review": "^8.1.0"
@@ -91,6 +91,7 @@
     "@capacitor-community/admob": "8.5.1",
     "@capacitor-firebase/crashlytics": "8.7.0",
     "@capacitor-firebase/messaging": "8.7.0",
+    "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.3",
     "@capacitor/local-notifications": "8.3.1",
     "@capawesome/capacitor-app-review": "8.1.0",

@@ -172,9 +172,6 @@ importers:
 
   adapters/capacitor:
     dependencies:
-      '@capacitor/app':
-        specifier: 8.1.2
-        version: 8.1.2(@capacitor/core@8.6.3)
       '@mpgd/bridge':
         specifier: workspace:*
         version: link:../../packages/bridge
@@ -200,6 +197,9 @@ importers:
       '@capacitor-firebase/messaging':
         specifier: 8.7.0
         version: 8.7.0(@capacitor/core@8.6.3)
+      '@capacitor/app':
+        specifier: 8.1.2
+        version: 8.1.2(@capacitor/core@8.6.3)
       '@capacitor/core':
         specifier: 8.6.3
         version: 8.6.3
