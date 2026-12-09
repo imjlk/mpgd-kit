@@ -326,10 +326,17 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
       'Capacitor shell requires Capacitor 8.x or 9.x, with @capacitor/app on the same major as @capacitor/core.',
     );
   }
-  if (capacitorMajor === '9' && gameDependencies['@capacitor-community/admob'] !== undefined) {
+  const existingShellPackageFile = path.join(gameRoot, shellPath, 'package.json');
+  const existingShellManifestDependencies = existsSync(existingShellPackageFile)
+    ? readJsonObject(existingShellPackageFile).dependencies
+    : undefined;
+  const existingShellDeclaresAdMob = isRecord(existingShellManifestDependencies)
+    && existingShellManifestDependencies['@capacitor-community/admob'] !== undefined;
+  if (capacitorMajor === '9'
+    && (gameDependencies['@capacitor-community/admob'] !== undefined || existingShellDeclaresAdMob)) {
     throw new Error(
-      'The game declares @capacitor-community/admob, which the kit supports only on Capacitor 8 '
-        + '(its 8.x line peers on Capacitor 8). Keep this game on Capacitor 8.',
+      'The game or its shell declares @capacitor-community/admob, which the kit supports only on '
+        + 'Capacitor 8 (its 8.x line peers on Capacitor 8). Keep this game on Capacitor 8.',
     );
   }
   const adapterFile = path.join(gameRoot, 'node_modules/@mpgd/adapter-capacitor/package.json');
@@ -958,7 +965,12 @@ export function detachSharedPluginManifests(shellDirectory: string): void {
     if (!existsSync(manifest) || !existsSync(packageFile)) {
       continue;
     }
-    const metadata: unknown = JSON.parse(readFileSync(packageFile, 'utf8'));
+    let metadata: unknown;
+    try {
+      metadata = JSON.parse(readFileSync(packageFile, 'utf8'));
+    } catch {
+      continue;
+    }
     if (typeof metadata !== 'object' || metadata === null
       || typeof (metadata as { readonly capacitor?: unknown }).capacitor !== 'object') {
       continue;
