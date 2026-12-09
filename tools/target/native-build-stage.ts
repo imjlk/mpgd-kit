@@ -12,13 +12,17 @@ import path from 'node:path';
 
 /**
  * Passed to pnpm commands on a native shell or its stage. From Capacitor 9,
- * `cap sync` rewrites each plugin's Package.swift inside node_modules; with a
- * global virtual store, a reinstall pnpm runs before the script would put
- * those files in the store every project on the machine shares.
+ * `cap sync` rewrites each plugin's Package.swift inside node_modules. A
+ * global virtual store, or files hard-linked from pnpm's content store, would
+ * carry that edit to every project on the machine; a reinstall pnpm runs
+ * before the script must not bring either back.
  */
-export const nativeShellLocalStoreFlag = '--config.enable-global-virtual-store=false';
+export const nativeShellLocalStoreFlags: readonly string[] = [
+  '--config.enable-global-virtual-store=false',
+  '--config.package-import-method=clone-or-copy',
+];
 
-/** The environment for those commands: pnpm 12 lets it override the flag. */
+/** The environment for those commands: pnpm 12 lets it override the flags. */
 export function nativeShellLocalStoreEnvironment(
   environment: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
@@ -26,6 +30,8 @@ export function nativeShellLocalStoreEnvironment(
     ...environment,
     pnpm_config_enable_global_virtual_store: 'false',
     PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE: 'false',
+    pnpm_config_package_import_method: 'clone-or-copy',
+    PNPM_CONFIG_PACKAGE_IMPORT_METHOD: 'clone-or-copy',
   };
 }
 

@@ -423,9 +423,9 @@ try {
   });
   assert.deepEqual(commands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false',
-    'pnpm --dir apps/mobile-capacitor --config.enable-global-virtual-store=false cap add android',
-    'pnpm --dir apps/mobile-capacitor --config.enable-global-virtual-store=false cap add ios',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy',
+    'pnpm --dir apps/mobile-capacitor --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy cap add android',
+    'pnpm --dir apps/mobile-capacitor --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy cap add ios',
   ]);
   const cli = path.join(root, 'apps/mobile-capacitor/node_modules/.bin/cap');
   assert.equal(existsSync(cli), true);
@@ -561,7 +561,7 @@ try {
   });
   assert.deepEqual(retryCommands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy',
   ]);
   const completeRetryCommands: string[] = [];
   materializeCapacitorShellStarter(planCapacitorShellStarter(options), {
@@ -571,7 +571,7 @@ try {
   });
   assert.deepEqual(completeRetryCommands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy',
   ]);
   writeFileSync(path.join(root, 'apps/mobile-capacitor/ios/CustomViewController.swift'), 'custom');
   const withNativeProjects = planCapacitorShellStarter(options);
@@ -1909,8 +1909,8 @@ try {
   });
   assert.deepEqual(providerCommands, [
     'pnpm install --no-frozen-lockfile',
-    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false',
-    'pnpm --dir apps/mobile-capacitor --config.enable-global-virtual-store=false cap sync android',
+    'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy',
+    'pnpm --dir apps/mobile-capacitor --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy cap sync android',
   ]);
   assert.equal(
     (readJson('package.json').dependencies as Record<string, string>)['@mpgd/capacitor-play-billing'],

@@ -105,12 +105,15 @@ const supportedCapacitorMajors: readonly string[] = ['8', '9'];
 
 /**
  * Passed to every pnpm command on the shell. From Capacitor 9, `cap sync`
- * rewrites each plugin's Package.swift inside node_modules, and a global
- * virtual store would share those files with every project on the machine.
- * pnpm 11 may reinstall before running a script, so the flag goes on the
- * `cap` commands as well as on the install.
+ * rewrites each plugin's Package.swift inside node_modules. A global virtual
+ * store, or files hard-linked from pnpm's content store, would carry that
+ * edit to every project on the machine. pnpm 11 may reinstall before running
+ * a script, so the flags go on the `cap` commands as well as on the install.
  */
-const shellLocalStoreFlag = '--config.enable-global-virtual-store=false';
+const shellLocalStoreFlags: readonly string[] = [
+  '--config.enable-global-virtual-store=false',
+  '--config.package-import-method=clone-or-copy',
+];
 
 interface PlannedFile {
   readonly path: string;
@@ -955,7 +958,7 @@ export function materializeCapacitorShellStarter(
       '--ignore-workspace',
       '--ignore-scripts',
       '--no-frozen-lockfile',
-      shellLocalStoreFlag,
+      ...shellLocalStoreFlags,
     ],
     plan.gameRoot,
   );
@@ -964,7 +967,7 @@ export function materializeCapacitorShellStarter(
     if (generatedNow) {
       runner.run(
         'pnpm',
-        ['--dir', shellPath, shellLocalStoreFlag, 'cap', 'add', platform],
+        ['--dir', shellPath, ...shellLocalStoreFlags, 'cap', 'add', platform],
         plan.gameRoot,
       );
     }
@@ -1016,7 +1019,7 @@ export function materializeCapacitorShellStarter(
     ) {
       runner.run(
         'pnpm',
-        ['--dir', shellPath, shellLocalStoreFlag, 'cap', 'sync', platform],
+        ['--dir', shellPath, ...shellLocalStoreFlags, 'cap', 'sync', platform],
         plan.gameRoot,
       );
     }
@@ -2888,9 +2891,14 @@ function runCommand(command: string, args: readonly string[], cwd: string): void
     cwd,
     stdio: 'inherit',
     // pnpm 12 lets the environment override the flag, so set both.
-    env: args.includes(shellLocalStoreFlag)
-      ? { ...process.env, pnpm_config_enable_global_virtual_store: 'false',
-        PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE: 'false' }
+    env: shellLocalStoreFlags.every((flag) => args.includes(flag))
+      ? {
+        ...process.env,
+        pnpm_config_enable_global_virtual_store: 'false',
+        PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE: 'false',
+        pnpm_config_package_import_method: 'clone-or-copy',
+        PNPM_CONFIG_PACKAGE_IMPORT_METHOD: 'clone-or-copy',
+      }
       : process.env,
     shell: process.platform === 'win32',
     timeout: 600_000,

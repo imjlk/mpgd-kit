@@ -17,7 +17,7 @@ import { androidBundleFileName, type NativeBuildPlan } from './native-build-mode
 import {
   createNativeShellStage,
   nativeShellLocalStoreEnvironment,
-  nativeShellLocalStoreFlag,
+  nativeShellLocalStoreFlags,
 } from './native-build-stage';
 import { applyCapacitorShellCsp } from './native-shell-csp';
 import {
@@ -126,7 +126,7 @@ export async function executeNativeTargetBuild(
     runNativeSyncWithIdentityCheck({ ...identityInput, shellApp: stage.shellApp }, () => {
       input.run(
         'pnpm',
-        ['--dir', stage.shellApp, nativeShellLocalStoreFlag, 'cap', 'sync', platform],
+        ['--dir', stage.shellApp, ...nativeShellLocalStoreFlags, 'cap', 'sync', platform],
         nativeShellLocalStoreEnvironment(environment),
       );
     });

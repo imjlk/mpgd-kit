@@ -120,20 +120,23 @@ With pnpm's global virtual store enabled, packages in `node_modules` are links
 into a store shared by every project on the machine. Capacitor 9's `cap sync`
 edits plugin files in `node_modules`, so it would change those shared copies.
 
-- The initializer installs the shell and runs its `cap` commands with the
-  global virtual store turned off.
+- pnpm can also hard-link package files from its content store, which every
+  project shares in the same way. The initializer installs the shell and runs
+  its `cap` commands with the global virtual store off and with copy-on-write
+  or copied package files (`packageImportMethod: clone-or-copy`).
 - Target builds run `cap sync` on a staged copy of the shell, which gets its
   own copy of each Capacitor plugin.
 - A game whose workspace includes the shell links the shell's packages on
-  every root `pnpm install` too. Turn the store off for the game in its
+  every root `pnpm install` too. Set both for the game in its
   `pnpm-workspace.yaml`:
 
   ```yaml
   enableGlobalVirtualStore: false
+  packageImportMethod: clone-or-copy
   ```
 
 - If you install the shell yourself, pass the same setting:
 
   ```bash
-  pnpm --dir apps/mobile-capacitor install --ignore-workspace --config.enable-global-virtual-store=false
+  pnpm --dir apps/mobile-capacitor install --ignore-workspace --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy
   ```
