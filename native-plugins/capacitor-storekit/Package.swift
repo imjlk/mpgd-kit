@@ -16,8 +16,8 @@ let bridge = Target.target(
 
 let package = Package(
     name: "MpgdCapacitorStoreKit",
-    // Declare iOS once: from Capacitor 9, `cap sync` raises only the first
-    // `.iOS(...)` it finds to the iOS 16 floor of its source package.
+    // Declare the iOS platform once: from Capacitor 9, `cap sync` raises only
+    // the first iOS platform entry it finds to its iOS 16 floor.
     platforms: [.iOS(.v15)] + (bridgeTestsOnly ? [.macOS(.v14)] : []),
     products: bridgeTestsOnly ? [] : [
         .library(name: "MpgdCapacitorStoreKit", targets: ["MpgdCapacitorStoreKit"]),
