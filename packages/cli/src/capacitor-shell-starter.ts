@@ -51,6 +51,7 @@ import {
   applyIosProjectPushEntitlements,
   applyIosSceneDelegateColdStartForwarding,
   inspectIosPushWiring,
+  inspectIosSwiftUiSceneDelegate,
   iosAppPrivacyManifestFile,
   iosAppPrivacyManifestXml,
   iosPushEntitlementsFile,
@@ -506,6 +507,10 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
         }
       }
     }
+  }
+  const sceneDelegateWarning = readIosSwiftUiSceneDelegateWarning(gameRoot);
+  if (sceneDelegateWarning !== undefined) {
+    warnings.push(`${shellPath}/ios is game-owned and not rewritten: ${sceneDelegateWarning}`);
   }
   if (notifications !== undefined) {
     // The starter exposes notifications on both platforms; the provider still
@@ -1242,6 +1247,20 @@ export function materializeIosPushWiring(gameRoot: string): void {
 export function iosPushWiringWarnings(gameRoot: string): readonly string[] {
   return (readIosPushWiringIssues(gameRoot) ?? []).map((issue) =>
     `${shellPath}/ios is game-owned and not rewritten: ${issue.message}`);
+}
+
+/** The Capacitor 9 scene delegate step for an existing iOS project, if it needs one. */
+function readIosSwiftUiSceneDelegateWarning(gameRoot: string): string | undefined {
+  const appDirectory = safeDestination(gameRoot, `${shellPath}/ios/App/App`);
+  const appFile = path.join(appDirectory, 'App.swift');
+  const sceneFile = path.join(appDirectory, 'SceneDelegate.swift');
+  if (![appFile, sceneFile].every((file) => existsSync(file) && lstatSync(file).isFile())) {
+    return undefined;
+  }
+  return inspectIosSwiftUiSceneDelegate(
+    readFileSync(appFile, 'utf8'),
+    readFileSync(sceneFile, 'utf8'),
+  );
 }
 
 /** What the shell's iOS project lacks for push, or undefined when it has no project yet. */
@@ -2892,7 +2911,11 @@ function assertCompatibleExistingPackage(
       );
     }
     if (dependencies[name] !== version) {
-      throw new Error(`Existing shell ${name} differs; refusing to rewrite dependencies.`);
+      throw new Error(
+        `Existing shell ${name} is ${String(dependencies[name])} but the game uses ${version}; `
+          + "refusing to rewrite dependencies. Pin the shell package to the game's exact versions "
+          + '(npx cap migrate writes ^ ranges) before rerunning.',
+      );
     }
   }
   const scripts = requireObject(value.scripts, 'existing shell scripts');
@@ -2902,7 +2925,11 @@ function assertCompatibleExistingPackage(
   const devDependencies = requireObject(value.devDependencies, 'existing shell dev dependencies');
   if (devDependencies['@capacitor/cli'] !== capacitorVersion
     || devDependencies.typescript !== typescriptVersion) {
-    throw new Error('Existing shell must include the pinned Capacitor CLI and TypeScript.');
+    throw new Error(
+      `Existing shell must pin @capacitor/cli ${capacitorVersion} and typescript `
+        + `${typescriptVersion}; it has ${String(devDependencies['@capacitor/cli'])} and `
+        + `${String(devDependencies.typescript)}.`,
+    );
   }
 }
 

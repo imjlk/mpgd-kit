@@ -12,6 +12,7 @@ import {
   applyIosSceneDelegateColdStartForwarding,
   inspectIosFirebaseConfig,
   inspectIosPushWiring,
+  inspectIosSwiftUiSceneDelegate,
   iosAppBundlesResource,
   iosAppDelegatePushForwardingSwift,
   iosPushEntitlementsFile,
@@ -271,6 +272,38 @@ try {
     ),
     undefined,
     'a SwiftUI scene delegate with members of its own is left to the game',
+  );
+
+  // A Capacitor 8 scene delegate kept in a Capacitor 9 SwiftUI project.
+  const swiftUiApp = [
+    'import SwiftUI',
+    'import Capacitor',
+    '',
+    '@main',
+    'struct CapacitorApp: App {',
+    '    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate',
+    '',
+    '    var body: some Scene {',
+    '        WindowGroup {',
+    '            CapacitorView()',
+    '                .onOpenURL { url in',
+    '                    SceneDelegateProxy.shared.handle(openURL: url)',
+    '                }',
+    '        }',
+    '    }',
+    '}',
+    '',
+  ].join('\n');
+  assert.match(
+    inspectIosSwiftUiSceneDelegate(swiftUiApp, referenceSceneDelegate) ?? '',
+    /creates its own window and handles URL contexts/u,
+  );
+  assert.equal(inspectIosSwiftUiSceneDelegate(swiftUiApp, swiftUiPatched), undefined);
+  assert.equal(inspectIosSwiftUiSceneDelegate(swiftUiApp, swiftUiSceneDelegate), undefined);
+  assert.equal(
+    inspectIosSwiftUiSceneDelegate('// @main WindowGroup\n', referenceSceneDelegate),
+    undefined,
+    'a UIKit (Capacitor 8) project keeps its scene delegate',
   );
   assert.equal(swiftForwardsColdStartNotification(capacitorSceneDelegate), false);
   assert.equal(swiftForwardsColdStartNotification(referenceSceneDelegate), true);

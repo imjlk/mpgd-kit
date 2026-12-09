@@ -70,6 +70,35 @@ try {
       }),
     /inside/u,
   );
+  // Capacitor 9's SPM link to the app's @capacitor/ios is left to the stage's
+  // own cap sync; a link elsewhere under ios/ is still refused.
+  mkdirSync(path.join(shell, 'ios/App/CapApp-SPM/symlinks'), { recursive: true });
+  writeFileSync(path.join(shell, 'ios/App/CapApp-SPM/Package.swift'), 'spm');
+  symlinkSync(
+    '../../../../node_modules/@example/example',
+    path.join(shell, 'ios/App/CapApp-SPM/symlinks/capacitor-ios'),
+    'dir',
+  );
+  const spmStage = createNativeShellStage({ shellApp: shell, webDir: web });
+  try {
+    assert.equal(
+      existsSync(path.join(spmStage.shellApp, 'ios/App/CapApp-SPM/Package.swift')),
+      true,
+    );
+    assert.equal(existsSync(path.join(spmStage.shellApp, 'ios/App/CapApp-SPM/symlinks')), false);
+  } finally {
+    spmStage.dispose();
+  }
+  symlinkSync(
+    '../../../node_modules/@example/example',
+    path.join(shell, 'ios/App/CapApp-SPM/capacitor-ios'),
+    'dir',
+  );
+  assert.throws(
+    () => createNativeShellStage({ shellApp: shell, webDir: web }),
+    /symlink is unsupported in mutable project inputs: ios\/App\/CapApp-SPM\/capacitor-ios/u,
+  );
+  rmSync(path.join(shell, 'ios/App/CapApp-SPM/capacitor-ios'));
   mkdirSync(path.join(shell, 'android/app/src/main'), { recursive: true });
   symlinkSync(path.join(shell, 'android/app'), path.join(shell, 'android/app/src/main/res'), 'dir');
   assert.throws(

@@ -60,6 +60,11 @@ export function createNativeShellStage(input: {
           ['.gradle', 'DerivedData', 'Pods', 'build'].includes(segment))) {
           return false;
         }
+        // From Capacitor 9, `cap sync` links the app's own @capacitor/ios here
+        // for Swift Package Manager. The stage's own sync recreates the link.
+        if (isCapacitorSpmSymlinkDirectory(segments)) {
+          return false;
+        }
         if (relative !== '' && lstatSync(source).isSymbolicLink()
           && segments[0] !== 'node_modules') {
           throw new Error(`Native shell symlink is unsupported in mutable project inputs: ${relative}.`);
@@ -78,4 +83,11 @@ export function createNativeShellStage(input: {
     rmSync(stage, { recursive: true, force: true });
     throw error;
   }
+}
+
+const capacitorSpmSymlinkDirectory = ['ios', 'App', 'CapApp-SPM', 'symlinks'];
+
+function isCapacitorSpmSymlinkDirectory(segments: readonly string[]): boolean {
+  return segments.length >= capacitorSpmSymlinkDirectory.length
+    && capacitorSpmSymlinkDirectory.every((segment, index) => segments[index] === segment);
 }

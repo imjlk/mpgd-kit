@@ -1059,6 +1059,36 @@ export const iosSceneDelegateColdStartSwift: readonly string[] = [
  * delegate gains `scene(_:willConnectTo:options:)` and finds the bridge in
  * the scene's view controllers rather than in its own window.
  */
+/**
+ * A Capacitor 9 iOS project whose SwiftUI `App` owns the window but whose
+ * scene delegate, carried over from Capacitor 8 (`npx cap migrate` keeps one
+ * with code of its own), still creates a window or takes URL delivery.
+ * Returns the step to take, or undefined when the project is not SwiftUI or
+ * the scene delegate already fits it.
+ */
+export function inspectIosSwiftUiSceneDelegate(
+  appSwift: string,
+  sceneDelegate: string,
+): string | undefined {
+  const app = stripSwiftCommentsAndStrings(appSwift);
+  if (!/@main\b/u.test(app) || !/\bWindowGroup\b/u.test(app)) {
+    return undefined;
+  }
+  const code = stripSwiftCommentsAndStrings(sceneDelegate);
+  const createsWindow = /\bUIWindow\s*\(/u.test(code);
+  const takesUrls = /\bopenURLContexts\b|\bcontinue\s+userActivity\b/u.test(code);
+  if (!createsWindow && !takesUrls) {
+    return undefined;
+  }
+  return 'ios/App/App/SceneDelegate.swift still '
+    + [createsWindow ? 'creates its own window' : undefined,
+      takesUrls ? 'handles URL contexts or user activities' : undefined]
+      .filter((part) => part !== undefined).join(' and ')
+    + ', but the SwiftUI App owns the window from Capacitor 9: remove the window setup and the '
+    + 'URL handlers (App.swift routes them), or move the native folders aside and rerun '
+    + 'mpgd target init capacitor to regenerate the project.';
+}
+
 /** Replaces Capacitor 9's "deliberately empty" comment once the class forwards the tap. */
 const iosSwiftUiSceneDelegateComment: readonly string[] = [
   '// SwiftUI owns the window. This scene delegate only replays a notification tap',
