@@ -17,11 +17,11 @@ device receives a push: run the steps below on real devices before release.
 The game-owned shell (`apps/mobile-capacitor` in the game) needs:
 
 - `@capacitor-firebase/messaging` 8.x: remote notifications through FCM, on
-  Android and iOS.
-- `@capacitor/local-notifications` 8.x: local reminders, the permission read
-  (it reflects the system setting on Android 12 and lower, where the
-  messaging plugin answers `granted` regardless), and the advertising
-  opt-out action.
+  Android and iOS. Its 8.x line also installs in a Capacitor 9 shell.
+- `@capacitor/local-notifications` 8.x, or 9.x in a Capacitor 9 shell: local
+  reminders, the permission read (it reflects the system setting on Android 12
+  and lower, where the messaging plugin answers `granted` regardless), and the
+  advertising opt-out action.
 
 `mpgd target init capacitor --providers notifications` installs both into the
 shell at the game's versions, declares them and `firebase` (which the

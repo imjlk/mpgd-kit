@@ -51,7 +51,7 @@
     "@mpgd/bridge": "workspace:*"
   },
   "peerDependencies": {
-    "@capacitor/core": "^8.5.1"
+    "@capacitor/core": "^8.5.1 || ^9.0.0"
   },
   "devDependencies": {
     "@capacitor/core": "8.6.3",

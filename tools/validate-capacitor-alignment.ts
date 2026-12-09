@@ -5,6 +5,10 @@ import { manifest, object, parseObject } from './validation/json.js';
 
 const shellVersion = '8.6.3';
 const pluginMinimum = '8.5.1';
+// Published plugins and the adapter accept Capacitor 8 from pluginMinimum and
+// Capacitor 9, while the reference shell and game template stay on shellVersion.
+const pluginPeer = `^${pluginMinimum} || ^9.0.0`;
+const pluginSwiftRange = `"${pluginMinimum}"..<"10.0.0"`;
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const readJson = (path: string) => manifest(read(path), path);
 
@@ -28,7 +32,7 @@ assert.equal(
   undefined,
   'The host must supply Capacitor core',
 );
-assert.equal(plugin.peerDependencies['@capacitor/core'], `^${pluginMinimum}`);
+assert.equal(plugin.peerDependencies['@capacitor/core'], pluginPeer);
 assert.equal(plugin.devDependencies['@capacitor/core'], shellVersion);
 const adapter = readJson('adapters/capacitor/package.json');
 assert.equal(
@@ -50,7 +54,7 @@ for (const name of ['capacitor-play-billing', 'capacitor-storekit']) {
   );
   assert.equal(
     storePlugin.peerDependencies['@capacitor/core'],
-    `^${pluginMinimum}`,
+    pluginPeer,
     `${name}: Capacitor peer range`,
   );
   assert.equal(
@@ -70,17 +74,21 @@ assert.ok(
   shellSwift.includes(`.package(url: "${swiftPackageUrl}", exact: "${shellVersion}")`),
   'The generated iOS shell must pin the same Capacitor version',
 );
-const storeKitSwift = read('native-plugins/capacitor-storekit/Package.swift');
-assert.ok(
-  storeKitSwift.includes(`.package(url: "${swiftPackageUrl}", exact: "${shellVersion}")`)
-    || storeKitSwift.includes(`.package(url: "${swiftPackageUrl}", from: "${pluginMinimum}")`),
-  'The StoreKit plugin must resolve the same Capacitor 8 line as the shell',
-);
-const pluginSwift = read('native-plugins/capacitor-game-services/Package.swift');
-assert.ok(
-  pluginSwift.includes(`.package(url: "${swiftPackageUrl}", from: "${pluginMinimum}")`),
-  'The native plugin must support the same Capacitor 8 range as its npm peer',
-);
+for (const name of ['capacitor-game-services', 'capacitor-storekit']) {
+  const pluginSwift = read(`native-plugins/${name}/Package.swift`);
+  assert.ok(
+    pluginSwift.includes(`.package(url: "${swiftPackageUrl}", ${pluginSwiftRange})`),
+    `${name}: the Swift package must accept the same Capacitor 8 and 9 range as its npm peer`,
+  );
+  // From Capacitor 9, `cap sync` raises only the first `.iOS(...)` in a
+  // plugin manifest to its iOS 16 floor; a second declaration stays lower and
+  // fails the app build.
+  assert.equal(
+    pluginSwift.match(/\.iOS\(\s*(?:\.v\d+|"[\d.]+")\s*\)/g)?.length,
+    1,
+    `${name}: declare the iOS platform exactly once in Package.swift`,
+  );
+}
 
 const resolved = parseObject(
   read(

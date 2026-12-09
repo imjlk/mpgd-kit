@@ -1,7 +1,7 @@
 # @mpgd/capacitor-play-billing
 
-Android-only, opt-in Google Play one-time purchase collection for Capacitor 8.
-The Kotlin native module runs on the [OpenIAP](https://github.com/hyodotdev/openiap)
+Android-only, opt-in Google Play one-time purchase collection for Capacitor 8
+and 9. The Kotlin native module runs on the [OpenIAP](https://github.com/hyodotdev/openiap)
 Google core (`io.github.hyochan.openiap:openiap-google` 4.4.1, which brings
 Google Play Billing Library 9.1.0). It queries product details, launches a
 purchase, listens for purchase updates, and requeries currently owned,
