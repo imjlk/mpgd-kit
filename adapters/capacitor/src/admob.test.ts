@@ -417,14 +417,14 @@ describe('Capacitor AdMob rewarded provider', () => {
 
   // Plugin 8.3.2+ settles an unrewarded or failed show by rejecting the show
   // promise just before it emits Dismissed or FailedToShow.
-  function rejectingShow(fake: ReturnType<typeof createSdk>, code: string) {
+  function rejectingShow(fake: ReturnType<typeof createSdk>, code: string | undefined, then: 'dismissed' | 'failed' | 'none') {
     fake.show.mockImplementation(() => new Promise((_resolve, reject) => {
       setTimeout(() => {
-        reject(Object.assign(new Error(code), { code }));
-        if (code === 'REWARDED_AD_CANCELLED') {
+        reject(Object.assign(new Error(code ?? 'No ad prepared'), code === undefined ? {} : { code }));
+        if (then === 'dismissed') {
           setTimeout(() => fake.emit(RewardAdPluginEvents.Dismissed), 0);
-        } else if (code !== 'REWARDED_AD_ALREADY_SHOWING') {
-          setTimeout(() => fake.emit(RewardAdPluginEvents.FailedToShow, { code: 0, message: code }), 0);
+        } else if (then === 'failed') {
+          setTimeout(() => fake.emit(RewardAdPluginEvents.FailedToShow, { code: 0, message: 'failed' }), 0);
         }
       }, 10);
     }));
@@ -435,7 +435,7 @@ describe('Capacitor AdMob rewarded provider', () => {
 
   it('reports an early close that the plugin rejects as REWARDED_AD_CANCELLED as a closed show', async () => {
     const fake = createSdk();
-    rejectingShow(fake, 'REWARDED_AD_CANCELLED');
+    rejectingShow(fake, 'REWARDED_AD_CANCELLED', 'dismissed');
     const provider = createCapacitorAdMobRewardedProvider({ sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1' });
     await provider.requestConsent();
     const events: AdPresentationEvent[] = [];
@@ -457,7 +457,7 @@ describe('Capacitor AdMob rewarded provider', () => {
 
   it('reports a presentation failure that the plugin rejects first as a no-start', async () => {
     const fake = createSdk();
-    rejectingShow(fake, 'REWARDED_AD_SHOW_FAILED');
+    rejectingShow(fake, 'REWARDED_AD_SHOW_FAILED', 'failed');
     const provider = createCapacitorAdMobRewardedProvider({ sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1' });
     await provider.requestConsent();
     vi.useFakeTimers();
@@ -472,7 +472,7 @@ describe('Capacitor AdMob rewarded provider', () => {
 
   it('keeps a show rejection with no native close pending after the grace window', async () => {
     const fake = createSdk();
-    rejectingShow(fake, 'REWARDED_AD_ALREADY_SHOWING');
+    rejectingShow(fake, undefined, 'none');
     const provider = createCapacitorAdMobRewardedProvider({ sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1' });
     await provider.requestConsent();
     const events: AdPresentationEvent[] = [];
@@ -490,6 +490,20 @@ describe('Capacitor AdMob rewarded provider', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(events.map((event) => event.type)).toEqual(['requested', 'unknown', 'closed']);
       expect((await provider.getAvailability()).rewardedAds).toBe('available');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('does not wait for a close event when the plugin reports another ad already showing', async () => {
+    const fake = createSdk();
+    rejectingShow(fake, 'REWARDED_AD_ALREADY_SHOWING', 'none');
+    const provider = createCapacitorAdMobRewardedProvider({ sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1' });
+    await provider.requestConsent();
+    vi.useFakeTimers();
+    try {
+      const result = showOnce(provider, 'already-showing');
+      await vi.advanceTimersByTimeAsync(20);
+      expect(await result).toMatchObject({ outcome: 'pending', presentation: 'unknown', reason: 'outcome-unknown' });
+      expect((await provider.getAvailability()).rewardedAds).toBe('action-required');
     } finally { vi.useRealTimers(); }
   });
 

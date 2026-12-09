@@ -389,20 +389,34 @@ export function createCapacitorAdMobRewardedProvider(
       emit({ type: 'requested', claimEvidence: candidate });
       displayCalled = true;
       timer = setTimeout(() => { uncertainSdk.add(sdk); emit({ type: 'unknown' }); finish('timeout'); }, showTimeoutMs);
+      const unknownOutcome = () => {
+        if (!closed && !terminalSettled) {
+          uncertainSdk.add(sdk);
+          emit({
+            type: 'unknown',
+          });
+          finish('timeout');
+        }
+      };
       let showing: Promise<unknown>;
+      let invocationThrew = false;
       try {
         showing = sdk.showRewardVideoAd({ adId: loaded.adUnitId });
       } catch {
+        invocationThrew = true;
         showing = Promise.reject(new Error('AdMob show invocation failed.'));
       }
-      void showing.then((reward) => earned(reward), () => {
+      void showing.then((reward) => earned(reward), (error: unknown) => {
         // Promise rejection alone is not a native close observation. Plugin
         // 8.3.2+ rejects an unrewarded close or a failed presentation right
         // before the Dismissed/FailedToShow event, so give that event a moment.
+        // An already-showing ad's events belong to another show: do not wait.
         if (closed || terminalSettled || rejectionTimer !== undefined) { return; }
-        rejectionTimer = setTimeout(() => {
-          if (!closed && !terminalSettled) { uncertainSdk.add(sdk); emit({ type: 'unknown' }); finish('timeout'); }
-        }, showRejectionCloseGraceMs);
+        if (invocationThrew || isRecord(error) && error.code === 'REWARDED_AD_ALREADY_SHOWING') {
+          unknownOutcome();
+          return;
+        }
+        rejectionTimer = setTimeout(unknownOutcome, showRejectionCloseGraceMs);
       });
       const outcome = await terminal;
       if (outcome === 'failed') {
@@ -429,6 +443,7 @@ export function createCapacitorAdMobRewardedProvider(
       });
     } catch {
       if (displayCalled && !closed) {
+        terminalSettled = true;
         uncertainSdk.add(sdk);
         emit({ type: 'unknown' });
         return result({
