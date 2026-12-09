@@ -16,7 +16,9 @@ let bridge = Target.target(
 
 let package = Package(
     name: "MpgdCapacitorStoreKit",
-    platforms: bridgeTestsOnly ? [.iOS(.v15), .macOS(.v14)] : [.iOS(.v15)],
+    // Declare iOS once: from Capacitor 9, `cap sync` raises only the first
+    // `.iOS(...)` it finds to the iOS 16 floor of its source package.
+    platforms: [.iOS(.v15)] + (bridgeTestsOnly ? [.macOS(.v14)] : []),
     products: bridgeTestsOnly ? [] : [
         .library(name: "MpgdCapacitorStoreKit", targets: ["MpgdCapacitorStoreKit"]),
         // `cap sync ios` derives the product it links from the npm package
@@ -24,10 +26,10 @@ let package = Package(
         .library(name: "MpgdCapacitorStorekit", targets: ["MpgdCapacitorStoreKit"])
     ],
     dependencies: (bridgeTestsOnly ? [] : [
-        // The shell's generated CapApp-SPM pins Capacitor exactly. This range
-        // matches the npm peer (^8.5.1), so the plugin resolves in any
-        // Capacitor 8 shell from 8.5.1 on rather than in one patch release.
-        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "8.5.1")
+        // Matches the npm peer (^8.5.1 || ^9.0.0). A Capacitor 8 shell pins
+        // capacitor-swift-pm exactly; from Capacitor 9 `cap sync` replaces this
+        // dependency with the app's own Capacitor source package.
+        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", "8.5.1"..<"10.0.0")
     ]) + [
         // OpenIAP Apple core (StoreKit 2), pinned exactly. See
         // docs/specs/commerce/openiap-migration.md before changing it.

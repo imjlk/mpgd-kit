@@ -32,7 +32,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@capacitor/core": "^8.5.1",
+    "@capacitor/core": "^8.5.1 || ^9.0.0",
     "@mpgd/adapter-capacitor": "^0.19.0",
     "@mpgd/bridge": "^0.20.0",
     "@mpgd/platform": "^0.38.0"

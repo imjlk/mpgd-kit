@@ -10,7 +10,10 @@ let package = Package(
             targets: ["MpgdCapacitorGameServices"])
     ],
     dependencies: [
-        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "8.5.1")
+        // Matches the npm peer (^8.5.1 || ^9.0.0). A Capacitor 8 shell pins
+        // capacitor-swift-pm exactly; from Capacitor 9 `cap sync` replaces this
+        // dependency with the app's own Capacitor source package.
+        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", "8.5.1"..<"10.0.0")
     ],
     targets: [
         .target(
