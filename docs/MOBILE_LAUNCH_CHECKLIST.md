@@ -104,7 +104,7 @@ Cloudflare:
       ads are for: the AdMob provider's `audience` option tags requests for a
       child or a player under the age of consent, and personalized ads need the
       advertising ID permission and a game-owned age question
-      ([audience](../adapters/capacitor/README.md#audience-and-personalized-ads)).
+      ([audience](https://github.com/imjlk/mpgd-kit/blob/main/adapters/capacitor/README.md#audience-and-personalized-ads)).
 
 ## 3. Native shell
 
