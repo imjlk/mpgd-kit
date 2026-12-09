@@ -521,13 +521,16 @@ describe('Capacitor AdMob rewarded provider', () => {
     expect(fake.prepare.mock.calls[0]?.[0]).toMatchObject({ npa: true });
   });
 
-  it('treats an answer it cannot read as restricted', async () => {
+  it.each([
+    ['throws', (): AdMobAudience => {
+      throw new Error('storage unavailable');
+    }],
+    // An untyped game may return nothing, or a value this provider does not know.
+    ['is not an audience', (): AdMobAudience => JSON.parse('"adult"') as AdMobAudience],
+  ])('treats an answer that %s as restricted', async (_case, audience) => {
     const fake = createSdk();
     const provider = createCapacitorAdMobRewardedProvider({
-      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1',
-      audience: () => {
-        throw new Error('storage unavailable');
-      },
+      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1', audience,
     });
     expect(await provider.requestConsent()).toBe(true);
     expect(fake.sdk.initialize).toHaveBeenCalledExactlyOnceWith({

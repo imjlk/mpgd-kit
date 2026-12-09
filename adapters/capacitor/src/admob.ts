@@ -203,13 +203,15 @@ export function createCapacitorAdMobRewardedProvider(
   let consentAudience: AdMobAudience | undefined;
   let privacyOptionsRequired = false;
 
-  // A game answer that cannot be read is the restricted one, never the general.
+  // A game answer that cannot be read, or is none of the three, is the
+  // restricted one, never the general.
   const readAudience = (): AdMobAudience | undefined => {
     if (input.audience === undefined) {
       return undefined;
     }
     try {
-      return input.audience();
+      const answer: unknown = input.audience();
+      return answer === 'general' || answer === 'child' ? answer : 'under-age-of-consent';
     } catch {
       return 'under-age-of-consent';
     }
