@@ -1,5 +1,11 @@
 # @mpgd/capacitor-play-billing
 
+## 0.6.11 — 2026-12-09
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-capacitor@0.19.10
+
 ## 0.6.10 — 2026-12-09
 
 ### Changed

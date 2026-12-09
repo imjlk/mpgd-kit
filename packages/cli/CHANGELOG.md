@@ -1,5 +1,11 @@
 # @mpgd/cli
 
+## 0.75.1 — 2026-12-09
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-capacitor@0.19.10, @mpgd/capacitor-play-billing@0.6.11, @mpgd/capacitor-storekit@0.7.10
+
 ## 0.75.0 — 2026-12-09
 
 ### Changed
