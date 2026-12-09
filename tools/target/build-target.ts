@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import { loadEnv } from 'vite';
 import { assertAssetPackNativeArtifact } from '../../packages/cli/src/asset-pack-native-audit';
@@ -687,6 +687,12 @@ function copyIosSyncSwiftPackages(shellApp: string, releaseArtifact: string): vo
       continue;
     }
     const packageDirectory = resolve(dirname(shellPackageFile), packagePath);
+    // Packages Capacitor generates inside the iOS project, such as Cordova
+    // plugin sources, are already in the export.
+    const insideIosProject = relative(resolve(shellApp, 'ios'), packageDirectory);
+    if (!insideIosProject.startsWith('..') && !isAbsolute(insideIosProject)) {
+      continue;
+    }
     const manifest: unknown = JSON.parse(
       readFileSync(join(packageDirectory, 'package.json'), 'utf8'),
     );
