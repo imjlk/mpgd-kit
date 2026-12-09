@@ -109,6 +109,21 @@ const maximumCustomDataBytes = 1_024;
 const activeSdk = new WeakSet<object>();
 const uncertainSdk = new WeakSet<object>();
 const pendingLoadSdk = new WeakSet<object>();
+
+/**
+ * How an SDK's request configuration was last set. It belongs to the SDK, not
+ * to a provider: every provider over the same SDK reads and changes this one.
+ */
+interface SdkConfiguration {
+  /** One configuration at a time: each waits for the one before it. */
+  queue: Promise<void>;
+  /**
+   * The options of the last configuration that finished. `undefined` before
+   * the first, while one is in flight, and after one failed.
+   */
+  applied: string | undefined;
+}
+const sdkConfigurations = new WeakMap<object, SdkConfiguration>();
 type AdEventBody<T = AdPresentationEvent> = T extends AdPresentationEvent
   ? Omit<T, 'providerId' | 'invocationId' | 'sequence'> : never;
 
@@ -192,11 +207,6 @@ export function createCapacitorAdMobRewardedProvider(
     throw new Error('AdMob rewarded provider requires at least one ad unit.');
   }
 
-  /** One SDK configuration at a time: each waits for the one before it. */
-  let configuring: Promise<void> = Promise.resolve();
-  /** Whether the last configuration finished, and the audience it was for. */
-  let configured = false;
-  let configuredAudience: AdMobAudience | undefined;
   let consentTask: Promise<boolean> | undefined;
   let canRequestAds = false;
   /** The audience `canRequestAds` was answered for. */
@@ -234,23 +244,35 @@ export function createCapacitorAdMobRewardedProvider(
     };
   };
 
+  const sdkConfiguration = (): SdkConfiguration => {
+    let configuration = sdkConfigurations.get(sdk);
+    if (configuration === undefined) {
+      configuration = { queue: Promise.resolve(), applied: undefined };
+      sdkConfigurations.set(sdk, configuration);
+    }
+    return configuration;
+  };
+  const configurationKey = (audience: AdMobAudience | undefined): string =>
+    JSON.stringify(initializationFor(audience) ?? null);
+
   // The plugin sets the request configuration each time it is initialized, so
   // a changed audience is applied by initializing again. The calls run one
   // after another: two native calls in flight could finish in either order and
   // leave the SDK configured for the earlier audience.
   const initialize = (audience: AdMobAudience | undefined): Promise<void> => {
-    const task = configuring.catch(() => undefined).then(async () => {
-      if (configured && configuredAudience === audience) {
+    const configuration = sdkConfiguration();
+    const options = initializationFor(audience);
+    const key = configurationKey(audience);
+    const task = configuration.queue.catch(() => undefined).then(async () => {
+      if (configuration.applied === key) {
         return;
       }
       // A call that fails may still have changed the configuration.
-      configured = false;
-      const options = initializationFor(audience);
+      configuration.applied = undefined;
       await (options === undefined ? sdk.initialize() : sdk.initialize(options));
-      configured = true;
-      configuredAudience = audience;
+      configuration.applied = key;
     });
-    configuring = task;
+    configuration.queue = task;
     return task;
   };
 
@@ -276,10 +298,11 @@ export function createCapacitorAdMobRewardedProvider(
   };
   /**
    * Consent was answered for the audience the game names now, and the SDK is
-   * configured for that same audience.
+   * still configured for that same audience: another provider over the same
+   * SDK may have configured it for its own since.
    */
-  const consentReady = (): boolean => canRequestAds && configured
-    && configuredAudience === consentAudience && readAudience() === consentAudience;
+  const consentReady = (): boolean => canRequestAds && readAudience() === consentAudience
+    && sdkConfiguration().applied === configurationKey(consentAudience);
   // A caller may join a request that began for an earlier answer, or another
   // call may have configured the SDK meanwhile; ask once more for the current one.
   const requestConsent = async (): Promise<boolean> => {
@@ -626,7 +649,10 @@ export function createCapacitorAdMobRewardedProvider(
       // A consent request in flight owns the SDK configuration until it ends.
       await consentTask?.catch(() => undefined);
       canRequestAds = false;
-      await initialize(configured ? configuredAudience : readAudience());
+      // The message needs a started SDK, not another configuration of one.
+      if (sdkConfiguration().applied === undefined) {
+        await initialize(readAudience());
+      }
       try {
         await sdk.showPrivacyOptionsForm();
       } finally {

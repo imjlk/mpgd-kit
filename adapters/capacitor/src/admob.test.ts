@@ -582,6 +582,37 @@ describe('Capacitor AdMob rewarded provider', () => {
     expect(fake.sdk.requestConsentInfo).toHaveBeenLastCalledWith({ tagForUnderAgeOfConsent: true });
   });
 
+  it('asks again after another provider configured the same SDK for its own audience', async () => {
+    const fake = createSdk();
+    const child = createCapacitorAdMobRewardedProvider({
+      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1', audience: () => 'child',
+    });
+    const general = createCapacitorAdMobRewardedProvider({
+      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1', audience: () => 'general',
+    });
+    await child.requestConsent();
+    await general.requestConsent();
+    // The SDK now carries the general configuration, so the child provider has nothing to show yet.
+    expect((await child.getAvailability()).rewardedAds).toBe('action-required');
+    const refused = await child.bridge.request(bridgeRequest('ads.showRewarded', {
+      placementId: 'CONTINUE', idempotencyKey: 'operation-1',
+    }));
+    expect(refused).toMatchObject({ ok: true, data: { status: 'unavailable', rewardGranted: false } });
+    expect(fake.prepare).not.toHaveBeenCalled();
+
+    expect(await child.requestConsent()).toBe(true);
+    expect(fake.sdk.initialize).toHaveBeenLastCalledWith({
+      tagForChildDirectedTreatment: true, tagForUnderAgeOfConsent: false, maxAdContentRating: 'General',
+    });
+    expect((await general.getAvailability()).rewardedAds).toBe('action-required');
+    const result = child.bridge.request(bridgeRequest('ads.showRewarded', {
+      placementId: 'CONTINUE', idempotencyKey: 'operation-2',
+    }));
+    await settleShow(fake.emit);
+    expect(await result).toMatchObject({ ok: true, data: { status: 'completed' } });
+    expect(fake.prepare.mock.calls[0]?.[0]).toMatchObject({ npa: true });
+  });
+
   it('reports whether the privacy message must stay reachable', async () => {
     const fake = createSdk();
     const provider = createCapacitorAdMobRewardedProvider({
