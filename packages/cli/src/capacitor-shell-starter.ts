@@ -99,6 +99,9 @@ const javaKeywords = new Set(`
   permits var yield
 `.trim().split(/\s+/u));
 
+/** Capacitor majors whose `cap add` templates the shell patches understand. */
+const supportedCapacitorMajors: readonly string[] = ['8', '9'];
+
 interface PlannedFile {
   readonly path: string;
   readonly content: string;
@@ -302,8 +305,12 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     || !/^\d+\.\d+\.\d+$/u.test(appVersion)) {
     throw new Error('Capacitor shell requires exact @capacitor/core and @capacitor/app versions.');
   }
-  if (!capacitorVersion.startsWith('8.') || !appVersion.startsWith('8.')) {
-    throw new Error('Capacitor shell requires Capacitor 8.x for core and app.');
+  const capacitorMajor = capacitorVersion.split('.')[0];
+  if (!supportedCapacitorMajors.includes(capacitorMajor ?? '')
+    || appVersion.split('.')[0] !== capacitorMajor) {
+    throw new Error(
+      'Capacitor shell requires Capacitor 8.x or 9.x, with @capacitor/app on the same major as @capacitor/core.',
+    );
   }
   const adapterFile = path.join(gameRoot, 'node_modules/@mpgd/adapter-capacitor/package.json');
   if (!existsSync(adapterFile)) {
