@@ -135,6 +135,11 @@ edits plugin files in `node_modules`, so it would change those shared copies.
   packageImportMethod: clone-or-copy
   ```
 
+- A shell installed earlier with hard links keeps them: pnpm reports it is
+  up to date and does not reimport its files. The initializer gives each
+  plugin's `Package.swift` a file of its own before it runs `cap`. Before you
+  run `cap sync` yourself on such a shell, delete
+  `apps/mobile-capacitor/node_modules` and install again.
 - If you install the shell yourself, pass the same setting:
 
   ```bash

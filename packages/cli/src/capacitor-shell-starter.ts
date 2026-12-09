@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -934,6 +935,43 @@ export interface CapacitorShellCommandRunner {
   run(command: string, args: readonly string[], cwd: string): void;
 }
 
+/**
+ * Gives each Capacitor plugin in the shell a Package.swift of its own before
+ * `cap add` or `cap sync` runs. From Capacitor 9 the sync rewrites that file,
+ * and a shell installed earlier with hard links keeps sharing it with pnpm's
+ * content store (a later install with another import method reports "Already
+ * up to date" and leaves the link), so the edit would reach other projects.
+ */
+export function detachSharedPluginManifests(shellDirectory: string): void {
+  const nodeModules = path.join(shellDirectory, 'node_modules');
+  if (!existsSync(nodeModules)) {
+    return;
+  }
+  const entries = readdirSync(nodeModules).flatMap((name) =>
+    name.startsWith('@') && statSync(path.join(nodeModules, name)).isDirectory()
+      ? readdirSync(path.join(nodeModules, name)).map((scoped) => path.join(name, scoped))
+      : [name],
+  );
+  for (const entry of entries) {
+    const manifest = path.join(nodeModules, entry, 'Package.swift');
+    const packageFile = path.join(nodeModules, entry, 'package.json');
+    if (!existsSync(manifest) || !existsSync(packageFile)) {
+      continue;
+    }
+    const metadata: unknown = JSON.parse(readFileSync(packageFile, 'utf8'));
+    if (typeof metadata !== 'object' || metadata === null
+      || typeof (metadata as { readonly capacitor?: unknown }).capacitor !== 'object') {
+      continue;
+    }
+    const file = realpathSync(manifest);
+    if (statSync(file).nlink > 1) {
+      const contents = readFileSync(file);
+      unlinkSync(file);
+      writeFileSync(file, contents);
+    }
+  }
+}
+
 /** Materialize only missing native projects after the non-destructive plan is applied. */
 export function materializeCapacitorShellStarter(
   plan: CapacitorShellStarterPlan,
@@ -962,6 +1000,7 @@ export function materializeCapacitorShellStarter(
     ],
     plan.gameRoot,
   );
+  detachSharedPluginManifests(path.join(plan.gameRoot, shellPath));
   for (const platform of plan.nativePlatformsToAdd) {
     const generatedNow = !existsSync(path.join(plan.gameRoot, shellPath, platform));
     if (generatedNow) {

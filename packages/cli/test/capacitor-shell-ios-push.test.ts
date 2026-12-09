@@ -1,11 +1,24 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { iosPushWiringWarnings, materializeIosPushWiring } from '../src/capacitor-shell-starter.js';
+import {
+  detachSharedPluginManifests,
+  iosPushWiringWarnings,
+  materializeIosPushWiring,
+} from '../src/capacitor-shell-starter.js';
 import {
   applyIosAppDelegatePushForwarding,
   applyIosProjectPushEntitlements,
@@ -703,6 +716,36 @@ try {
   console.info('iOS push wiring for generated Capacitor shells passed.');
 } finally {
   for (const root of roots) {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+// A plugin manifest hard-linked from a content store gets a file of its own
+// before Capacitor 9's sync rewrites it.
+{
+  const root = mkdtempSync(path.join(tmpdir(), 'mpgd-detach-manifest-'));
+  try {
+    const store = path.join(root, 'store-Package.swift');
+    writeFileSync(store, 'shared-manifest');
+    const plugin = path.join(root, 'shell/node_modules/@example/plugin');
+    const other = path.join(root, 'shell/node_modules/other');
+    mkdirSync(plugin, { recursive: true });
+    mkdirSync(other, { recursive: true });
+    writeFileSync(path.join(plugin, 'package.json'), '{"capacitor":{"ios":{"src":"ios"}}}');
+    linkSync(store, path.join(plugin, 'Package.swift'));
+    writeFileSync(path.join(other, 'package.json'), '{}');
+    linkSync(store, path.join(other, 'Package.swift'));
+    detachSharedPluginManifests(path.join(root, 'shell'));
+    assert.equal(statSync(path.join(plugin, 'Package.swift')).nlink, 1);
+    assert.equal(readFileSync(path.join(plugin, 'Package.swift'), 'utf8'), 'shared-manifest');
+    writeFileSync(path.join(plugin, 'Package.swift'), 'synced-manifest');
+    assert.equal(readFileSync(store, 'utf8'), 'shared-manifest');
+    assert.equal(
+      statSync(store).nlink,
+      2,
+      'a package that is not a Capacitor plugin keeps its link',
+    );
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
