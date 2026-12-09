@@ -673,8 +673,8 @@ function replaceDirectoryWithoutNodeModules(source: string, destination: string)
 /**
  * Vendors every local Swift package the staged CapApp-SPM manifest lists into
  * the iOS sync export, so the exported project resolves without the stage or
- * the game's node_modules. Capacitor 9's own source (`capacitor-ios`) is
- * vendored with the first plugin.
+ * the game's node_modules. Once every plugin is copied, Capacitor 9's own
+ * source (`capacitor-ios`) is vendored and the plugins are rebased onto it.
  */
 function copyIosSyncSwiftPackages(shellApp: string, releaseArtifact: string): void {
   const shellPackageFile = `${shellApp}/ios/App/CapApp-SPM/Package.swift`;
@@ -766,7 +766,7 @@ function copyIosSyncSwiftPackage(
  * From Capacitor 9, `cap sync` builds Capacitor from the app's own
  * `@capacitor/ios` through `App/CapApp-SPM/symlinks/capacitor-ios`, and points
  * each plugin's Package.swift there. The export gets a copy of that source in
- * place of the link, and the vendored plugin's reference is rebased onto it.
+ * place of the link, and every vendored plugin's reference is rebased onto it.
  */
 function vendorIosSyncCapacitorSource(releaseArtifact: string): void {
   const capacitorSource = targetPath(`${releaseArtifact}/App/CapApp-SPM/symlinks/capacitor-ios`);
