@@ -103,6 +103,15 @@ const javaKeywords = new Set(`
 /** Capacitor majors whose `cap add` templates the shell patches understand. */
 const supportedCapacitorMajors: readonly string[] = ['8', '9'];
 
+/**
+ * Passed to every pnpm command on the shell. From Capacitor 9, `cap sync`
+ * rewrites each plugin's Package.swift inside node_modules, and a global
+ * virtual store would share those files with every project on the machine.
+ * pnpm 11 may reinstall before running a script, so the flag goes on the
+ * `cap` commands as well as on the install.
+ */
+const shellLocalStoreFlag = '--config.enable-global-virtual-store=false';
+
 interface PlannedFile {
   readonly path: string;
   readonly content: string;
@@ -311,6 +320,12 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     || appVersion.split('.')[0] !== capacitorMajor) {
     throw new Error(
       'Capacitor shell requires Capacitor 8.x or 9.x, with @capacitor/app on the same major as @capacitor/core.',
+    );
+  }
+  if (capacitorMajor === '9' && gameDependencies['@capacitor-community/admob'] !== undefined) {
+    throw new Error(
+      'The game declares @capacitor-community/admob, which the kit supports only on Capacitor 8 '
+        + '(its 8.x line peers on Capacitor 8). Keep this game on Capacitor 8.',
     );
   }
   const adapterFile = path.join(gameRoot, 'node_modules/@mpgd/adapter-capacitor/package.json');
@@ -933,9 +948,6 @@ export function materializeCapacitorShellStarter(
     // allowBuilds entry can review a dependency build script here and pnpm 11
     // fails on any (firebase brings two when the shell resolves it). The
     // shell's packages need none: Gradle and Xcode build the native code.
-    // From Capacitor 9, `cap sync` rewrites each plugin's Package.swift inside
-    // node_modules. A global virtual store would share those files with every
-    // project on the machine, so the shell always gets its own copies.
     [
       '--dir',
       shellPath,
@@ -943,14 +955,18 @@ export function materializeCapacitorShellStarter(
       '--ignore-workspace',
       '--ignore-scripts',
       '--no-frozen-lockfile',
-      '--config.enable-global-virtual-store=false',
+      shellLocalStoreFlag,
     ],
     plan.gameRoot,
   );
   for (const platform of plan.nativePlatformsToAdd) {
     const generatedNow = !existsSync(path.join(plan.gameRoot, shellPath, platform));
     if (generatedNow) {
-      runner.run('pnpm', ['--dir', shellPath, 'cap', 'add', platform], plan.gameRoot);
+      runner.run(
+        'pnpm',
+        ['--dir', shellPath, shellLocalStoreFlag, 'cap', 'add', platform],
+        plan.gameRoot,
+      );
     }
     const manifest = readJsonObject(path.join(plan.gameRoot, shellPath, 'mpgd.native-shell.json'));
     if (platform === 'android' && generatedNow) {
@@ -998,7 +1014,11 @@ export function materializeCapacitorShellStarter(
       && !plan.nativePlatformsToAdd.includes(platform)
       && existsSync(path.join(plan.gameRoot, shellPath, platform))
     ) {
-      runner.run('pnpm', ['--dir', shellPath, 'cap', 'sync', platform], plan.gameRoot);
+      runner.run(
+        'pnpm',
+        ['--dir', shellPath, shellLocalStoreFlag, 'cap', 'sync', platform],
+        plan.gameRoot,
+      );
     }
   }
   const afterInstall = planCapacitorShellStarter(plan.input);
@@ -2867,7 +2887,11 @@ function runCommand(command: string, args: readonly string[], cwd: string): void
   const result = spawnSync(resolvedCommand, [...args], {
     cwd,
     stdio: 'inherit',
-    env: process.env,
+    // pnpm 12 lets the environment override the flag, so set both.
+    env: args.includes(shellLocalStoreFlag)
+      ? { ...process.env, pnpm_config_enable_global_virtual_store: 'false',
+        PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE: 'false' }
+      : process.env,
     shell: process.platform === 'win32',
     timeout: 600_000,
   });

@@ -23,6 +23,7 @@ import {
   resolveIosEntitlementsSetting,
   shellUsesFirebaseMessaging,
   stripSwiftCommentsAndStrings,
+  swiftDeclaresSwiftUiApp,
   swiftForwardsColdStartNotification,
   swiftForwardsPushToken,
 } from '../src/native-shell-store-policy.js';
@@ -298,6 +299,8 @@ try {
     inspectIosSwiftUiSceneDelegate(swiftUiApp, referenceSceneDelegate) ?? '',
     /creates its own window and handles URL contexts/u,
   );
+  assert.equal(swiftDeclaresSwiftUiApp(swiftUiApp), true);
+  assert.equal(swiftDeclaresSwiftUiApp(referenceSceneDelegate), false);
   assert.equal(inspectIosSwiftUiSceneDelegate(swiftUiApp, swiftUiPatched), undefined);
   assert.equal(inspectIosSwiftUiSceneDelegate(swiftUiApp, swiftUiSceneDelegate), undefined);
   assert.equal(

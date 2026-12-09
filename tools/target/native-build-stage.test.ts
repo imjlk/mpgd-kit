@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -34,6 +35,18 @@ try {
     'dir',
   );
 
+  // A linked Capacitor plugin with a Swift package gets private files in the
+  // stage, so the stage's cap sync cannot rewrite the source's manifest.
+  const pluginRoot = path.join(root, 'node_modules/.pnpm/plugin');
+  mkdirSync(pluginRoot, { recursive: true });
+  writeFileSync(path.join(pluginRoot, 'package.json'), '{"capacitor":{"ios":{"src":"ios"}}}');
+  writeFileSync(path.join(pluginRoot, 'Package.swift'), 'source-manifest');
+  symlinkSync(
+    '../../../../node_modules/.pnpm/plugin',
+    path.join(shell, 'node_modules/@example/plugin'),
+    'dir',
+  );
+
   const first = createNativeShellStage({ shellApp: shell, webDir: web });
   const second = createNativeShellStage({ shellApp: shell, webDir: web });
   try {
@@ -43,6 +56,15 @@ try {
     assert.equal(
       existsSync(path.join(first.shellApp, 'node_modules/@example/example/package.json')),
       true,
+    );
+    const stagedPlugin = path.join(first.shellApp, 'node_modules/@example/plugin');
+    assert.equal(lstatSync(stagedPlugin).isSymbolicLink(), false);
+    writeFileSync(path.join(stagedPlugin, 'Package.swift'), 'staged-manifest');
+    assert.equal(readFileSync(path.join(pluginRoot, 'Package.swift'), 'utf8'), 'source-manifest');
+    assert.equal(
+      lstatSync(path.join(first.shellApp, 'node_modules/@example/example')).isSymbolicLink(),
+      true,
+      'a package that is not a Capacitor Swift plugin stays linked',
     );
     writeFileSync(path.join(first.webDir, 'index.html'), 'android-target');
     writeFileSync(path.join(second.webDir, 'index.html'), 'ios-target');
@@ -85,7 +107,10 @@ try {
       existsSync(path.join(spmStage.shellApp, 'ios/App/CapApp-SPM/Package.swift')),
       true,
     );
-    assert.equal(existsSync(path.join(spmStage.shellApp, 'ios/App/CapApp-SPM/symlinks')), false);
+    assert.equal(
+      existsSync(path.join(spmStage.shellApp, 'ios/App/CapApp-SPM/symlinks/capacitor-ios')),
+      false,
+    );
   } finally {
     spmStage.dispose();
   }

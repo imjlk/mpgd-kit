@@ -53,6 +53,7 @@ import {
 } from './monetization-catalog-env';
 import { beginNativeBuildAttempt } from './native-build-attempt';
 import { executeNativeTargetBuild } from './native-build-execution';
+import { nativeShellLocalStoreEnvironment, nativeShellLocalStoreFlag } from './native-build-stage';
 import { resolveNativeCommandLaunch } from './native-command-launcher';
 import { nativeReleaseDelivery, resolveNativeBuildPlan } from './native-build-mode';
 import { nativeInspectionEnvironment } from './native-inspection-environment';
@@ -769,7 +770,11 @@ function ensureCapacitorPlatform(
   commandEnv: NodeJS.ProcessEnv,
 ): void {
   if (!existsSync(`${shellApp}/${platform}`)) {
-    run('pnpm', ['--dir', shellApp, 'cap', 'add', platform], commandEnv);
+    run(
+      'pnpm',
+      ['--dir', shellApp, nativeShellLocalStoreFlag, 'cap', 'add', platform],
+      nativeShellLocalStoreEnvironment(commandEnv),
+    );
   }
 }
 

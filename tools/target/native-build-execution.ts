@@ -14,7 +14,11 @@ import { stageNativeIconResources } from '../icons/staging';
 import type { GeneratedTargetIcons } from '../icons/types';
 import { inspectSignedAndroidBundle } from './native-android-inspection';
 import { androidBundleFileName, type NativeBuildPlan } from './native-build-mode';
-import { createNativeShellStage } from './native-build-stage';
+import {
+  createNativeShellStage,
+  nativeShellLocalStoreEnvironment,
+  nativeShellLocalStoreFlag,
+} from './native-build-stage';
 import { applyCapacitorShellCsp } from './native-shell-csp';
 import {
   inspectNativeStorePolicy,
@@ -120,7 +124,11 @@ export async function executeNativeTargetBuild(
     }
     await stageNativeIconResources(input.generatedIcons, stage.shellApp);
     runNativeSyncWithIdentityCheck({ ...identityInput, shellApp: stage.shellApp }, () => {
-      input.run('pnpm', ['--dir', stage.shellApp, 'cap', 'sync', platform], environment);
+      input.run(
+        'pnpm',
+        ['--dir', stage.shellApp, nativeShellLocalStoreFlag, 'cap', 'sync', platform],
+        nativeShellLocalStoreEnvironment(environment),
+      );
     });
     if (platform === 'android') {
       return executeAndroidBuild(input, stage.shellApp);
