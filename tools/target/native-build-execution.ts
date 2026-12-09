@@ -57,12 +57,7 @@ export interface NativeBuildExecutionInput {
     platform: 'android' | 'ios',
     environment: NodeJS.ProcessEnv,
   ) => void;
-  readonly copyIosSyncSwiftPackage: (
-    shellApp: string,
-    releaseArtifact: string,
-    packageName: string,
-    swiftPackageName: string,
-  ) => void;
+  readonly copyIosSyncSwiftPackages: (shellApp: string, releaseArtifact: string) => void;
   readonly run: (
     command: string,
     args: readonly string[],
@@ -320,13 +315,7 @@ function executeIosBuildWithEnvironment(
     );
     releaseArtifact = `${artifactRoot}/capacitor-sync`;
     input.replaceDirectory(`${stagedShell}/ios`, input.targetPath(releaseArtifact));
-    input.copyIosSyncSwiftPackage(
-      stagedShell,
-      releaseArtifact,
-      '@mpgd/capacitor-game-services',
-      'MpgdCapacitorGameServices',
-    );
-    input.copyIosSyncSwiftPackage(stagedShell, releaseArtifact, '@capacitor/app', 'CapacitorApp');
+    input.copyIosSyncSwiftPackages(stagedShell, releaseArtifact);
   } else if (plan.mode === 'signed-archive' || plan.mode === 'store-export') {
     const signing = resolveIosSigningPlan(environment, plan.mode);
     const archiveArtifact = `${artifactRoot}/App.xcarchive`;
