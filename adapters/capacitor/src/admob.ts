@@ -1,7 +1,9 @@
 import {
   AdMob,
   AdmobConsentStatus,
+  MaxAdContentRating,
   RewardAdPluginEvents,
+  type AdMobInitializationOptions,
   type AdMobPlugin,
 } from '@capacitor-community/admob';
 import { Capacitor } from '@capacitor/core';
@@ -41,9 +43,35 @@ export type RewardedAdMobSdk = Pick<AdMobPlugin,
   | 'addListener'
 >;
 
+/**
+ * Who the next ad is for, as the game knows it. The provider asks the player
+ * nothing; the game decides, for example from an age question, and may answer
+ * differently later.
+ *
+ * - `child`: child-directed treatment. Ads are not personalized, no
+ *   advertising ID is sent, and ads are held to the General content rating.
+ *   The privacy message treats the player as under the age of consent.
+ * - `under-age-of-consent`: for a player who is not known to be old enough to
+ *   consent, which is also the answer while the game has not asked. Ads are not
+ *   personalized and no advertising ID is sent.
+ * - `general`: neither tag. Whether ads are personalized follows the consent
+ *   that Google's privacy message collects.
+ */
+export type AdMobAudience = 'child' | 'under-age-of-consent' | 'general';
+
 export interface CreateCapacitorAdMobRewardedProviderInput {
   /** Logical placement IDs mapped to target-specific, game-owned AdMob ad units. */
   readonly adUnits: Readonly<Record<string, string>>;
+  /**
+   * The audience of the next ad. Read whenever consent is requested and again
+   * before an ad is shown: after a different answer rewarded ads are
+   * `action-required` until `requestConsent()` runs for it. Any answer other
+   * than `general` is treated as restricted. Omit it to send no audience tag,
+   * as before this option existed.
+   */
+  readonly audience?: () => AdMobAudience;
+  /** Ads rated above this are excluded. A `child` audience is always held to General. */
+  readonly maxAdContentRating?: MaxAdContentRating;
   /** Must resolve to the same authenticated player ID used by GameServicesClient. */
   readonly getPlayerId: () => Promise<string> | string;
   /** Test ads do not send Google SSV callbacks; server grants remain pending. */
@@ -58,6 +86,11 @@ export interface CapacitorAdMobRewardedProvider extends CapacitorServiceProvider
   readonly adProvider: AdProvider;
   /** Present UMP when required. Call before the gateway advertises ad readiness. */
   requestConsent(): Promise<boolean>;
+  /**
+   * Whether the last consent answer requires the game to offer a way back to
+   * the privacy message. False until `requestConsent()` has answered.
+   */
+  privacyOptionsRequired(): boolean;
   /** Game settings should expose this when the privacy message requires it. */
   showPrivacyOptions(): Promise<void>;
 }
@@ -160,16 +193,49 @@ export function createCapacitorAdMobRewardedProvider(
   }
 
   let initialized: Promise<void> | undefined;
+  /** The audience the SDK's request configuration was last set for. */
+  let initializedAudience: AdMobAudience | undefined;
   let consentTask: Promise<boolean> | undefined;
   let canRequestAds = false;
+  /** The audience `canRequestAds` was answered for. */
+  let consentAudience: AdMobAudience | undefined;
   let privacyOptionsRequired = false;
 
-  const initialize = async (): Promise<void> => {
-    if (initialized === undefined) {
-      initialized = sdk.initialize().catch((error: unknown) => {
-        initialized = undefined;
+  const readAudience = (): AdMobAudience | undefined => input.audience?.();
+  const initializationFor = (
+    audience: AdMobAudience | undefined,
+  ): AdMobInitializationOptions | undefined => {
+    const rating = audience === 'child' ? MaxAdContentRating.General : input.maxAdContentRating;
+    if (audience === undefined && rating === undefined) {
+      return undefined;
+    }
+    return {
+      // Google asks that the two tags are never both true; the child tag alone
+      // already covers what the under-age tag does.
+      ...(audience === undefined ? {} : {
+        tagForChildDirectedTreatment: audience === 'child',
+        tagForUnderAgeOfConsent: audience !== 'child' && audience !== 'general',
+      }),
+      ...(rating === undefined ? {} : { maxAdContentRating: rating }),
+    };
+  };
+
+  // The plugin sets the request configuration each time it is initialized, so
+  // a changed audience is applied by initializing again.
+  const initialize = async (audience: AdMobAudience | undefined): Promise<void> => {
+    if (initialized === undefined || initializedAudience !== audience) {
+      const options = initializationFor(audience);
+      const task: Promise<void> = (options === undefined
+        ? sdk.initialize()
+        : sdk.initialize(options)
+      ).catch((error: unknown) => {
+        if (initialized === task) {
+          initialized = undefined;
+        }
         throw error;
       });
+      initialized = task;
+      initializedAudience = audience;
     }
     await initialized;
   };
@@ -178,18 +244,24 @@ export function createCapacitorAdMobRewardedProvider(
     if (consentTask === undefined) {
       consentTask = (async () => {
         canRequestAds = false;
-        await initialize();
-        let info = await sdk.requestConsentInfo();
+        const audience = readAudience();
+        await initialize(audience);
+        let info = await (audience === undefined
+          ? sdk.requestConsentInfo()
+          : sdk.requestConsentInfo({ tagForUnderAgeOfConsent: audience !== 'general' }));
         if (info.status === AdmobConsentStatus.REQUIRED && info.isConsentFormAvailable) {
           info = await sdk.showConsentForm();
         }
         canRequestAds = info.canRequestAds === true;
+        consentAudience = audience;
         privacyOptionsRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
         return canRequestAds;
       })().finally(() => { consentTask = undefined; });
     }
     return consentTask;
   };
+  /** Consent was answered, and for the audience the game names now. */
+  const consentReady = (): boolean => canRequestAds && readAudience() === consentAudience;
 
   const providerId = 'admob-rewarded';
   const nativeTarget = input.target ?? Capacitor.getPlatform();
@@ -204,7 +276,7 @@ export function createCapacitorAdMobRewardedProvider(
         reason: 'configuration-required',
       };
     }
-    if (!canRequestAds || uncertainSdk.has(sdk) || pendingLoadSdk.has(sdk)) {
+    if (!consentReady() || uncertainSdk.has(sdk) || pendingLoadSdk.has(sdk)) {
       return {
         state: 'action-required',
         reason: 'action-required',
@@ -242,6 +314,8 @@ export function createCapacitorAdMobRewardedProvider(
     if (adId === undefined) {
       return noStart('configuration-required', 'unavailable');
     }
+    // The audience consent was just checked for; this ad is requested for it.
+    const audience = consentAudience;
     activeSdk.add(sdk);
     let sequence = 0;
     let started = false;
@@ -357,6 +431,7 @@ export function createCapacitorAdMobRewardedProvider(
       const preparation = sdk.prepareRewardVideoAd({
         adId,
         ...(input.isTesting === undefined ? {} : { isTesting: input.isTesting }),
+        ...(audience === undefined || audience === 'general' ? {} : { npa: true }),
         ssv: { userId: playerId, customData },
       });
       void preparation.then(
@@ -504,18 +579,19 @@ export function createCapacitorAdMobRewardedProvider(
     features: ['rewardedAds'],
     methods: ['ads.preload', 'ads.showRewarded'],
     async getAvailability() {
-      if (uncertainSdk.has(sdk) || pendingLoadSdk.has(sdk) || !canRequestAds) {
+      if (uncertainSdk.has(sdk) || pendingLoadSdk.has(sdk) || !consentReady()) {
         return { rewardedAds: 'action-required' };
       }
       return { rewardedAds: activeSdk.has(sdk) ? 'temporarily-unavailable' : 'available' };
     },
     requestConsent,
+    privacyOptionsRequired: () => privacyOptionsRequired,
     async showPrivacyOptions() {
       if (!privacyOptionsRequired) {
         return;
       }
       canRequestAds = false;
-      await initialize();
+      await initialize(readAudience());
       try {
         await sdk.showPrivacyOptionsForm();
       } finally {

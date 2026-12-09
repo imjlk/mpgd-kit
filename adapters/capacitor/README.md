@@ -594,7 +594,7 @@ ID must match the game catalog and backend config. `getPlayerId()` must return
 the same authenticated player ID as `GameServicesClient`, not a device ID or
 an unverified local guest label. Re-check consent when the game resumes or
 the privacy choice changes, and expose `admob.showPrivacyOptions()` from game
-settings where required. `getCapabilities()` reports `action-required` until
+settings while `admob.privacyOptionsRequired()` is true. `getCapabilities()` reports `action-required` until
 consent is ready and `temporarily-unavailable` during a show. A timed-out
 native load or presentation reports `action-required` and quarantines that
 SDK instance to avoid overlapping shows. A timed-out load fails before display
@@ -640,6 +640,56 @@ remain mandatory. A late SSV callback can leave the claim pending for
 reconciliation. `isTesting: true` is for SDK test ads only; [the plugin notes
 that test ads do not invoke the SSV endpoint](https://github.com/capacitor-community/admob/blob/main/docs/rewarded.md#server-side-verification),
 so they cannot prove a production grant.
+
+### Audience and personalized ads
+
+The provider sends no audience tag unless the game names an audience. Pass
+`audience` when who is playing changes how an ad may be requested; the provider
+asks the player nothing and only applies the game's answer.
+
+| `audience()` | SDK request configuration | Privacy message | Ad request |
+| --- | --- | --- | --- |
+| `'child'` | child-directed, General rating | under the age of consent | non-personalized |
+| `'under-age-of-consent'` | under the age of consent | under the age of consent | non-personalized |
+| `'general'` | neither tag | not under age | personalization follows the player's consent |
+
+```ts
+import { MaxAdContentRating } from '@capacitor-community/admob';
+
+const admob = createCapacitorAdMobRewardedProvider({
+  adUnits: { CONTINUE_AFTER_FAIL: 'ca-app-pub-1234567890123456/1234567890' },
+  getPlayerId: () => authenticatedPlayerId,
+  // The game's own stored answer; restricted until the player says otherwise.
+  audience: () => (playerSaidAdult ? 'general' : 'under-age-of-consent'),
+  maxAdContentRating: MaxAdContentRating.Teen,
+});
+```
+
+A game for a general audience that has not asked answers
+`'under-age-of-consent'`, and `'general'` once the player has said they are old
+enough; a game that learns it is talking to a child answers `'child'`. Any
+answer other than `'general'` is treated as restricted. With either restricted
+audience Google does not personalize ads and [does not transmit the Android
+advertising ID](https://developers.google.com/admob/android/targeting), even
+when the permission is declared. The two SDK tags are never both set, as
+Google asks.
+
+`audience` is read when consent is requested and again before an ad is shown.
+After a different answer, rewarded ads report `action-required` until
+`requestConsent()` runs again; that call configures the SDK and asks the
+privacy message for the new audience, so the next ad is requested for it.
+`maxAdContentRating` excludes ads rated above it for every audience, and a
+`'child'` audience is held to General whatever it says.
+
+`privacyOptionsRequired()` is true when the last consent answer says the game
+must keep the privacy message reachable: show a settings entry that calls
+`showPrivacyOptions()` then, and hide it otherwise.
+
+Personalized ads on Android need the advertising ID permission, so keep
+`ads.admob.advertisingId` out of `mpgd.game.json` (or `"declared"`), and give
+the Play Console advertising ID and data safety answers that go with it. The
+age question, where the answer is stored and how a player changes it are the
+game's: the Kit has no screen for it.
 
 The Kit tests cover consent, per-operation binding, reward versus dismissal,
 and bridge contracts with an injected SDK. Seven shared presentation vectors

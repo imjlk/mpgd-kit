@@ -18,8 +18,8 @@ export function createAdMobSdkFixture() {
   const prepare = vi.fn(async (_options: unknown) => ({ adUnitId: unit }));
   const show = vi.fn(async (_options: unknown) => ({ type: 'coin', amount: 1 }));
   const sdk = {
-    initialize: vi.fn(async () => undefined),
-    requestConsentInfo: vi.fn(async () => ({
+    initialize: vi.fn(async (_options?: unknown) => undefined),
+    requestConsentInfo: vi.fn(async (_options?: unknown) => ({
       status: required ? AdmobConsentStatus.REQUIRED : AdmobConsentStatus.NOT_REQUIRED,
       isConsentFormAvailable: required,
       canRequestAds: !required && canRequestAds,
