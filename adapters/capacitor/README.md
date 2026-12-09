@@ -517,7 +517,7 @@ Commerce v2 PR C4 removed the v1 surface in one major release.
 
 ## Opt-in AdMob rewarded ads
 
-Install `@capacitor-community/admob@8.1.0` in the game-owned Capacitor project,
+Install `@capacitor-community/admob@8.5.1` in the game-owned Capacitor project,
 configure the distinct AdMob **application ID** in AndroidManifest.xml and
 Info.plist, and run `cap sync`. Use the [plugin installation and native setup
 guide](https://github.com/capacitor-community/admob#installation) for the exact
@@ -525,9 +525,21 @@ Android and iOS keys, SKAdNetwork list, and tracking disclosure. The optional
 `@mpgd/adapter-capacitor/admob` subpath does not load from the base adapter;
 games that do not install AdMob retain their existing SDK-free gateway.
 The community plugin currently targets Google Mobile Ads Android 25.4.x and
-iOS 13.6.0. Its Android default uses a dynamic patch selector; set
+iOS 13.11.0. Its Android default uses a dynamic patch selector; set
 `playServicesAdsVersion = '25.4.0'` in the game-owned `variables.gradle` to
 keep release builds reproducible until the plugin adopts a newer tested SDK.
+Since 8.5.0 the plugin also depends on the WebView Native UI Engine
+(`io.github.webview-native-ui:engine` `[1.0.10,2.0.0)` on Android, and
+`from: "1.0.10"` through Swift Package Manager or CocoaPods on iOS). Set
+`nativeUIEngineVersion` in the same `variables.gradle` to the engine version
+you tested, and commit the iOS `Package.resolved` or `Podfile.lock`, so a new
+engine release does not enter a release build unreviewed.
+
+The rewarded provider supports every 8.x release from 8.1.0. From 8.3.2 the
+plugin rejects a rewarded show that ends without a reward, or fails to
+present, just before it reports the dismissal or the failure; the provider
+waits briefly for that report, so an early close still reads as a closed show
+and a failure to present as a show that never started.
 
 Store declarations that come with AdMob:
 

@@ -88,7 +88,7 @@
     }
   },
   "devDependencies": {
-    "@capacitor-community/admob": "8.1.0",
+    "@capacitor-community/admob": "8.5.1",
     "@capacitor-firebase/crashlytics": "8.7.0",
     "@capacitor-firebase/messaging": "8.7.0",
     "@capacitor/core": "8.6.3",

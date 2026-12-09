@@ -1,0 +1,5 @@
+---
+npm/@mpgd/adapter-capacitor: patch (Fixed)
+---
+
+The AdMob rewarded provider now reports an early close as a closed show with `@capacitor-community/admob` 8.3.2 and later. From 8.3.2 the plugin rejects a rewarded show that ends without a reward (`REWARDED_AD_CANCELLED`), or fails to present, just before it emits `Dismissed` or `FailedToShow`. The provider used to treat that rejection as an unknown outcome at once, so a player who closed the ad early got `pending`/`outcome-unknown` and the provider stayed `action-required` until the next close. It now waits up to two seconds for the native close event after a rejection: an early close reads `shown`/`closed`, a failure to present reads as a no-start, and a rejection with no close event still ends `pending`/`outcome-unknown` as before. Releases 8.1.0 through 8.3.1 behave as before. The tested AdMob version moves from 8.1.0 to 8.5.1; the peer range stays `^8.1.0`. The README notes 8.5.x's Google Mobile Ads iOS 13.11.0 and its new WebView Native UI Engine native dependency, and how to pin it.
