@@ -1,5 +1,15 @@
 # @mpgd/capacitor-play-billing
 
+## 0.6.10 — 2026-12-09
+
+### Changed
+
+- [2aa4cd7d](https://github.com/imjlk/mpgd-kit/commit/2aa4cd7daa443d6bf254f1e7dc52547237a99a47) Bump the pinned OpenIAP Google core to `io.github.hyochan.openiap:openiap-google:4.4.1` (from `4.0.8`). OpenIAP now refuses a second purchase request while its own flow is open with `PurchaseInProgress` instead of a developer error; the plugin maps that refusal to `PLAY_BILLING_BUSY` (it previously would have surfaced as `PLAY_BILLING_CONFIGURATION_ERROR`), although its own busy check normally answers first. A purchase update for a product the connection has not fetched can now wait up to five seconds while OpenIAP asks Play whether it is a subscription, and updates arrive in Play's order; the plugin still never finishes on the device. Play Billing stays at 9.1.0 and the other transitive dependencies are unchanged. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-capacitor@0.19.9, @mpgd/bridge@0.20.4, @mpgd/game-services@0.37.1, @mpgd/platform@0.38.1
+
 ## 0.6.9 — 2026-11-23
 
 ### Patch changes

@@ -1,5 +1,16 @@
 # @mpgd/adapter-ait
 
+## 0.23.4 — 2026-12-09
+
+### Changed
+
+- [66799482](https://github.com/imjlk/mpgd-kit/commit/66799482e5347b26a85b504d8ebd0f542e67d651) Move the anonymous authentication helpers to ait-kit 0.8.0: `@ait-kit/sdk` 0.8.0 behind the adapter's auth-code issuer and `@ait-kit/api-core` 0.8.0 behind the partner API client's code exchange. Each call still requests a fresh single-use code and exchanges it exactly once; the new ait-kit features (shared anonymous-key lookups, IAP purchaser checks) are not used. — Thanks @imjlk!
+- [66799482](https://github.com/imjlk/mpgd-kit/commit/66799482e5347b26a85b504d8ebd0f542e67d651) Align the tested Apps in Toss WebView SDK and CLI baseline on 3.12.1 in the adapter, generated AIT hosts and lite/Phaser starters. SDK 3.11.0 adds the foldable `Device` hinge APIs and moves the SDK's internal WebView bridge to 1.9.0, and SDK 3.12.0 adds `Transfer` and `Environment.openAppUpdateDialog`; the adapter uses none of them, and existing configs keep working. CLI 3.12.1 reads the deploy key from `AIT_API_KEY`, so the generated AIT wrapper's `ait:deploy` script now runs `ait deploy` without `--api-key`, keeping the key out of the process list; a token stored with `ait token add` still wins as before. Existing games upgrade their game and wrapper pins together; Kit upgrades do not silently replace an uploaded game bundle. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/bridge@0.20.4, @mpgd/catalog@0.15.7, @mpgd/game-runtime@0.10.8, @mpgd/platform@0.38.1
+
 ## 0.23.3 — 2026-11-23
 
 ### Patch changes

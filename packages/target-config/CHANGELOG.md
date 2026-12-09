@@ -1,5 +1,15 @@
 # @mpgd/target-config
 
+## 0.24.15 — 2026-12-09
+
+### Changed
+
+- [b28dc16f](https://github.com/imjlk/mpgd-kit/commit/b28dc16ff6e956787740b302b67ac26ec43d48aa) The runtime `typia` dependency moves from 15.4.1 to 15.5.0, and the shipped validators are rebuilt with typia 15.5.0 through ttsc 0.39.3. The built `dist` files, generated JSON schemas included, are byte-identical to the current releases. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/catalog@0.15.7, @mpgd/i18n@0.6.36, @mpgd/platform@0.38.1
+
 ## 0.24.14 — 2026-11-23
 
 ### Patch changes

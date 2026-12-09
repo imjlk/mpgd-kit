@@ -1,5 +1,15 @@
 # @mpgd/adapter-verse8
 
+## 0.7.27 — 2026-12-09
+
+### Changed
+
+- [cc0b0898](https://github.com/imjlk/mpgd-kit/commit/cc0b089827ed8d5e992a18f2ccd826eaed7018f2) The `@verse8/ads` dependency moves from 0.4.0 to 0.5.1. Its type declarations are unchanged. The SDK no longer applies a default 30-second request deadline, so the adapter keeps passing its own `timeoutMs` (`adsTimeoutMs`, 30000 ms by default) on every show call. The SDK also accepts a Capacitor app shell as its parent origin, and its H5 listener now answers a render request for an already-ended show request with `{outcome: 'failed', reason: 'cancelled'}` to the parent host so the host can clear its tracking. That answer goes to the host, not to the adapter's show call, so the adapter's results are unchanged. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/catalog@0.15.7, @mpgd/game-runtime@0.10.8, @mpgd/game-services@0.37.1, @mpgd/platform@0.38.1
+
 ## 0.7.26 — 2026-11-23
 
 ### Patch changes

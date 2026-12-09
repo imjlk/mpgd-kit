@@ -1,5 +1,0 @@
----
-npm/@mpgd/cli: patch (Changed)
----
-
-`@mpgd/cli` now depends on Vite 8.4.1 (from 8.1.3) and PostCSS 8.5.34 (from 8.5.28), and games created from the Phaser and lite starters pin Vite 8.4.1 in the game root, the Apps in Toss host and the Cloudflare Pages host. Devvit hosts keep Vite 7. This clears the Vite advisories for 8.0.0–8.1.5 (`server.fs.allow` bypass, cross-origin script execution through custom middleware, and the bundled `launch-editor` issues on Windows) and the `source-map-js` source-map denial of service reported for the CLI's dependencies. Vite 8.4.1 bundles Rolldown 1.3.4, which drops unused typia validators that Rolldown 1.1 kept, so production bundles get smaller. A game's `assets/game.js` entry, `assets/[name].js` chunks and `assets/[name][extname]` assets keep the names set in the starter `vite.config.ts`. A second `vite dev`, `vite build` or `vite preview` for the same project, config and mode now stops with an error while the first one runs; pass `--bypass-lock` to run both. Existing games can move their own `vite` pins to 8.4.1 when they upgrade the CLI; nothing changes until they do.

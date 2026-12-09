@@ -1,5 +1,15 @@
 # @mpgd/tutorial
 
+## 0.1.39 — 2026-12-09
+
+### Changed
+
+- [cc0b0898](https://github.com/imjlk/mpgd-kit/commit/cc0b089827ed8d5e992a18f2ccd826eaed7018f2) The `driver.js` dependency moves from 1.8.0 to 1.14.0. The presenter API and its configuration are unchanged. Driver.js now shows a popover button by clearing its inline `display` instead of setting `block`, focuses Next instead of Close when a popover opens, scrolls a target clipped by a scrollable ancestor into view, and keeps only one instance on screen at a time. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/platform@0.38.1
+
 ## 0.1.38 — 2026-11-23
 
 ### Patch changes
