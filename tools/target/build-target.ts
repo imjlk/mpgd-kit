@@ -688,8 +688,12 @@ function copyIosSyncSwiftPackages(shellApp: string, releaseArtifact: string): vo
     }
     const packageDirectory = resolve(dirname(shellPackageFile), packagePath);
     // Packages Capacitor generates inside the iOS project, such as Cordova
-    // plugin sources, are already in the export.
-    const insideIosProject = relative(resolve(shellApp, 'ios'), packageDirectory);
+    // plugin sources, are already in the export. A link Capacitor places there
+    // (`packageOptions` symlink) still points at node_modules and is vendored.
+    const insideIosProject = relative(
+      realpathSync(resolve(shellApp, 'ios')),
+      realpathSync(packageDirectory),
+    );
     if (!insideIosProject.startsWith('..') && !isAbsolute(insideIosProject)) {
       continue;
     }
@@ -705,6 +709,23 @@ function copyIosSyncSwiftPackages(shellApp: string, releaseArtifact: string): vo
     copyIosSyncSwiftPackage(shellApp, releaseArtifact, packageName, swiftPackageName);
   }
   vendorIosSyncCapacitorSource(releaseArtifact);
+  removeIosSyncPackageLinks(releaseArtifact);
+}
+
+/**
+ * Drops the links left in the export's `CapApp-SPM/symlinks` once every
+ * package they pointed at is vendored: their targets were in the stage.
+ */
+function removeIosSyncPackageLinks(releaseArtifact: string): void {
+  const links = targetPath(`${releaseArtifact}/App/CapApp-SPM/symlinks`);
+  if (!existsSync(links)) {
+    return;
+  }
+  for (const name of readdirSync(links)) {
+    if (lstatSync(join(links, name)).isSymbolicLink()) {
+      rmSync(join(links, name));
+    }
+  }
 }
 
 function copyIosSyncSwiftPackage(
