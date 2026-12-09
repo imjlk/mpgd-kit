@@ -668,7 +668,8 @@ const admob = createCapacitorAdMobRewardedProvider({
 A game for a general audience that has not asked answers
 `'under-age-of-consent'`, and `'general'` once the player has said they are old
 enough; a game that learns it is talking to a child answers `'child'`. Any
-answer other than `'general'` is treated as restricted. With either restricted
+answer other than `'general'` is treated as restricted, and so is a callback
+that throws. With either restricted
 audience Google does not personalize ads and [does not transmit the Android
 advertising ID](https://developers.google.com/admob/android/targeting), even
 when the permission is declared. The two SDK tags are never both set, as
@@ -677,7 +678,9 @@ Google asks.
 `audience` is read when consent is requested and again before an ad is shown.
 After a different answer, rewarded ads report `action-required` until
 `requestConsent()` runs again; that call configures the SDK and asks the
-privacy message for the new audience, so the next ad is requested for it.
+privacy message for the new audience, so the next ad is requested for it. An
+answer that changes while a show is still getting ready ends that show as
+`action-required` before any ad is requested.
 `maxAdContentRating` excludes ads rated above it for every audience, and a
 `'child'` audience is held to General whatever it says.
 

@@ -27,6 +27,13 @@ function bridgeRequest(method: 'ads.preload' | 'ads.showRewarded', payload: unkn
   };
 }
 
+/** Lets pending promise continuations run. */
+async function turns(): Promise<void> {
+  for (let index = 0; index < 64; index += 1) {
+    await Promise.resolve();
+  }
+}
+
 async function settleShow(emit: (event: RewardAdPluginEvents) => void): Promise<void> {
   for (let index = 0; index < 64; index += 1) {
     await Promise.resolve();
@@ -451,6 +458,125 @@ describe('Capacitor AdMob rewarded provider', () => {
     expect((await provider.getAvailability()).rewardedAds).toBe('action-required');
     expect(await provider.requestConsent()).toBe(true);
     expect(fake.sdk.initialize).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again when the answer changes while consent is being requested', async () => {
+    const fake = createSdk();
+    let audience: AdMobAudience = 'under-age-of-consent';
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const answer = vi.mocked(fake.sdk.requestConsentInfo).getMockImplementation();
+    vi.mocked(fake.sdk.requestConsentInfo).mockImplementationOnce(async (options) => {
+      await held;
+      return answer!(options);
+    });
+    const provider = createCapacitorAdMobRewardedProvider({
+      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1',
+      audience: () => audience,
+    });
+    const first = provider.requestConsent();
+    await turns();
+    audience = 'general';
+    const joined = provider.requestConsent();
+    release();
+    // Neither caller is told ads are ready for an answer the game no longer gives.
+    expect(await first).toBe(true);
+    expect(await joined).toBe(true);
+    expect(fake.sdk.initialize).toHaveBeenLastCalledWith({
+      tagForChildDirectedTreatment: false, tagForUnderAgeOfConsent: false,
+    });
+    expect(fake.sdk.requestConsentInfo).toHaveBeenLastCalledWith({ tagForUnderAgeOfConsent: false });
+    expect((await provider.getAvailability()).rewardedAds).toBe('available');
+  });
+
+  it('loads no ad when the answer changes while a show is getting ready', async () => {
+    const fake = createSdk();
+    let audience: AdMobAudience = 'general';
+    let identify = (_playerId: string): void => {};
+    const provider = createCapacitorAdMobRewardedProvider({
+      sdk: fake.sdk, adUnits: { CONTINUE: unit },
+      getPlayerId: () => new Promise<string>((resolve) => { identify = resolve; }),
+      audience: () => audience,
+    });
+    await provider.requestConsent();
+    const shown = provider.bridge.request(bridgeRequest('ads.showRewarded', {
+      placementId: 'CONTINUE', idempotencyKey: 'operation-1',
+    }));
+    await turns();
+    // The player turns personalized ads off, and the game asks for consent again, before the ad is requested.
+    audience = 'under-age-of-consent';
+    await provider.requestConsent();
+    identify('player-1');
+    expect(await shown).toMatchObject({ ok: true, data: { status: 'unavailable', rewardGranted: false } });
+    expect(fake.prepare).not.toHaveBeenCalled();
+    expect(fake.listenerCount()).toBe(0);
+
+    const next = provider.bridge.request(bridgeRequest('ads.showRewarded', {
+      placementId: 'CONTINUE', idempotencyKey: 'operation-2',
+    }));
+    await turns();
+    identify('player-1');
+    await settleShow(fake.emit);
+    expect(await next).toMatchObject({ ok: true, data: { status: 'completed' } });
+    expect(fake.prepare.mock.calls[0]?.[0]).toMatchObject({ npa: true });
+  });
+
+  it('treats an answer it cannot read as restricted', async () => {
+    const fake = createSdk();
+    const provider = createCapacitorAdMobRewardedProvider({
+      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1',
+      audience: () => {
+        throw new Error('storage unavailable');
+      },
+    });
+    expect(await provider.requestConsent()).toBe(true);
+    expect(fake.sdk.initialize).toHaveBeenCalledExactlyOnceWith({
+      tagForChildDirectedTreatment: false, tagForUnderAgeOfConsent: true,
+    });
+    expect(fake.sdk.requestConsentInfo).toHaveBeenCalledExactlyOnceWith({ tagForUnderAgeOfConsent: true });
+    const result = provider.bridge.request(bridgeRequest('ads.showRewarded', {
+      placementId: 'CONTINUE', idempotencyKey: 'operation-1',
+    }));
+    await settleShow(fake.emit);
+    expect(await result).toMatchObject({ ok: true, data: { status: 'completed' } });
+    expect(fake.prepare.mock.calls[0]?.[0]).toMatchObject({ npa: true });
+  });
+
+  it('keeps the SDK configuration with the consent request that privacy options interrupt', async () => {
+    const fake = createSdk();
+    fake.setPrivacyRequired(true);
+    let audience: AdMobAudience = 'general';
+    const provider = createCapacitorAdMobRewardedProvider({
+      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1',
+      audience: () => audience,
+    });
+    await provider.requestConsent();
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const answer = vi.mocked(fake.sdk.requestConsentInfo).getMockImplementation();
+    vi.mocked(fake.sdk.requestConsentInfo).mockImplementationOnce(async (options) => {
+      await held;
+      return answer!(options);
+    });
+    audience = 'child';
+    const consent = provider.requestConsent();
+    await turns();
+    // Settings open the privacy message for another answer while that request waits.
+    audience = 'general';
+    const options = provider.showPrivacyOptions();
+    await turns();
+    expect(fake.sdk.showPrivacyOptionsForm).not.toHaveBeenCalled();
+    audience = 'child';
+    release();
+    await consent;
+    await options;
+    expect(fake.sdk.showPrivacyOptionsForm).toHaveBeenCalledOnce();
+    // Ads are ready only with the SDK configured for the audience consent was answered for.
+    expect((await provider.getAvailability()).rewardedAds).toBe('available');
+    expect(fake.sdk.initialize).toHaveBeenLastCalledWith({
+      tagForChildDirectedTreatment: true, tagForUnderAgeOfConsent: false, maxAdContentRating: 'General',
+    });
+    expect(fake.sdk.requestConsentInfo).toHaveBeenLastCalledWith({ tagForUnderAgeOfConsent: true });
   });
 
   it('reports whether the privacy message must stay reachable', async () => {

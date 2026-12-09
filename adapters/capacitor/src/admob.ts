@@ -192,16 +192,28 @@ export function createCapacitorAdMobRewardedProvider(
     throw new Error('AdMob rewarded provider requires at least one ad unit.');
   }
 
-  let initialized: Promise<void> | undefined;
-  /** The audience the SDK's request configuration was last set for. */
-  let initializedAudience: AdMobAudience | undefined;
+  /** One SDK configuration at a time: each waits for the one before it. */
+  let configuring: Promise<void> = Promise.resolve();
+  /** Whether the last configuration finished, and the audience it was for. */
+  let configured = false;
+  let configuredAudience: AdMobAudience | undefined;
   let consentTask: Promise<boolean> | undefined;
   let canRequestAds = false;
   /** The audience `canRequestAds` was answered for. */
   let consentAudience: AdMobAudience | undefined;
   let privacyOptionsRequired = false;
 
-  const readAudience = (): AdMobAudience | undefined => input.audience?.();
+  // A game answer that cannot be read is the restricted one, never the general.
+  const readAudience = (): AdMobAudience | undefined => {
+    if (input.audience === undefined) {
+      return undefined;
+    }
+    try {
+      return input.audience();
+    } catch {
+      return 'under-age-of-consent';
+    }
+  };
   const initializationFor = (
     audience: AdMobAudience | undefined,
   ): AdMobInitializationOptions | undefined => {
@@ -221,26 +233,26 @@ export function createCapacitorAdMobRewardedProvider(
   };
 
   // The plugin sets the request configuration each time it is initialized, so
-  // a changed audience is applied by initializing again.
-  const initialize = async (audience: AdMobAudience | undefined): Promise<void> => {
-    if (initialized === undefined || initializedAudience !== audience) {
+  // a changed audience is applied by initializing again. The calls run one
+  // after another: two native calls in flight could finish in either order and
+  // leave the SDK configured for the earlier audience.
+  const initialize = (audience: AdMobAudience | undefined): Promise<void> => {
+    const task = configuring.catch(() => undefined).then(async () => {
+      if (configured && configuredAudience === audience) {
+        return;
+      }
+      // A call that fails may still have changed the configuration.
+      configured = false;
       const options = initializationFor(audience);
-      const task: Promise<void> = (options === undefined
-        ? sdk.initialize()
-        : sdk.initialize(options)
-      ).catch((error: unknown) => {
-        if (initialized === task) {
-          initialized = undefined;
-        }
-        throw error;
-      });
-      initialized = task;
-      initializedAudience = audience;
-    }
-    await initialized;
+      await (options === undefined ? sdk.initialize() : sdk.initialize(options));
+      configured = true;
+      configuredAudience = audience;
+    });
+    configuring = task;
+    return task;
   };
 
-  const requestConsent = (): Promise<boolean> => {
+  const requestConsentOnce = (): Promise<boolean> => {
     if (consentTask === undefined) {
       consentTask = (async () => {
         canRequestAds = false;
@@ -260,8 +272,21 @@ export function createCapacitorAdMobRewardedProvider(
     }
     return consentTask;
   };
-  /** Consent was answered, and for the audience the game names now. */
-  const consentReady = (): boolean => canRequestAds && readAudience() === consentAudience;
+  /**
+   * Consent was answered for the audience the game names now, and the SDK is
+   * configured for that same audience.
+   */
+  const consentReady = (): boolean => canRequestAds && configured
+    && configuredAudience === consentAudience && readAudience() === consentAudience;
+  // A caller may join a request that began for an earlier answer, or another
+  // call may have configured the SDK meanwhile; ask once more for the current one.
+  const requestConsent = async (): Promise<boolean> => {
+    const allowed = await requestConsentOnce();
+    if (!allowed || consentReady()) {
+      return allowed;
+    }
+    return await requestConsentOnce() && consentReady();
+  };
 
   const providerId = 'admob-rewarded';
   const nativeTarget = input.target ?? Capacitor.getPlatform();
@@ -428,6 +453,11 @@ export function createCapacitorAdMobRewardedProvider(
           }
         }),
       );
+      // The game may have answered differently, or the SDK may have been
+      // configured again, while this show was getting ready.
+      if (!consentReady() || consentAudience !== audience) {
+        return noStart('action-required', 'unavailable');
+      }
       const preparation = sdk.prepareRewardVideoAd({
         adId,
         ...(input.isTesting === undefined ? {} : { isTesting: input.isTesting }),
@@ -591,7 +621,10 @@ export function createCapacitorAdMobRewardedProvider(
         return;
       }
       canRequestAds = false;
-      await initialize(readAudience());
+      // A consent request in flight owns the SDK configuration until it ends.
+      await consentTask?.catch(() => undefined);
+      canRequestAds = false;
+      await initialize(configured ? configuredAudience : readAudience());
       try {
         await sdk.showPrivacyOptionsForm();
       } finally {
