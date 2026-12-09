@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import { loadEnv } from 'vite';
 import { assertAssetPackNativeArtifact } from '../../packages/cli/src/asset-pack-native-audit';
@@ -488,7 +488,7 @@ try {
         replaceDirectory,
         copyFile,
         ensureCapacitorPlatform,
-        copyIosSyncSwiftPackage,
+        copyIosSyncSwiftPackages,
         run,
       });
       const releaseArtifact = nativeOutput.artifact;
@@ -670,6 +670,64 @@ function replaceDirectoryWithoutNodeModules(source: string, destination: string)
   });
 }
 
+/**
+ * Vendors every local Swift package the staged CapApp-SPM manifest lists into
+ * the iOS sync export, so the exported project resolves without the stage or
+ * the game's node_modules. Once every plugin is copied, Capacitor 9's own
+ * source (`capacitor-ios`) is vendored and the plugins are rebased onto it.
+ */
+function copyIosSyncSwiftPackages(shellApp: string, releaseArtifact: string): void {
+  const shellPackageFile = `${shellApp}/ios/App/CapApp-SPM/Package.swift`;
+  const contents = readFileSync(shellPackageFile, 'utf8');
+  // A reference may carry trailing arguments, such as package traits.
+  const references = [...contents.matchAll(/\.package\(name: "([^"]+)", path: "([^"]+)"/gu)];
+  for (const [, swiftPackageName, packagePath] of references) {
+    if (swiftPackageName === undefined || packagePath === undefined
+      || swiftPackageName === 'capacitor-ios') {
+      continue;
+    }
+    const packageDirectory = resolve(dirname(shellPackageFile), packagePath);
+    // Packages Capacitor generates inside the iOS project, such as Cordova
+    // plugin sources, are already in the export. A link Capacitor places there
+    // (`packageOptions` symlink) still points at node_modules and is vendored.
+    const insideIosProject = relative(
+      realpathSync(resolve(shellApp, 'ios')),
+      realpathSync(packageDirectory),
+    );
+    if (!insideIosProject.startsWith('..') && !isAbsolute(insideIosProject)) {
+      continue;
+    }
+    const manifest: unknown = JSON.parse(
+      readFileSync(join(packageDirectory, 'package.json'), 'utf8'),
+    );
+    const packageName = typeof manifest === 'object' && manifest !== null
+      ? (manifest as { readonly name?: unknown }).name
+      : undefined;
+    if (typeof packageName !== 'string') {
+      throw new Error(`iOS Swift package ${swiftPackageName} has no npm package name.`);
+    }
+    copyIosSyncSwiftPackage(shellApp, releaseArtifact, packageName, swiftPackageName);
+  }
+  vendorIosSyncCapacitorSource(releaseArtifact);
+  removeIosSyncPackageLinks(releaseArtifact);
+}
+
+/**
+ * Drops the links left in the export's `CapApp-SPM/symlinks` once every
+ * package they pointed at is vendored: their targets were in the stage.
+ */
+function removeIosSyncPackageLinks(releaseArtifact: string): void {
+  const links = targetPath(`${releaseArtifact}/App/CapApp-SPM/symlinks`);
+  if (!existsSync(links)) {
+    return;
+  }
+  for (const name of readdirSync(links)) {
+    if (lstatSync(join(links, name)).isSymbolicLink()) {
+      rmSync(join(links, name));
+    }
+  }
+}
+
 function copyIosSyncSwiftPackage(
   shellApp: string,
   releaseArtifact: string,
@@ -702,16 +760,15 @@ function copyIosSyncSwiftPackage(
     targetPath(`${releaseArtifact}/node_modules/${packageName}`),
   );
   rewriteIosSyncSwiftPackagePath(releaseArtifact, packageName, swiftPackageName);
-  vendorIosSyncCapacitorSource(releaseArtifact, packageName);
 }
 
 /**
  * From Capacitor 9, `cap sync` builds Capacitor from the app's own
  * `@capacitor/ios` through `App/CapApp-SPM/symlinks/capacitor-ios`, and points
  * each plugin's Package.swift there. The export gets a copy of that source in
- * place of the link, and the vendored plugin's reference is rebased onto it.
+ * place of the link, and every vendored plugin's reference is rebased onto it.
  */
-function vendorIosSyncCapacitorSource(releaseArtifact: string, packageName: string): void {
+function vendorIosSyncCapacitorSource(releaseArtifact: string): void {
   const capacitorSource = targetPath(`${releaseArtifact}/App/CapApp-SPM/symlinks/capacitor-ios`);
   if (!existsSync(capacitorSource)) {
     return;
@@ -721,15 +778,31 @@ function vendorIosSyncCapacitorSource(releaseArtifact: string, packageName: stri
     rmSync(capacitorSource);
     replaceDirectoryWithoutNodeModules(resolvedSource, capacitorSource);
   }
-  const vendoredPackage = targetPath(`${releaseArtifact}/node_modules/${packageName}`);
-  const packageFile = join(vendoredPackage, 'Package.swift');
-  const contents = readFileSync(packageFile, 'utf8');
   const marker = /(\.package\(\s*name:\s*"capacitor-ios",\s*path:\s*")[^"]*(")/u;
-  if (!marker.test(contents)) {
-    return;
+  for (const packageFile of vendoredSwiftManifests(targetPath(`${releaseArtifact}/node_modules`))) {
+    const contents = readFileSync(packageFile, 'utf8');
+    if (!marker.test(contents)) {
+      continue;
+    }
+    const rebased = relative(dirname(packageFile), capacitorSource).split(/[\\/]+/u).join('/');
+    writeFileSync(packageFile, contents.replace(marker, `$1${rebased}$2`));
   }
-  const rebased = relative(vendoredPackage, capacitorSource).split(/[\\/]+/u).join('/');
-  writeFileSync(packageFile, contents.replace(marker, `$1${rebased}$2`));
+}
+
+/** The Package.swift of each package vendored into an iOS sync export. */
+function vendoredSwiftManifests(nodeModules: string): readonly string[] {
+  if (!existsSync(nodeModules)) {
+    return [];
+  }
+  return readdirSync(nodeModules).flatMap((name) => {
+    const entry = join(nodeModules, name);
+    const packages = name.startsWith('@')
+      ? readdirSync(entry).map((scoped) => join(entry, scoped))
+      : [entry];
+    return packages.map((directory) => join(directory, 'Package.swift')).filter((file) =>
+      existsSync(file),
+    );
+  });
 }
 
 function rewriteIosSyncSwiftPackagePath(
