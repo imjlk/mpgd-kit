@@ -67,6 +67,9 @@ const defaultShowTimeoutMs = 180_000;
 const loadTimeoutMs = 30_000;
 const preflightTimeoutMs = 10_000;
 const listenerCleanupTimeoutMs = 1_000;
+// From plugin 8.3.2 a show that ends without a reward rejects just before the
+// Dismissed or FailedToShow event that confirms it. Wait this long for that event.
+const showRejectionCloseGraceMs = 2_000;
 const maximumCustomDataBytes = 1_024;
 // The native plugin's rewarded event stream and prepared-ad table are global.
 // Coordinate Kit providers sharing one SDK instance, even across gateways.
@@ -249,6 +252,7 @@ export function createCapacitorAdMobRewardedProvider(
     let listenerTimedOut = false;
     let loadFailure: AdReason = 'transient-failure';
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let rejectionTimer: ReturnType<typeof setTimeout> | undefined;
     let loadTimer: ReturnType<typeof setTimeout> | undefined;
     const handles: Array<{ remove(): Promise<void> }> = [];
     const candidate = { schema: admobClientRewardEvidenceSchema, payload: { adUnitId: adId } };
@@ -284,9 +288,10 @@ export function createCapacitorAdMobRewardedProvider(
       rewardEarned = true;
       emit({ type: 'reward-earned', evidence: candidate });
     };
+    let terminalSettled = false;
     let finish!: (value: 'dismissed' | 'failed' | 'timeout') => void;
     const terminal = new Promise<'dismissed' | 'failed' | 'timeout'>((resolve) => {
-      finish = resolve;
+      finish = (value) => { terminalSettled = true; resolve(value); };
     });
     const close = (failed: boolean) => {
       if (!displayCalled || closed) {
@@ -296,6 +301,9 @@ export function createCapacitorAdMobRewardedProvider(
       uncertainSdk.delete(sdk);
       if (timer !== undefined) {
         clearTimeout(timer);
+      }
+      if (rejectionTimer !== undefined) {
+        clearTimeout(rejectionTimer);
       }
       emit(failed ? { type: 'failed', reason: 'transient-failure' } : { type: 'closed' });
       finish(failed ? 'failed' : 'dismissed');
@@ -388,8 +396,13 @@ export function createCapacitorAdMobRewardedProvider(
         showing = Promise.reject(new Error('AdMob show invocation failed.'));
       }
       void showing.then((reward) => earned(reward), () => {
-        // Promise rejection alone is not a native close observation.
-        if (!closed) { uncertainSdk.add(sdk); emit({ type: 'unknown' }); finish('timeout'); }
+        // Promise rejection alone is not a native close observation. Plugin
+        // 8.3.2+ rejects an unrewarded close or a failed presentation right
+        // before the Dismissed/FailedToShow event, so give that event a moment.
+        if (closed || terminalSettled || rejectionTimer !== undefined) { return; }
+        rejectionTimer = setTimeout(() => {
+          if (!closed && !terminalSettled) { uncertainSdk.add(sdk); emit({ type: 'unknown' }); finish('timeout'); }
+        }, showRejectionCloseGraceMs);
       });
       const outcome = await terminal;
       if (outcome === 'failed') {
@@ -437,6 +450,9 @@ export function createCapacitorAdMobRewardedProvider(
       }
       if (timer !== undefined) {
         clearTimeout(timer);
+      }
+      if (rejectionTimer !== undefined) {
+        clearTimeout(rejectionTimer);
       }
       // A caller deadline cannot remove the only native close observer. Keep
       // listeners/ownership until a definitive close, and release only this SDK.
