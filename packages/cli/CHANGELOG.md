@@ -1,5 +1,21 @@
 # @mpgd/cli
 
+## 0.76.0 — 2026-12-10
+
+### Added
+
+- [71640b78](https://github.com/imjlk/mpgd-kit/commit/71640b78cd188694ab3f64ccbc61b01553ea86d2) `mpgd target init capacitor` and the native target builds now support Capacitor 9 shells next to Capacitor 8. The initializer accepts `@capacitor/core` 8.x or 9.x with `@capacitor/app` on the same major. It adds the scene delegate's cold-start notification forwarding to Capacitor 9's SwiftUI layout. On a Capacitor 9 shell it picks `@capacitor/local-notifications` 9.0.0. It installs the shell and runs its `cap` commands with pnpm's global virtual store turned off and copy-on-write or copied package files, because Capacitor 9's `cap sync` edits plugin files in `node_modules`; a plugin `Package.swift` still hard-linked from an earlier install gets a file of its own first. It refuses a Capacitor 9 game that declares the AdMob plugin, whose 8.x line needs Capacitor 8. It warns when a Capacitor 9 iOS project keeps a Capacitor 8 scene delegate that creates its own window or handles URLs. When an existing shell's pins differ from the game's, the error now names both versions. Target builds no longer refuse Capacitor 9's `ios/App/CapApp-SPM/symlinks` link, which the staged `cap sync` recreates. The stage also gets its own copy of each Capacitor plugin with a Swift package, so its sync no longer rewrites the source shell's plugins to a path that is gone after the build. The iOS `sync` export vendors Capacitor 9's `capacitor-ios` source and rebases the vendored plugins onto it. New games still start on Capacitor 8.6.3. `docs/CAPACITOR_9_MIGRATION.md` describes how to move an existing game.
+  
+  BREAKING: `@mpgd/adapter-capacitor` now takes `@capacitor/app` from the host as a peer (`^8.1.2 || ^9.0.0`) instead of bundling 8.1.2, so a Capacitor 9 app no longer loads two copies of the App plugin. Games made from the kit templates already declare `@capacitor/app`; any other host must add it. — Thanks @imjlk!
+
+### Fixed
+
+- [6c275dc3](https://github.com/imjlk/mpgd-kit/commit/6c275dc37d437984ae7d644f694bf243c99739fe) The iOS `sync` export of `mpgd target build ios --variant sync` now vendors every local Swift package that the staged `CapApp-SPM` manifest lists, rather than only `@capacitor/app` and `@mpgd/capacitor-game-services`. With the StoreKit, Firebase or other Capacitor plugins installed, the export used to point outside itself, which made `mpgd target smoke ios --variant sync` fail. The exported project now resolves its Swift packages without the stage or the game's `node_modules`, on Capacitor 8 and Capacitor 9, where every vendored plugin is rebased onto the vendored Capacitor source. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-capacitor@0.20.0, @mpgd/capacitor-play-billing@0.7.0, @mpgd/capacitor-storekit@0.8.0
+
 ## 0.75.1 — 2026-12-09
 
 ### Patch changes

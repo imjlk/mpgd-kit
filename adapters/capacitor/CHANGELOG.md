@@ -1,5 +1,22 @@
 # @mpgd/adapter-capacitor
 
+## 0.20.0 — 2026-12-10
+
+### Added
+
+- [e19dbe3f](https://github.com/imjlk/mpgd-kit/commit/e19dbe3f6568428bd74c789ca35fcda154410576) The AdMob rewarded provider can be told who the next ad is for. `audience` returns `'child'`, `'under-age-of-consent'` or `'general'` from the game's own stored answer, and the provider tags the SDK's request configuration, the privacy message request and the ad request to match: a restricted audience gets non-personalized ads and no advertising ID, and `'general'` leaves personalization to the player's consent. The answer is read again before every ad, and after a change rewarded ads are `action-required` until `requestConsent()` runs for the new audience. `maxAdContentRating` excludes ads above a rating, and a child audience is always held to General. `privacyOptionsRequired()` tells game settings when to show the entry that calls `showPrivacyOptions()`. A provider created without `audience` sends no tag, as before. — Thanks @imjlk!
+- [661adfa9](https://github.com/imjlk/mpgd-kit/commit/661adfa97ba6ee87460b640d6845ececc6519953) The Capacitor adapter and the native plugins now accept Capacitor 9 as well as Capacitor 8. The `@capacitor/core` peer range is `^8.5.1 || ^9.0.0`, and the adapter's optional `@capacitor/local-notifications` peer accepts 9.x. The Firebase messaging and Crashlytics 8.x plugins and the app-review 8.x plugin also install and build in a Capacitor 9 app, so their optional peers are unchanged; the AdMob rewarded provider still needs Capacitor 8, because the AdMob 8.x plugin peers only on Capacitor 8. The plugins' Swift packages accept `capacitor-swift-pm` `8.5.1..<10.0.0`, which a Capacitor 9 `cap sync` replaces with the app's own Capacitor source package. The StoreKit plugin declares its iOS platform once, because Capacitor 9 raises only the first declaration to iOS 16 and the build failed on the one it left behind. The Android build files read SDK levels and the Kotlin version from the root project explicitly and use assignment syntax, removing the deprecation warnings that Gradle 9 turns into errors in Gradle 10. Library modules no longer set `targetSdk`. The plugins build in Capacitor 8.6.3 and 9.1.1 apps on Android, including R8 release builds, and on iOS. — Thanks @imjlk!
+
+### Changed
+
+- [71640b78](https://github.com/imjlk/mpgd-kit/commit/71640b78cd188694ab3f64ccbc61b01553ea86d2) `mpgd target init capacitor` and the native target builds now support Capacitor 9 shells next to Capacitor 8. The initializer accepts `@capacitor/core` 8.x or 9.x with `@capacitor/app` on the same major. It adds the scene delegate's cold-start notification forwarding to Capacitor 9's SwiftUI layout. On a Capacitor 9 shell it picks `@capacitor/local-notifications` 9.0.0. It installs the shell and runs its `cap` commands with pnpm's global virtual store turned off and copy-on-write or copied package files, because Capacitor 9's `cap sync` edits plugin files in `node_modules`; a plugin `Package.swift` still hard-linked from an earlier install gets a file of its own first. It refuses a Capacitor 9 game that declares the AdMob plugin, whose 8.x line needs Capacitor 8. It warns when a Capacitor 9 iOS project keeps a Capacitor 8 scene delegate that creates its own window or handles URLs. When an existing shell's pins differ from the game's, the error now names both versions. Target builds no longer refuse Capacitor 9's `ios/App/CapApp-SPM/symlinks` link, which the staged `cap sync` recreates. The stage also gets its own copy of each Capacitor plugin with a Swift package, so its sync no longer rewrites the source shell's plugins to a path that is gone after the build. The iOS `sync` export vendors Capacitor 9's `capacitor-ios` source and rebases the vendored plugins onto it. New games still start on Capacitor 8.6.3. `docs/CAPACITOR_9_MIGRATION.md` describes how to move an existing game.
+  
+  BREAKING: `@mpgd/adapter-capacitor` now takes `@capacitor/app` from the host as a peer (`^8.1.2 || ^9.0.0`) instead of bundling 8.1.2, so a Capacitor 9 app no longer loads two copies of the App plugin. Games made from the kit templates already declare `@capacitor/app`; any other host must add it. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/capacitor-game-services@0.10.0
+
 ## 0.19.10 — 2026-12-09
 
 ### Fixed
