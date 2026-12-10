@@ -544,11 +544,10 @@ check mediation adapters for Next-Gen support. The Next-Gen SDK has no
 app-wide mute or volume. `docs/CAPACITOR_9_MIGRATION.md` lists the move.
 
 The rewarded provider supports every 8.x release from 8.1.0, and 9.x from
-9.0.0. From 8.3.2 the
-plugin rejects a rewarded show that ends without a reward, or fails to
-present, just before it reports the dismissal or the failure; the provider
-waits briefly for that report, so an early close still reads as a closed show
-and a failure to present as a show that never started.
+9.0.0. From 8.3.2 the plugin rejects a rewarded show that ends without a
+reward, or fails to present, just before it reports the dismissal or the
+failure; the provider waits briefly for that report, so an early close still
+reads as a closed show and a failure to present as a show that never started.
 
 Store declarations that come with AdMob:
 
