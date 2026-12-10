@@ -228,7 +228,7 @@ jobs:
 
       - name: Run Sampo release automation
         id: sampo
-        uses: bruits/sampo/crates/sampo-github-action@8494f0fd88b6b3ada5adabf8a1ac682a927a96ee # cargo-sampo-github-action-v0.22.1
+        uses: bruits/sampo/crates/sampo-github-action@65cf166e78d1c43876bd663fa52cec64cd9303ad # cargo-sampo-github-action-v0.22.1
         with:
           command: auto
           create-github-release: true
