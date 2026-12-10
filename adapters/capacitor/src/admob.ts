@@ -1,7 +1,9 @@
 import {
   AdMob,
   AdmobConsentStatus,
+  MaxAdContentRating,
   RewardAdPluginEvents,
+  type AdMobInitializationOptions,
   type AdMobPlugin,
 } from '@capacitor-community/admob';
 import { Capacitor } from '@capacitor/core';
@@ -41,9 +43,35 @@ export type RewardedAdMobSdk = Pick<AdMobPlugin,
   | 'addListener'
 >;
 
+/**
+ * Who the next ad is for, as the game knows it. The provider asks the player
+ * nothing; the game decides, for example from an age question, and may answer
+ * differently later.
+ *
+ * - `child`: child-directed treatment. Ads are not personalized, no
+ *   advertising ID is sent, and ads are held to the General content rating.
+ *   The privacy message treats the player as under the age of consent.
+ * - `under-age-of-consent`: for a player who is not known to be old enough to
+ *   consent, which is also the answer while the game has not asked. Ads are not
+ *   personalized and no advertising ID is sent.
+ * - `general`: neither tag. Whether ads are personalized follows the consent
+ *   that Google's privacy message collects.
+ */
+export type AdMobAudience = 'child' | 'under-age-of-consent' | 'general';
+
 export interface CreateCapacitorAdMobRewardedProviderInput {
   /** Logical placement IDs mapped to target-specific, game-owned AdMob ad units. */
   readonly adUnits: Readonly<Record<string, string>>;
+  /**
+   * The audience of the next ad. Read whenever consent is requested and again
+   * before an ad is shown: after a different answer rewarded ads are
+   * `action-required` until `requestConsent()` runs for it. Any answer other
+   * than `general` is treated as restricted. Omit it to send no audience tag,
+   * as before this option existed.
+   */
+  readonly audience?: () => AdMobAudience;
+  /** Ads rated above this are excluded. A `child` audience is always held to General. */
+  readonly maxAdContentRating?: MaxAdContentRating;
   /** Must resolve to the same authenticated player ID used by GameServicesClient. */
   readonly getPlayerId: () => Promise<string> | string;
   /** Test ads do not send Google SSV callbacks; server grants remain pending. */
@@ -58,6 +86,11 @@ export interface CapacitorAdMobRewardedProvider extends CapacitorServiceProvider
   readonly adProvider: AdProvider;
   /** Present UMP when required. Call before the gateway advertises ad readiness. */
   requestConsent(): Promise<boolean>;
+  /**
+   * Whether the last consent answer requires the game to offer a way back to
+   * the privacy message. False until `requestConsent()` has answered.
+   */
+  privacyOptionsRequired(): boolean;
   /** Game settings should expose this when the privacy message requires it. */
   showPrivacyOptions(): Promise<void>;
 }
@@ -76,6 +109,21 @@ const maximumCustomDataBytes = 1_024;
 const activeSdk = new WeakSet<object>();
 const uncertainSdk = new WeakSet<object>();
 const pendingLoadSdk = new WeakSet<object>();
+
+/**
+ * How an SDK's request configuration was last set. It belongs to the SDK, not
+ * to a provider: every provider over the same SDK reads and changes this one.
+ */
+interface SdkConfiguration {
+  /** One configuration at a time: each waits for the one before it. */
+  queue: Promise<void>;
+  /**
+   * The options of the last configuration that finished. `undefined` before
+   * the first, while one is in flight, and after one failed.
+   */
+  applied: string | undefined;
+}
+const sdkConfigurations = new WeakMap<object, SdkConfiguration>();
 type AdEventBody<T = AdPresentationEvent> = T extends AdPresentationEvent
   ? Omit<T, 'providerId' | 'invocationId' | 'sequence'> : never;
 
@@ -159,36 +207,111 @@ export function createCapacitorAdMobRewardedProvider(
     throw new Error('AdMob rewarded provider requires at least one ad unit.');
   }
 
-  let initialized: Promise<void> | undefined;
   let consentTask: Promise<boolean> | undefined;
   let canRequestAds = false;
+  /** The audience `canRequestAds` was answered for. */
+  let consentAudience: AdMobAudience | undefined;
   let privacyOptionsRequired = false;
 
-  const initialize = async (): Promise<void> => {
-    if (initialized === undefined) {
-      initialized = sdk.initialize().catch((error: unknown) => {
-        initialized = undefined;
-        throw error;
-      });
+  // A game answer that cannot be read, or is none of the three, is the
+  // restricted one, never the general.
+  const readAudience = (): AdMobAudience | undefined => {
+    if (input.audience === undefined) {
+      return undefined;
     }
-    await initialized;
+    try {
+      const answer: unknown = input.audience();
+      return answer === 'general' || answer === 'child' ? answer : 'under-age-of-consent';
+    } catch {
+      return 'under-age-of-consent';
+    }
+  };
+  const initializationFor = (
+    audience: AdMobAudience | undefined,
+  ): AdMobInitializationOptions | undefined => {
+    const rating = audience === 'child' ? MaxAdContentRating.General : input.maxAdContentRating;
+    if (audience === undefined && rating === undefined) {
+      return undefined;
+    }
+    return {
+      // Google asks that the two tags are never both true; the child tag alone
+      // already covers what the under-age tag does.
+      ...(audience === undefined ? {} : {
+        tagForChildDirectedTreatment: audience === 'child',
+        tagForUnderAgeOfConsent: audience !== 'child' && audience !== 'general',
+      }),
+      ...(rating === undefined ? {} : { maxAdContentRating: rating }),
+    };
   };
 
-  const requestConsent = (): Promise<boolean> => {
+  const sdkConfiguration = (): SdkConfiguration => {
+    let configuration = sdkConfigurations.get(sdk);
+    if (configuration === undefined) {
+      configuration = { queue: Promise.resolve(), applied: undefined };
+      sdkConfigurations.set(sdk, configuration);
+    }
+    return configuration;
+  };
+  const configurationKey = (audience: AdMobAudience | undefined): string =>
+    JSON.stringify(initializationFor(audience) ?? null);
+
+  // The plugin sets the request configuration each time it is initialized, so
+  // a changed audience is applied by initializing again. The calls run one
+  // after another: two native calls in flight could finish in either order and
+  // leave the SDK configured for the earlier audience.
+  const initialize = (audience: AdMobAudience | undefined): Promise<void> => {
+    const configuration = sdkConfiguration();
+    const options = initializationFor(audience);
+    const key = configurationKey(audience);
+    const task = configuration.queue.catch(() => undefined).then(async () => {
+      if (configuration.applied === key) {
+        return;
+      }
+      // A call that fails may still have changed the configuration.
+      configuration.applied = undefined;
+      await (options === undefined ? sdk.initialize() : sdk.initialize(options));
+      configuration.applied = key;
+    });
+    configuration.queue = task;
+    return task;
+  };
+
+  const requestConsentOnce = (): Promise<boolean> => {
     if (consentTask === undefined) {
       consentTask = (async () => {
         canRequestAds = false;
-        await initialize();
-        let info = await sdk.requestConsentInfo();
+        const audience = readAudience();
+        await initialize(audience);
+        let info = await (audience === undefined
+          ? sdk.requestConsentInfo()
+          : sdk.requestConsentInfo({ tagForUnderAgeOfConsent: audience !== 'general' }));
         if (info.status === AdmobConsentStatus.REQUIRED && info.isConsentFormAvailable) {
           info = await sdk.showConsentForm();
         }
         canRequestAds = info.canRequestAds === true;
+        consentAudience = audience;
         privacyOptionsRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
         return canRequestAds;
       })().finally(() => { consentTask = undefined; });
     }
     return consentTask;
+  };
+  /**
+   * Consent was answered for the audience the game names now, and the SDK is
+   * still configured for that same audience: another provider over the same
+   * SDK may have configured it for its own since.
+   */
+  const consentReady = (): boolean => canRequestAds && readAudience() === consentAudience
+    && sdkConfiguration().applied === configurationKey(consentAudience);
+  // A caller may join a request that began for an earlier answer, or another
+  // call may have configured the SDK meanwhile; ask once more for the current one.
+  const requestConsent = async (): Promise<boolean> => {
+    const allowed = await requestConsentOnce();
+    // A refusal stands only for the audience it was given for.
+    if (consentReady() || !allowed && readAudience() === consentAudience) {
+      return allowed;
+    }
+    return await requestConsentOnce() && consentReady();
   };
 
   const providerId = 'admob-rewarded';
@@ -204,7 +327,7 @@ export function createCapacitorAdMobRewardedProvider(
         reason: 'configuration-required',
       };
     }
-    if (!canRequestAds || uncertainSdk.has(sdk) || pendingLoadSdk.has(sdk)) {
+    if (!consentReady() || uncertainSdk.has(sdk) || pendingLoadSdk.has(sdk)) {
       return {
         state: 'action-required',
         reason: 'action-required',
@@ -242,6 +365,8 @@ export function createCapacitorAdMobRewardedProvider(
     if (adId === undefined) {
       return noStart('configuration-required', 'unavailable');
     }
+    // The audience consent was just checked for; this ad is requested for it.
+    const audience = consentAudience;
     activeSdk.add(sdk);
     let sequence = 0;
     let started = false;
@@ -354,9 +479,15 @@ export function createCapacitorAdMobRewardedProvider(
           }
         }),
       );
+      // The game may have answered differently, or the SDK may have been
+      // configured again, while this show was getting ready.
+      if (!consentReady() || consentAudience !== audience) {
+        return noStart('action-required', 'unavailable');
+      }
       const preparation = sdk.prepareRewardVideoAd({
         adId,
         ...(input.isTesting === undefined ? {} : { isTesting: input.isTesting }),
+        ...(audience === undefined || audience === 'general' ? {} : { npa: true }),
         ssv: { userId: playerId, customData },
       });
       void preparation.then(
@@ -383,6 +514,13 @@ export function createCapacitorAdMobRewardedProvider(
       }
       if (typeof loaded.adUnitId !== 'string' || !unitPattern.test(loaded.adUnitId)) {
         return noStart('transient-failure');
+      }
+      // The answer may also have changed while the ad was loading. An ad
+      // requested for the earlier audience is not presented to the new one.
+      // The SDK's configuration is not read again here: the request already
+      // carried the one it was made under.
+      if (readAudience() !== audience) {
+        return noStart('action-required', 'unavailable');
       }
       // At this point SSV is attached to the original operation. Lookup correlation
       // is useful even when the caller's deadline precedes an earned SDK callback.
@@ -504,18 +642,25 @@ export function createCapacitorAdMobRewardedProvider(
     features: ['rewardedAds'],
     methods: ['ads.preload', 'ads.showRewarded'],
     async getAvailability() {
-      if (uncertainSdk.has(sdk) || pendingLoadSdk.has(sdk) || !canRequestAds) {
+      if (uncertainSdk.has(sdk) || pendingLoadSdk.has(sdk) || !consentReady()) {
         return { rewardedAds: 'action-required' };
       }
       return { rewardedAds: activeSdk.has(sdk) ? 'temporarily-unavailable' : 'available' };
     },
     requestConsent,
+    privacyOptionsRequired: () => privacyOptionsRequired,
     async showPrivacyOptions() {
       if (!privacyOptionsRequired) {
         return;
       }
       canRequestAds = false;
-      await initialize();
+      // A consent request in flight owns the SDK configuration until it ends.
+      await consentTask?.catch(() => undefined);
+      canRequestAds = false;
+      // The message needs a started SDK, not another configuration of one.
+      if (sdkConfiguration().applied === undefined) {
+        await initialize(readAudience());
+      }
       try {
         await sdk.showPrivacyOptionsForm();
       } finally {

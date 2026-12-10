@@ -100,7 +100,11 @@ Cloudflare:
       `--store app-store`; [store product sync](./STORE_PRODUCT_SYNC.md)).
 - [ ] Ads: `ads.admob.publisherId` in `mpgd.game.json` if AdMob is used;
       `ads.admob.advertisingId: "removed"` only for a deliberate
-      no-advertising-ID policy such as a child-directed game.
+      no-advertising-ID policy such as a child-directed game. Decide who the
+      ads are for: the AdMob provider's `audience` option tags requests for a
+      child or a player under the age of consent, and personalized ads need the
+      advertising ID permission and a game-owned age question
+      ([audience](https://github.com/imjlk/mpgd-kit/blob/main/adapters/capacitor/README.md#audience-and-personalized-ads)).
 
 ## 3. Native shell
 
