@@ -177,6 +177,17 @@ for (const [name, value] of [
     `The Android shell must set ${name} = ${value} (Capacitor 9)`,
   );
 }
+// The release build is minified. WorkManager, which AdMob brings into a
+// game's shell, creates these classes by reflection, and AGP 9's R8 removes
+// the no-argument constructor of a class a library keeps without members.
+const androidKeepRules = read('apps/mobile-capacitor/android/app/proguard-rules.pro')
+  .split(/\r?\n/u);
+for (const superclass of ['androidx.room.RoomDatabase', 'androidx.work.InputMerger']) {
+  assert.ok(
+    androidKeepRules.includes(`-keep class * extends ${superclass} { <init>(); }`),
+    `The Android shell must keep the no-argument constructor of ${superclass} subclasses: a minified release with AdMob crashes at process start without it`,
+  );
+}
 assert.match(
   read('apps/mobile-capacitor/ios/App/App/Info-Smoke.plist'),
   /UISceneDelegateClassName/,

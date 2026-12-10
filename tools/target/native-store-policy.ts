@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import {
   inspectCrashReportingShell,
@@ -8,8 +8,11 @@ import {
 import { readIosReleaseInfoPlist } from '../../packages/cli/src/native-shell-identity.js';
 import { readIosPushWiringInput } from '../../packages/cli/src/native-shell-ios-push-files.js';
 import {
+  androidGradleKeepRuleFiles,
+  androidKeepRulesIncludes,
   inspectAndroidManifestAds,
   inspectAndroidManifestOrientation,
+  inspectAndroidWorkManagerKeepRules,
   inspectIosAppPrivacyManifest,
   inspectIosFirebaseConfig,
   inspectIosInfoPlistAds,
@@ -95,6 +98,11 @@ export function inspectNativeStorePolicy(input: {
   // AdMob application ID or the advertising ID line may live there.
   const releaseManifest = join(input.shellApp, 'android/app/src/release/AndroidManifest.xml');
   const releaseSource = existsSync(releaseManifest) ? readFileSync(releaseManifest, 'utf8') : '';
+  const appGradle = readFirstFile(input.shellApp, [
+    'android/app/build.gradle',
+    'android/app/build.gradle.kts',
+  ]);
+  const keepRules = readAndroidAppKeepRules(input.shellApp, appGradle);
   return [
     ...inspectAndroidManifestOrientation(manifestSource, orientation),
     ...inspectAndroidManifestAds(
@@ -102,6 +110,16 @@ export function inspectNativeStorePolicy(input: {
       usesAds,
       usesAds ? readGameAdvertisingIdPolicy(gameConfigJson) : 'declared',
     ),
+    // AdMob brings WorkManager, whose reflective constructors a minified
+    // release needs kept from AGP 9.
+    ...inspectAndroidWorkManagerKeepRules({
+      usesAds,
+      appGradle,
+      rootGradle: readFirstFile(input.shellApp, ['android/build.gradle', 'android/build.gradle.kts']),
+      gradleProperties: readFirstFile(input.shellApp, ['android/gradle.properties']),
+      proguardRules: keepRules?.rules,
+      ...(keepRules === undefined ? {} : { rulesFile: keepRules.file }),
+    }),
     // `--providers crash-reporting`: the Firebase config file and the Gradle plugin.
     ...inspectCrashReportingShell({
       platform: 'android',
@@ -128,6 +146,60 @@ export function shellInstallsFirebaseMessaging(shellApp: string): boolean {
 export function shellInstallsCrashlytics(shellApp: string): boolean {
   const shellPackage = join(shellApp, 'package.json');
   return existsSync(shellPackage) && shellUsesCrashlytics(readJson(shellPackage));
+}
+
+/** The first of `candidates` that is a file under the shell, or an empty source. */
+function readFirstFile(shellApp: string, candidates: readonly string[]): string {
+  for (const candidate of candidates) {
+    const file = join(shellApp, candidate);
+    if (existsSync(file) && lstatSync(file).isFile()) {
+      return readFileSync(file, 'utf8');
+    }
+  }
+  return '';
+}
+
+/**
+ * The rules files the release build type names, joined, with the files they
+ * `-include`, and the shell-relative path of the first one. A named file that
+ * does not exist reads as empty: R8 gets no rules from it. `undefined` when
+ * the script names no rules file, or names one in a way that cannot be read
+ * from the script, so nothing can be checked.
+ */
+function readAndroidAppKeepRules(
+  shellApp: string,
+  appGradle: string,
+): { readonly rules: string; readonly file: string } | undefined {
+  const files = androidGradleKeepRuleFiles(appGradle)?.map((name) =>
+    resolve(shellApp, 'android', name.base === 'app' ? 'app' : '.', name.path),
+  );
+  const first = files?.[0];
+  if (files === undefined || first === undefined) {
+    return undefined;
+  }
+  const seen = new Set<string>();
+  return {
+    rules: files.map((file) => readKeepRulesFile(file, seen)).join('\n'),
+    file: relative(resolve(shellApp), first).split(sep).join('/'),
+  };
+}
+
+/** A rules file with the files it includes, each read once. */
+function readKeepRulesFile(file: string, seen: Set<string>): string {
+  if (seen.has(file) || !isFile(file)) {
+    return '';
+  }
+  seen.add(file);
+  const source = readFileSync(file, 'utf8');
+  return [
+    source,
+    ...androidKeepRulesIncludes(source)
+      .map((name) => readKeepRulesFile(resolve(dirname(file), name), seen)),
+  ].join('\n');
+}
+
+function isFile(file: string): boolean {
+  return existsSync(file) && lstatSync(file).isFile();
 }
 
 function readJson(file: string): unknown {

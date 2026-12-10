@@ -1,3 +1,4 @@
+import { maskGradleStrings, stripGradleComments } from './native-shell-identity.js';
 import { notificationsMessagingPlugin } from './notifications-starter.js';
 
 /**
@@ -959,6 +960,391 @@ export function inspectIosInfoPlistAds(
     });
   }
   return issues;
+}
+
+// R8 keep rules of the Android release build.
+
+/** The app module's own keep rules file, which the Capacitor template names in `proguardFiles`. */
+export const androidAppKeepRulesFile = 'android/app/proguard-rules.pro';
+
+/**
+ * Classes WorkManager creates by reflection, with what a minified release
+ * does once R8 has removed their no-argument constructor.
+ */
+const androidWorkManagerReflectiveClasses = [
+  {
+    superclass: 'androidx.room.RoomDatabase',
+    failure: 'the release build stops at process start ("Failed to create an instance of '
+      + 'androidx.work.impl.WorkDatabase")',
+  },
+  {
+    superclass: 'androidx.work.InputMerger',
+    failure: 'WorkManager jobs fail ("Could not create Input Merger")',
+  },
+] as const;
+
+const androidKeepNoArgumentConstructor = (superclass: string): string =>
+  `-keep class * extends ${superclass} { <init>(); }`;
+
+/**
+ * Keep rules for WorkManager, which the Google Mobile Ads SDK of the AdMob
+ * plugin depends on. `androidx.work:work-runtime` 2.7.0 and the
+ * `androidx.room:room-runtime` 2.2.5 it brings keep their subclasses with no
+ * member clause (`-keep class * extends androidx.room.RoomDatabase`) and
+ * create them by reflection. AGP 9 turns
+ * `android.r8.strictFullModeForKeepRules` on, and R8 then removes the
+ * no-argument constructor of a class kept that way. A minified release build
+ * stops at process start with "Failed to create an instance of
+ * androidx.work.impl.WorkDatabase", and with the database kept its jobs fail
+ * with "Could not create Input Merger". Debug builds are not minified and
+ * start. The rules match nothing in an app without WorkManager.
+ */
+export const androidWorkManagerKeepRules: readonly string[] = Object.freeze(
+  androidWorkManagerReflectiveClasses.map((entry) =>
+    androidKeepNoArgumentConstructor(entry.superclass),
+  ),
+);
+
+const androidWorkManagerKeepRulesComment: readonly string[] = [
+  '# Added by mpgd target init capacitor. WorkManager, which the Google Mobile Ads',
+  '# SDK of the AdMob plugin depends on, creates these classes by reflection.',
+  '# AGP 9 (android.r8.strictFullModeForKeepRules) removes the no-argument',
+  '# constructor of a class that a library keeps without naming members. A',
+  '# minified release build then stops at process start with "Failed to create an',
+  '# instance of androidx.work.impl.WorkDatabase", or fails its WorkManager jobs.',
+];
+
+/** The WorkManager keep rules a ProGuard rules source does not carry yet. */
+export function missingAndroidWorkManagerKeepRules(rules: string): readonly string[] {
+  return missingAndroidWorkManagerClasses(rules)
+    .map((entry) => androidKeepNoArgumentConstructor(entry.superclass));
+}
+
+function missingAndroidWorkManagerClasses(
+  rules: string,
+): readonly (typeof androidWorkManagerReflectiveClasses)[number][] {
+  // `#` starts a comment anywhere on a ProGuard rules line.
+  const active = rules.replace(/#[^\n]*/gu, '');
+  return androidWorkManagerReflectiveClasses
+    .filter((entry) => !keepsNoArgumentConstructor(active, entry.superclass));
+}
+
+/**
+ * Whether a `-keep`, `-keepclassmembers` or `-keepclasseswithmembers` rule
+ * names every subclass of `superclass` and keeps its no-argument constructor:
+ * `<init>()`, `<init>(...)`, `<methods>` or `*`. A rule that allows shrinking
+ * (`-keepnames`, `allowshrinking`) keeps nothing, and a rule for one named
+ * class or for a package is not recognised.
+ */
+function keepsNoArgumentConstructor(rules: string, superclass: string): boolean {
+  // No `-` between the option and `class`, so a match never starts at an earlier option.
+  const rule = new RegExp(
+    `-keep(?:classmembers|classeswithmembers)?((?:\\s*,\\s*[a-z]+)*)\\s[^{;-]*?\\bclass\\s+\\*\\*?`
+      + `\\s+(?:extends|implements)\\s+${escapeRegExp(superclass)}\\s*\\{([^}]*)\\}`,
+    'gu',
+  );
+  return [...rules.matchAll(rule)].some((match) =>
+    !/\ballowshrinking\b/u.test(match[1] ?? '')
+    && /<init>\s*\(\s*(?:\.\.\.)?\s*\)|<methods>|(?:^|[;\s])\*\s*;/u.test(match[2] ?? ''));
+}
+
+/**
+ * Appends the WorkManager keep rules a rules file lacks, with the comment
+ * that explains them. Unchanged when the file already carries both.
+ */
+export function applyAndroidWorkManagerKeepRules(rules: string): string {
+  const missing = missingAndroidWorkManagerKeepRules(rules);
+  if (missing.length === 0) {
+    return rules;
+  }
+  const newline = rules.includes('\r\n') ? '\r\n' : '\n';
+  const head = rules.trim() === '' ? '' : `${rules.trimEnd()}${newline}${newline}`;
+  return `${head}${[...androidWorkManagerKeepRulesComment, ...missing].join(newline)}${newline}`;
+}
+
+/**
+ * Whether the app module's Gradle script minifies the release build type:
+ * the last `minifyEnabled` / `isMinifyEnabled` write that applies to it, in a
+ * `release` block, a block for every build type, or a dotted assignment
+ * (`buildTypes.release.minifyEnabled = false`). Writes of other build types
+ * do not count. `undefined` when that write is not `true` or `false`: the
+ * script computes the value. A script with no write is not minified, the AGP
+ * default.
+ */
+export function androidGradleEnablesMinify(appGradle: string): boolean | undefined {
+  const view = androidGradleReleaseView(appGradle);
+  // String contents are blanked: a message that mentions the setting sets nothing.
+  const masked = maskGradleStrings(view.script);
+  let setting: boolean | undefined = false;
+  for (const match of masked.matchAll(/\b(?:is|set)?[mM]inifyEnabled\b([^\n;}]*)/gu)) {
+    const owner = /(?:\b(\w+)|\(\s*["'](\w+)["']\s*\))\s*\.\s*$/u.exec(
+      view.script.slice(Math.max(0, match.index - 80), match.index),
+    );
+    const value = gradleWrittenValue(match[1] ?? '');
+    if (value === undefined || view.otherBuildTypes.has(owner?.[1] ?? owner?.[2] ?? '')) {
+      continue;
+    }
+    setting = value === 'true' ? true : value === 'false' ? false : undefined;
+  }
+  return setting;
+}
+
+/**
+ * The value that the text after a property name writes (`= v`, `(v)`, or
+ * Groovy's `name v`), or `undefined` when that text reads the property.
+ */
+function gradleWrittenValue(rest: string): string | undefined {
+  const written = /^\s*=(?!=)(.*)$/u.exec(rest)?.[1]
+    ?? /^\s*\((.*)\)\s*$/u.exec(rest)?.[1]
+    ?? /^[ \t]+(?=[\w"'$(])(.*)$/u.exec(rest)?.[1];
+  const value = written?.trim();
+  return value === undefined || value === '' ? undefined : value;
+}
+
+/** A keep-rule file as the app module's Gradle script names it. */
+export interface AndroidKeepRulesFileName {
+  readonly path: string;
+  /** `app`: relative to `android/app`; `root`: `rootProject.file(...)`, relative to `android`. */
+  readonly base: 'app' | 'root';
+}
+
+/**
+ * The keep-rule files that the `proguardFiles` / `proguardFile` statements of
+ * the release build type name: a string, `file("...")` or
+ * `rootProject.file("...")`. Statements of other build types are left out,
+ * and so is `getDefaultProguardFile(...)`, which is AGP's own file.
+ * `undefined` when the list cannot be read from the script: a statement names
+ * a file any other way (a variable, an interpolated string, a file tree), or
+ * replaces a list (`proguardFiles = [...]`, `setProguardFiles(...)`) after an
+ * earlier statement, which may or may not be the list it replaces.
+ */
+export function androidGradleKeepRuleFiles(
+  appGradle: string,
+): readonly AndroidKeepRulesFileName[] | undefined {
+  const { script } = androidGradleReleaseView(appGradle);
+  const masked = maskGradleStrings(script);
+  const files = new Map<string, AndroidKeepRulesFileName>();
+  for (const statement of masked.matchAll(/\b(?:setP|p)roguardFiles?\b[ \t]*/gu)) {
+    const from = statement.index + statement[0].length;
+    const to = masked[from] === '('
+      ? gradleClose(masked, from, '(', ')')
+      : gradleStatementEnd(masked, from);
+    const replaces = statement[0].startsWith('set') || masked[from] === '=';
+    if (replaces && files.size > 0) {
+      return undefined;
+    }
+    const unread = script.slice(from, to)
+      .replace(/\bgetDefaultProguardFile\s*\(\s*(?:"[^"\n]*"|'[^'\n]*')\s*\)/gu, '')
+      .replace(
+        /(?:\b(rootProject|project)\s*\.\s*)?\bfile\s*\(\s*(["'])([^"'\n$]+)\2\s*\)|(["'])([^"'\n$]+)\4/gu,
+        (_match, owner: string | undefined, _q, inFile: string | undefined, _p, bare: string) => {
+          const file: AndroidKeepRulesFileName = {
+            path: inFile ?? bare,
+            base: owner === 'rootProject' ? 'root' : 'app',
+          };
+          files.set(`${file.base}:${file.path}`, file);
+          return '';
+        },
+      );
+    if (!/^[\s,()[\]=]*$/u.test(unread)) {
+      return undefined;
+    }
+  }
+  return [...files.values()];
+}
+
+/** Rules files a ProGuard rules source pulls in with `-include`, as written. */
+export function androidKeepRulesIncludes(rules: string): readonly string[] {
+  return [...rules.replace(/#[^\n]*/gu, '').matchAll(
+    /(?:^|\s)-include\s+(?:"([^"\n]+)"|'([^'\n]+)'|(\S+))/gu,
+  )].map((match) => match[1] ?? match[2] ?? match[3] ?? '');
+}
+
+interface GradleSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** Blocks inside `buildTypes { }` that configure every build type, not one named like them. */
+const gradleSharedBuildTypeBlocks: ReadonlySet<string> = new Set([
+  'release',
+  'all',
+  'each',
+  'configureEach',
+  'forEach',
+]);
+
+/**
+ * The app module's Gradle script as the release build type reads it:
+ * comment-free, with the blocks of the other build types blanked (offsets
+ * stay the same). The other build types are `debug` and the named children
+ * of `buildTypes { }`.
+ */
+function androidGradleReleaseView(appGradle: string): {
+  readonly script: string;
+  readonly otherBuildTypes: ReadonlySet<string>;
+} {
+  const clean = stripGradleComments(appGradle);
+  // Braces are matched with string contents blanked; offsets stay the same.
+  const masked = maskGradleStrings(clean);
+  const otherBuildTypes = new Set(['debug']);
+  const blanked: GradleSpan[] = [...gradleNamedBlocks(clean, masked, 'debug')];
+  for (const buildTypes of gradleNamedBlocks(clean, masked, 'buildTypes')) {
+    for (const child of gradleChildBlocks(clean, masked, buildTypes)) {
+      if (!gradleSharedBuildTypeBlocks.has(child.name)) {
+        otherBuildTypes.add(child.name);
+        blanked.push(child);
+      }
+    }
+  }
+  let script = clean;
+  for (const span of blanked) {
+    script = `${script.slice(0, span.start)}${
+      script.slice(span.start, span.end).replace(/[^\n]/gu, ' ')}${script.slice(span.end)}`;
+  }
+  return { script, otherBuildTypes };
+}
+
+/** The `name { }`, `getByName("name") { }` and `named("name") { }` blocks, braces included. */
+function gradleNamedBlocks(clean: string, masked: string, name: string): readonly GradleSpan[] {
+  const header = new RegExp(`(?:\\b${name}|\\(\\s*["']${name}["']\\s*\\))\\s*\\{`, 'gu');
+  return [...clean.matchAll(header)].map((match) => {
+    const start = match.index + match[0].length - 1;
+    return { start, end: gradleClose(masked, start, '{', '}') };
+  });
+}
+
+/**
+ * The named blocks directly inside a block: `name { }` and
+ * `call("name") { }`. A block with any other header has no name to go by and
+ * is left out.
+ */
+function gradleChildBlocks(
+  clean: string,
+  masked: string,
+  parent: GradleSpan,
+): readonly (GradleSpan & { readonly name: string })[] {
+  const children: (GradleSpan & { readonly name: string })[] = [];
+  let statement = parent.start + 1;
+  for (let index = parent.start + 1; index < parent.end - 1; index += 1) {
+    const character = masked[index];
+    if (character === '\n' || character === ';' || character === '}') {
+      statement = index + 1;
+    } else if (character === '{') {
+      const end = gradleClose(masked, index, '{', '}');
+      const header = clean.slice(statement, index);
+      const name = /^\s*(\w+)\s*$/u.exec(header)?.[1]
+        ?? /^\s*\w+\s*\(\s*["'](\w+)["']\s*\)\s*$/u.exec(header)?.[1];
+      if (name !== undefined) {
+        children.push({ start: index, end, name });
+      }
+      index = end - 1;
+      statement = end;
+    }
+  }
+  return children;
+}
+
+/** The offset after the bracket that closes the one at `open`, or the end of an unclosed script. */
+function gradleClose(masked: string, open: number, opening: string, closing: string): number {
+  let depth = 0;
+  for (let index = open; index < masked.length; index += 1) {
+    if (masked[index] === opening) {
+      depth += 1;
+    } else if (masked[index] === closing) {
+      depth -= 1;
+      if (depth === 0) {
+        return index + 1;
+      }
+    }
+  }
+  return masked.length;
+}
+
+/**
+ * The end of the statement whose arguments start at `from`: the end of its
+ * line (of the last line, while a line ends with a comma or inside a
+ * bracket), or the `;` or `}` that closes it on the same line.
+ */
+function gradleStatementEnd(masked: string, from: number): number {
+  let depth = 0;
+  for (let index = from; index < masked.length; index += 1) {
+    const character = masked[index];
+    if (character === '(' || character === '[') {
+      depth += 1;
+    } else if (character === ')' || character === ']') {
+      depth -= 1;
+      if (depth < 0) {
+        return index;
+      }
+    } else if (depth === 0 && (character === ';' || character === '}')) {
+      return index;
+    } else if (depth === 0 && character === '\n' && !/,\s*$/u.test(masked.slice(from, index))) {
+      return index;
+    }
+  }
+  return masked.length;
+}
+
+/**
+ * Whether R8 applies full mode strictly to keep rules: the value
+ * `android/gradle.properties` sets for `android.r8.strictFullModeForKeepRules`,
+ * otherwise AGP's default (on from AGP 9), read from the root build script's
+ * `com.android.tools.build:gradle` classpath or `com.android.application`
+ * plugin version. `undefined` when neither names a version.
+ */
+export function androidR8KeepRulesAreStrict(
+  rootGradle: string,
+  gradleProperties: string,
+): boolean | undefined {
+  const explicit = [...gradleProperties.matchAll(
+    /^[ \t]*android\.r8\.strictFullModeForKeepRules[ \t]*[=:][ \t]*(\S+)[ \t]*$/gmu,
+  )].at(-1)?.[1];
+  if (explicit !== undefined) {
+    return explicit.toLowerCase() === 'true';
+  }
+  const clean = stripGradleComments(rootGradle);
+  const major = /['"]com\.android\.tools\.build:gradle:(\d+)\./u.exec(clean)?.[1]
+    ?? /['"]com\.android\.application['"]\s*\)?\s*version\s*\(?\s*['"](\d+)\./u.exec(clean)?.[1];
+  return major === undefined ? undefined : Number(major) >= 9;
+}
+
+/**
+ * Production-build check for a shell that installs AdMob and minifies its
+ * release with strict keep rules (`androidWorkManagerKeepRules` explains the
+ * failures). `proguardRules` is the content of the rules files the release
+ * build type names (`androidGradleKeepRuleFiles`) with the files they
+ * include, and `rulesFile` the first of them, for the message. The check
+ * fails a production build, so it only speaks when it can read the shell: a
+ * shell whose AGP version or rules files cannot be read (`proguardRules`
+ * undefined) is left to the game.
+ */
+export function inspectAndroidWorkManagerKeepRules(input: {
+  readonly usesAds: boolean;
+  readonly appGradle: string;
+  readonly rootGradle: string;
+  readonly gradleProperties: string;
+  readonly proguardRules: string | undefined;
+  readonly rulesFile?: string;
+}): readonly NativeShellPolicyIssue[] {
+  if (!input.usesAds || input.proguardRules === undefined
+    || androidGradleEnablesMinify(input.appGradle) !== true
+    || androidR8KeepRulesAreStrict(input.rootGradle, input.gradleProperties) !== true) {
+    return [];
+  }
+  const missing = missingAndroidWorkManagerClasses(input.proguardRules);
+  if (missing.length === 0) {
+    return [];
+  }
+  return [{
+    level: 'error',
+    message: 'The shell installs AdMob and minifies its release build, and R8 (strict keep '
+      + 'rules, the AGP 9 default) removes constructors that WorkManager, a dependency of the '
+      + 'Google Mobile Ads SDK, calls by reflection: '
+      + `${missing.map((entry) => entry.failure).join(', and ')}. Debug builds are not minified `
+      + `and do not show it. Add to ${input.rulesFile ?? androidAppKeepRulesFile}: ${
+        missing.map((entry) => androidKeepNoArgumentConstructor(entry.superclass)).join(' ')}`,
+  }];
 }
 
 // iOS push (`--providers notifications`).
