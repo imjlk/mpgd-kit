@@ -3359,7 +3359,8 @@ function assertAdMobMatchesCapacitor(
     }
     const range = validRange(specifier);
     const floor = range === null ? null : minVersion(range);
-    if (floor === null || String(floor.major) === capacitorMajor) {
+    // `*` and other ranges from 0.x say nothing about the AdMob line.
+    if (floor === null || floor.major === 0 || String(floor.major) === capacitorMajor) {
       continue;
     }
     throw new Error(

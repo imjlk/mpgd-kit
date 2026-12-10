@@ -474,6 +474,8 @@ export function createCapacitorAdMobRewardedProvider(
       );
       await listen(
         sdk.addListener(RewardAdPluginEvents.FailedToLoad, (error) => {
+          // Android NO_FILL is 3 in both the legacy SDK (AdMob 8) and the
+          // Next-Gen SDK (AdMob 9); 9 is the legacy mediation no-fill.
           if (nativeTarget === 'android' && (error.code === 3 || error.code === 9) || nativeTarget === 'ios' && error.code === 1) {
             loadFailure = 'no-fill';
           }
