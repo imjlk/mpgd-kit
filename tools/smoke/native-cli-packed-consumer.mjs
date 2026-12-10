@@ -73,6 +73,8 @@ try {
     version: '1.2.3',
     packageManager: 'pnpm@11.29.0',
     type: 'module',
+    // Deliberately Capacitor 8 while the reference shell and template are on 9:
+    // this consumer keeps the published packages tested against a Capacitor 8 game.
     dependencies: {
       '@capacitor/app': '8.1.2',
       '@capacitor/core': '8.6.3',

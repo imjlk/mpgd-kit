@@ -13,10 +13,12 @@ the stores change their rules, so re-check the linked pages before you submit.
 
 - **Android target API.** From 31 August 2026 new apps and updates must target
   API 36 ([Play target API](https://support.google.com/googleplay/android-developer/answer/11926878)).
-  The kit shell targets and compiles against 36 (`android/variables.gradle`).
+  The kit shell, on Capacitor 9, targets and compiles against 37
+  (`android/variables.gradle`); a Capacitor 8 shell uses 36.
 - **Xcode and SDK.** From 28 April 2026 App Store uploads need Xcode 26 and the
   iOS 26 SDK ([Apple upcoming requirements](https://developer.apple.com/news/upcoming-requirements/)).
-  The kit's CI and generated workflow use `macos-26`.
+  The kit's CI and generated workflow use the `xcode-27` image (Xcode 27,
+  which Capacitor 9 needs).
 - **Android 16 large screens.** Apps targeting API 36 lose orientation locks on
   tablets and foldables unless they declare themselves games
   ([behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16)).

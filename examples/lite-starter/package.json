@@ -53,8 +53,8 @@
   "dependencies": {
     "@ait-co/polyfill": "^0.1.19",
     "@apps-in-toss/web-framework": "3.12.1",
-    "@capacitor/app": "8.1.2",
-    "@capacitor/core": "8.6.3",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.1.1",
     "@mpgd/adapter-ait": "workspace:*",
     "@mpgd/adapter-browser": "workspace:*",
     "@mpgd/adapter-capacitor": "workspace:*",

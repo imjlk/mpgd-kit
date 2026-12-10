@@ -6,20 +6,20 @@
   "scripts": {
     "cap": "cap",
     "sync:android": "cap sync android",
-    "sync:ios": "cap sync ios",
+    "sync:ios": "echo 'Run pnpm build:target ios staging --variant simulator instead: in this workspace, cap sync ios rewrites native-plugins/capacitor-game-services/Package.swift.' >&2 && exit 1",
     "open:android": "cap open android",
     "open:ios": "cap open ios",
     "check": "ttsc --noEmit"
   },
   "dependencies": {
-    "@capacitor/android": "8.6.3",
-    "@capacitor/app": "8.1.2",
-    "@capacitor/core": "8.6.3",
-    "@capacitor/ios": "8.6.3",
+    "@capacitor/android": "9.1.1",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.1.1",
+    "@capacitor/ios": "9.1.1",
     "@mpgd/capacitor-game-services": "workspace:*"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.3",
+    "@capacitor/cli": "9.1.1",
     "ttsc": "0.39.3",
     "typescript": "7.0.2"
   }
