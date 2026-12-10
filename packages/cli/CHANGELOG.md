@@ -1,5 +1,16 @@
 # @mpgd/cli
 
+## 0.77.0 — 2026-12-10
+
+### Changed
+
+- [2c023ee1](https://github.com/imjlk/mpgd-kit/commit/2c023ee1fdd826ee1a2306f215f3a325528c680c) New games start on Capacitor 9.1.1: the game template pins `@capacitor/core` 9.1.1 and `@capacitor/app` 9.0.2, so `mpgd target init capacitor` generates a Capacitor 9 shell. Capacitor 9 needs Xcode 27 and Android SDK platform 37. The generated deploy workflow runs iOS jobs on the `xcode-27` runner image and installs Android SDK platforms 36 and 37, so it builds both Capacitor 8 and 9 games. Existing games stay on their Capacitor version until they move; see `docs/CAPACITOR_9_MIGRATION.md`. — Thanks @imjlk!
+- [de2a41ac](https://github.com/imjlk/mpgd-kit/commit/de2a41ac565ff22906ad53d9f86a11ab266b9192) The AdMob rewarded provider now accepts `@capacitor-community/admob` 9.0.0, the release for Capacitor 9, next to the 8.x line. `mpgd target init capacitor` no longer refuses a Capacitor 9 game that uses AdMob. Instead it requires AdMob on the same major as Capacitor, in the game and in an existing shell, and names the version to pin when they differ. AdMob 9 moves Android to the Google Mobile Ads Next-Gen SDK; the adapter README and `docs/CAPACITOR_9_MIGRATION.md` describe the native changes. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-capacitor@0.21.0, @mpgd/capacitor-play-billing@0.7.1, @mpgd/capacitor-storekit@0.8.1
+
 ## 0.76.0 — 2026-12-10
 
 ### Added

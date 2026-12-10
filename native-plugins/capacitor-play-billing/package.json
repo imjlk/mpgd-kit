@@ -1,6 +1,6 @@
 {
   "name": "@mpgd/capacitor-play-billing",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Opt-in Android Google Play Billing purchase collector for mpgd Capacitor games.",
   "license": "MIT",
   "repository": {
@@ -33,7 +33,7 @@
   },
   "peerDependencies": {
     "@capacitor/core": "^8.5.1 || ^9.0.0",
-    "@mpgd/adapter-capacitor": "^0.20.0",
+    "@mpgd/adapter-capacitor": "^0.21.0",
     "@mpgd/bridge": "^0.20.0",
     "@mpgd/platform": "^0.38.0"
   },
