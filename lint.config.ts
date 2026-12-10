@@ -80,11 +80,12 @@ const evidenceGraph = {
 } satisfies ITtscEvidenceGraphConfig;
 
 // Source-scoped rules and formatting live in lint.source.config.ts (see the
-// note there on files outside the kit). This root entry carries only the
+// note there on files outside the kit), loaded through the pure-package entry
+// in lint.pure-packages.config.ts. This root entry carries only the
 // global ignores and the project-level evidence rules, which ttsc accepts only
 // in an entry without `files`.
 export default {
-  extends: './lint.source.config.ts',
+  extends: './lint.pure-packages.config.ts',
   ignores: ignoredSourceFiles,
   ...(evidenceEnabled ? {
     plugins: { evidence },

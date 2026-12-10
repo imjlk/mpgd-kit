@@ -32,6 +32,7 @@ export const packageBuildToolchainFiles = [
   'tsconfig.native-build-package.json',
   'lint.config.ts',
   'lint.source.config.ts',
+  'lint.pure-packages.config.ts',
   'strip.config.ts',
 ] as const;
 
