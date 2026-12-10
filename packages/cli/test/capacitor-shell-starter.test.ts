@@ -231,11 +231,51 @@ try {
   gameDependencies['@capacitor/app'] = '9.0.2';
   writeJson('package.json', gamePackage);
   assert.throws(() => planCapacitorShellStarter(options), /same major/u);
-  // AdMob 8.x peers only on Capacitor 8.
+  // Each AdMob major installs only with the Capacitor major of the same number.
   gameDependencies['@capacitor/core'] = '9.1.1';
   gameDependencies['@capacitor-community/admob'] = '8.5.1';
   writeJson('package.json', gamePackage);
-  assert.throws(() => planCapacitorShellStarter(options), /Keep this game on Capacitor 8/u);
+  assert.throws(
+    () => planCapacitorShellStarter(options),
+    /The game declares @capacitor-community\/admob 8\.5\.1, but the game is on Capacitor 9: AdMob 8\.x installs only with Capacitor 8\. Pin @capacitor-community\/admob 9\.0\.0/u,
+  );
+  gameDependencies['@capacitor/core'] = '8.6.3';
+  gameDependencies['@capacitor/app'] = '8.1.2';
+  gameDependencies['@capacitor-community/admob'] = '^9.0.0';
+  writeJson('package.json', gamePackage);
+  assert.throws(
+    () => planCapacitorShellStarter(options),
+    /AdMob 9\.x installs only with Capacitor 9\. Pin @capacitor-community\/admob 8\.5\.1/u,
+  );
+  // A shell that still lists AdMob 8 is refused once the game moves to Capacitor 9.
+  delete gameDependencies['@capacitor-community/admob'];
+  gameDependencies['@capacitor/core'] = '9.1.1';
+  gameDependencies['@capacitor/app'] = '9.0.2';
+  writeJson('package.json', gamePackage);
+  mkdirSync(path.join(root, 'apps/mobile-capacitor'), { recursive: true });
+  writeJson('apps/mobile-capacitor/package.json', {
+    dependencies: { '@capacitor-community/admob': '8.5.1' },
+  });
+  assert.throws(
+    () => planCapacitorShellStarter(options),
+    /The shell declares @capacitor-community\/admob 8\.5\.1/u,
+  );
+  // AdMob 9 on Capacitor 9 passes the gate (and stops at the next check here).
+  writeJson('apps/mobile-capacitor/package.json', {
+    dependencies: { '@capacitor-community/admob': '9.0.0' },
+  });
+  gameDependencies['@capacitor-community/admob'] = '9.0.0';
+  writeJson('package.json', gamePackage);
+  assert.doesNotThrow(() => {
+    try {
+      planCapacitorShellStarter(options);
+    } catch (error) {
+      if (error instanceof Error && /admob/iu.test(error.message)) {
+        throw error;
+      }
+    }
+  });
+  rmSync(path.join(root, 'apps/mobile-capacitor'), { recursive: true, force: true });
   gameDependencies['@capacitor/core'] = '8.6.3';
   delete gameDependencies['@capacitor-community/admob'];
   gameDependencies['@capacitor/app'] = '8.1.2';

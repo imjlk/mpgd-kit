@@ -517,15 +517,16 @@ Commerce v2 PR C4 removed the v1 surface in one major release.
 
 ## Opt-in AdMob rewarded ads
 
-Install `@capacitor-community/admob@8.5.1` in the game-owned Capacitor project,
+Install `@capacitor-community/admob` in the game-owned Capacitor project, at
+the major of the shell's Capacitor: 8.5.1 on Capacitor 8, 9.0.0 on Capacitor 9;
 configure the distinct AdMob **application ID** in AndroidManifest.xml and
 Info.plist, and run `cap sync`. Use the [plugin installation and native setup
 guide](https://github.com/capacitor-community/admob#installation) for the exact
 Android and iOS keys, SKAdNetwork list, and tracking disclosure. The optional
 `@mpgd/adapter-capacitor/admob` subpath does not load from the base adapter;
 games that do not install AdMob retain their existing SDK-free gateway.
-The community plugin currently targets Google Mobile Ads Android 25.4.x and
-iOS 13.11.0. Its Android default uses a dynamic patch selector; set
+On Capacitor 8 the community plugin targets Google Mobile Ads Android 25.4.x
+and iOS 13.11.0. Its Android default uses a dynamic patch selector; set
 `playServicesAdsVersion = '25.4.0'` in the game-owned `variables.gradle` to
 keep release builds reproducible until the plugin adopts a newer tested SDK.
 Since 8.5.0 the plugin also depends on the WebView Native UI Engine
@@ -535,7 +536,14 @@ Since 8.5.0 the plugin also depends on the WebView Native UI Engine
 you tested, and commit the iOS `Package.resolved` or `Podfile.lock`, so a new
 engine release does not enter a release build unreviewed.
 
-The rewarded provider supports every 8.x release from 8.1.0. From 8.3.2 the
+AdMob 9.0.0, for Capacitor 9, moves Android to the Google Mobile Ads Next-Gen
+SDK 1.2.1 and iOS to Google Mobile Ads 13.13.0. Drop `playServicesAdsVersion`
+and any direct `play-services-ads` dependency, pin `mobileAdsNextGenVersion`
+and `nativeUIEngineVersion` (engine 1.2.x) in `variables.gradle` instead, and
+check mediation adapters for Next-Gen support. The Next-Gen SDK has no
+app-wide mute or volume. `docs/CAPACITOR_9_MIGRATION.md` lists the move.
+
+The rewarded provider supports every 8.x release from 8.1.0, and 9.0.0. From 8.3.2 the
 plugin rejects a rewarded show that ends without a reward, or fails to
 present, just before it reports the dismissal or the failure; the provider
 waits briefly for that report, so an early close still reads as a closed show

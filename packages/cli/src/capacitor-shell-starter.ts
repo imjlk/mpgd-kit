@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DOMParser, type Document, type Element } from '@xmldom/xmldom';
-import { satisfies, valid, validRange } from 'semver';
+import { minVersion, satisfies, valid, validRange } from 'semver';
 
 import {
   capacitorGatewayRegistersNotifications,
@@ -43,6 +43,7 @@ import {
 } from './crash-reporting-starter.js';
 import {
   addIosAppResource,
+  admobCapacitorPlugin,
   applyAndroidManifestAdId,
   applyAndroidManifestOrientation,
   applyIosAppDelegatePushForwarding,
@@ -330,15 +331,15 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
   const existingShellManifestDependencies = existsSync(existingShellPackageFile)
     ? readJsonObject(existingShellPackageFile).dependencies
     : undefined;
-  const existingShellDeclaresAdMob = isRecord(existingShellManifestDependencies)
-    && existingShellManifestDependencies['@capacitor-community/admob'] !== undefined;
-  if (capacitorMajor === '9'
-    && (gameDependencies['@capacitor-community/admob'] !== undefined || existingShellDeclaresAdMob)) {
-    throw new Error(
-      'The game or its shell declares @capacitor-community/admob, which the kit supports only on '
-        + 'Capacitor 8 (its 8.x line peers on Capacitor 8). Keep this game on Capacitor 8.',
-    );
-  }
+  assertAdMobMatchesCapacitor(capacitorMajor, [
+    ['The game', gameDependencies[admobCapacitorPlugin]],
+    [
+      'The shell',
+      isRecord(existingShellManifestDependencies)
+        ? existingShellManifestDependencies[admobCapacitorPlugin]
+        : undefined,
+    ],
+  ]);
   const adapterFile = path.join(gameRoot, 'node_modules/@mpgd/adapter-capacitor/package.json');
   if (!existsSync(adapterFile)) {
     throw new Error('Install game dependencies before initializing the Capacitor shell.');
@@ -3333,6 +3334,41 @@ function withPackageDependencies(
       ...Object.fromEntries(missing.map((plugin) => [plugin.packageName, plugin.version])),
     },
   });
+}
+
+/** The AdMob plugin release the kit tests with each Capacitor major. */
+const admobVersionForCapacitorMajor: Readonly<Record<string, string>> = Object.freeze({
+  '8': '8.5.1',
+  '9': '9.0.0',
+});
+
+/**
+ * Refuses an AdMob plugin on another major than Capacitor: each AdMob major
+ * line installs only with the Capacitor major of the same number (8.x peers on
+ * Capacitor 8, 9.x on Capacitor 9 and the Google Mobile Ads Next-Gen SDK).
+ * A specifier that is not a semver range, such as a workspace link, is left
+ * to the package manager.
+ */
+function assertAdMobMatchesCapacitor(
+  capacitorMajor: string,
+  declarations: readonly (readonly [owner: string, specifier: unknown])[],
+): void {
+  for (const [owner, specifier] of declarations) {
+    if (typeof specifier !== 'string') {
+      continue;
+    }
+    const range = validRange(specifier);
+    const floor = range === null ? null : minVersion(range);
+    if (floor === null || String(floor.major) === capacitorMajor) {
+      continue;
+    }
+    throw new Error(
+      `${owner} declares ${admobCapacitorPlugin} ${specifier}, but the game is on Capacitor `
+        + `${capacitorMajor}: AdMob ${floor.major}.x installs only with Capacitor ${floor.major}. `
+        + `Pin ${admobCapacitorPlugin} ${admobVersionForCapacitorMajor[capacitorMajor] ?? `${capacitorMajor}.x`} `
+        + 'in the game and in the shell.',
+    );
+  }
 }
 
 /**
