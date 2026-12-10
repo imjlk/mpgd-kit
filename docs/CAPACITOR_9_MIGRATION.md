@@ -6,10 +6,10 @@ still start on Capacitor 8.6.3, the version the game template and the
 reference shell pin. This guide moves an existing game's shell
 (`apps/mobile-capacitor`) to Capacitor 9.
 
-Keep a game on Capacitor 8 if it uses the AdMob rewarded provider. The
-`@capacitor-community/admob` 8.x plugin installs only with Capacitor 8, and its
-9.x line moves to a different Google Mobile Ads SDK that the kit does not
-support yet.
+A game that uses the AdMob rewarded provider moves `@capacitor-community/admob`
+to 9.0.0 together with Capacitor; see [AdMob](#admob). Each AdMob major
+installs only with the Capacitor major of the same number, and the initializer
+refuses a mismatch.
 
 ## What Capacitor 9 changes
 
@@ -43,6 +43,7 @@ Pin exact versions, the same in the game's `package.json` and in
 | `@capacitor/local-notifications` (notifications provider) | 9.0.0 |
 | `@capacitor-firebase/messaging`, `@capacitor-firebase/crashlytics` | stay on 8.7.0 |
 | `@capawesome/capacitor-app-review` | stays on 8.1.0 |
+| `@capacitor-community/admob` (AdMob rewarded provider) | 9.0.0 |
 
 The Firebase and app-review 8.x plugins install and build in a Capacitor 9
 app. `cap sync` warns that they are "built for Capacitor 8"; the warning is
@@ -50,6 +51,27 @@ expected.
 
 Use a kit release that includes Capacitor 9 support for `@mpgd/cli` and the
 `@mpgd/*` packages.
+
+## AdMob
+
+AdMob 9.0.0 keeps the JavaScript API that the rewarded provider uses, so the
+game's code does not change. The native side does:
+
+- **Android** moves to the Google Mobile Ads Next-Gen SDK (1.2.1).
+  - Remove any direct `com.google.android.gms:play-services-ads` dependency
+    and the `playServicesAdsVersion` variable from `variables.gradle`.
+  - To keep release builds reproducible, set `mobileAdsNextGenVersion` and
+    `nativeUIEngineVersion` in `variables.gradle` to the versions you tested.
+  - Mediation adapters must support the Next-Gen SDK.
+  - The SDK has no app-wide mute or volume; the plugin's mute and volume calls
+    resolve without effect.
+- **iOS** moves to Google Mobile Ads 13.13.0. Commit the updated
+  `Package.resolved`.
+- The application IDs, the advertising ID permission and the SKAdNetwork list
+  stay where they are, and production builds check them as before.
+
+Test a rewarded ad on a device on both platforms, with test ads, before
+release.
 
 ## Regenerate the native projects (recommended)
 

@@ -62,7 +62,7 @@
     "@mpgd/target-config": "workspace:*"
   },
   "peerDependencies": {
-    "@capacitor-community/admob": "^8.1.0",
+    "@capacitor-community/admob": "^8.1.0 || ^9.0.0",
     "@capacitor-firebase/crashlytics": "^8.5.2",
     "@capacitor-firebase/messaging": "^8.5.2",
     "@capacitor/app": "^8.1.2 || ^9.0.0",
