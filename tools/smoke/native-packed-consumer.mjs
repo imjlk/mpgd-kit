@@ -145,6 +145,8 @@ function writeConsumer(packed) {
     version: '0.0.0',
     private: true,
     type: 'module',
+    // Deliberately Capacitor 8 while the reference shell and template are on 9:
+    // this consumer keeps the published packages tested against a Capacitor 8 game.
     dependencies: {
       ...dependencies,
       '@capacitor/core': '8.6.3',

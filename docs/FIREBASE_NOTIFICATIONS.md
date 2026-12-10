@@ -68,7 +68,7 @@ initializer refuses a game or shell that lists it; remove it first.
 
 1. Download `google-services.json` for the Android app and put it at
    `apps/mobile-capacitor/android/app/google-services.json`. The Capacitor 8
-   Android template applies the Google services Gradle plugin when that file
+   and 9 Android templates apply the Google services Gradle plugin when that file
    exists; without it the push half fails closed (the provider declares no
    remote delivery) and the initializer warns. Commit it: Firebase documents
    the file as non-secret project identifiers, and `mpgd deploy run` builds
@@ -280,7 +280,7 @@ half (`pnpm notifications:live`).
   topic arrives with the app in the background, and a tap opens the topic's
   route (cold and warm starts). Verify cold starts on iOS in particular:
   a killed-app tap is only in `connectionOptions.notificationResponse`, which
-  Capacitor 8.6's scene proxy does not read. The reference shell's
+  Capacitor's scene proxy does not read (8.6 and 9). The reference shell's
   `SceneDelegate` forwards it once the bridge has loaded plugins, and
   `mpgd target init capacitor --providers notifications` adds the same
   forwarder to an iOS project it generates. An older shell gets the step

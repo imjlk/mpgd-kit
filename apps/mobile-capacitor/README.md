@@ -2,12 +2,18 @@
 
 This shell receives the Phaser web build in `www/`.
 
-Initial target builds copy web assets only. Native projects should be generated later with:
+The committed `android/` and `ios/` projects are Capacitor 9.1.1 `cap add`
+output with the kit's native edits, the same ones `mpgd target init capacitor`
+applies to a game's shell: backup and device-transfer opt-outs, the game app
+category, the iOS privacy manifest and export-compliance key, and the
+cold-start notification forwarder in `SceneDelegate.swift`.
+`pnpm validate:capacitor-alignment` checks them.
 
-```sh
-pnpm --dir apps/mobile-capacitor cap add android
-pnpm --dir apps/mobile-capacitor cap add ios
-```
+Build and sync with `pnpm build:target android staging` or
+`pnpm build:target ios staging --variant simulator`, which sync a staged copy.
+Do not run `cap sync ios` here: Capacitor 9 rewrites each plugin's
+`Package.swift` to a local path, and in this workspace that is the kit's own
+`native-plugins/capacitor-game-services/Package.swift`.
 
 ## Notifications
 
@@ -18,7 +24,7 @@ To try `@mpgd/adapter-capacitor/notifications` here (see the
 [adapter README](../../adapters/capacitor/README.md#notifications-v2)):
 
 - Install `@capacitor-firebase/messaging` (with `firebase`) and
-  `@capacitor/local-notifications` 8.x, never `@capacitor/push-notifications`,
+  `@capacitor/local-notifications` 9.x, never `@capacitor/push-notifications`,
   then sync. Add the Firebase project files (`google-services.json`,
   `GoogleService-Info.plist`) and, on iOS, the Push Notifications capability.
 - In `capacitor.config.ts`, set `plugins.FirebaseMessaging.presentationOptions`
@@ -52,8 +58,8 @@ To try `@mpgd/adapter-capacitor/notifications` here (see the
 - This shell's `SceneDelegate` forwards a killed-app notification tap
   (`connectionOptions.notificationResponse`) to the notification-center
   delegate on the first `capacitorViewDidAppear`. Capacitor's stock scene
-  delegate does not. A shell created with `cap add ios` needs the same
-  forwarder; there is no CLI template copy of `SceneDelegate.swift`.
+  delegate is empty and does not. `mpgd target init capacitor --providers
+  notifications` adds the same forwarder to a game's shell.
 
 A game created with `mpgd game create --providers notifications` is wired
 already, and `mpgd target init capacitor --providers notifications` installs

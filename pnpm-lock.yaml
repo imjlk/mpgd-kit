@@ -189,26 +189,26 @@ importers:
         version: link:../../packages/target-config
     devDependencies:
       '@capacitor-community/admob':
-        specifier: 8.5.1
-        version: 8.5.1
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.1.1)
       '@capacitor-firebase/crashlytics':
         specifier: 8.7.0
-        version: 8.7.0(@capacitor/core@8.6.3)
+        version: 8.7.0(@capacitor/core@9.1.1)
       '@capacitor-firebase/messaging':
         specifier: 8.7.0
-        version: 8.7.0(@capacitor/core@8.6.3)
+        version: 8.7.0(@capacitor/core@9.1.1)
       '@capacitor/app':
-        specifier: 8.1.2
-        version: 8.1.2(@capacitor/core@8.6.3)
+        specifier: 9.0.2
+        version: 9.0.2(@capacitor/core@9.1.1)
       '@capacitor/core':
-        specifier: 8.6.3
-        version: 8.6.3
+        specifier: 9.1.1
+        version: 9.1.1
       '@capacitor/local-notifications':
-        specifier: 8.3.1
-        version: 8.3.1(@capacitor/core@8.6.3)
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.1.1)
       '@capawesome/capacitor-app-review':
         specifier: 8.1.0
-        version: 8.1.0(@capacitor/core@8.6.3)
+        version: 8.1.0(@capacitor/core@9.1.1)
       '@mpgd/game-runtime':
         specifier: workspace:*
         version: link:../../packages/game-runtime
@@ -380,24 +380,24 @@ importers:
   apps/mobile-capacitor:
     dependencies:
       '@capacitor/android':
-        specifier: 8.6.3
-        version: 8.6.3(@capacitor/core@8.6.3)
+        specifier: 9.1.1
+        version: 9.1.1(@capacitor/core@9.1.1)
       '@capacitor/app':
-        specifier: 8.1.2
-        version: 8.1.2(@capacitor/core@8.6.3)
+        specifier: 9.0.2
+        version: 9.0.2(@capacitor/core@9.1.1)
       '@capacitor/core':
-        specifier: 8.6.3
-        version: 8.6.3
+        specifier: 9.1.1
+        version: 9.1.1
       '@capacitor/ios':
-        specifier: 8.6.3
-        version: 8.6.3(@capacitor/core@8.6.3)
+        specifier: 9.1.1
+        version: 9.1.1(@capacitor/core@9.1.1)
       '@mpgd/capacitor-game-services':
         specifier: workspace:*
         version: link:../../native-plugins/capacitor-game-services
     devDependencies:
       '@capacitor/cli':
-        specifier: 8.6.3
-        version: 8.6.3(supports-color@10.2.2)
+        specifier: 9.1.1
+        version: 9.1.1(supports-color@10.2.2)
       ttsc:
         specifier: 0.39.3
         version: 0.39.3(typescript@7.0.2)
@@ -535,11 +535,11 @@ importers:
         specifier: 3.12.1
         version: 3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
       '@capacitor/app':
-        specifier: 8.1.2
-        version: 8.1.2(@capacitor/core@8.6.3)
+        specifier: 9.0.2
+        version: 9.0.2(@capacitor/core@9.1.1)
       '@capacitor/core':
-        specifier: 8.6.3
-        version: 8.6.3
+        specifier: 9.1.1
+        version: 9.1.1
       '@mpgd/adapter-ait':
         specifier: workspace:*
         version: link:../../adapters/ait
@@ -837,8 +837,8 @@ importers:
         version: link:../../packages/bridge
     devDependencies:
       '@capacitor/core':
-        specifier: 8.6.3
-        version: 8.6.3
+        specifier: 9.1.1
+        version: 9.1.1
       ttsc:
         specifier: 0.39.3
         version: 0.39.3(typescript@7.0.2)
@@ -849,8 +849,8 @@ importers:
   native-plugins/capacitor-play-billing:
     devDependencies:
       '@capacitor/core':
-        specifier: 8.6.3
-        version: 8.6.3
+        specifier: 9.1.1
+        version: 9.1.1
       '@mpgd/adapter-capacitor':
         specifier: workspace:*
         version: link:../../adapters/capacitor
@@ -879,8 +879,8 @@ importers:
   native-plugins/capacitor-storekit:
     devDependencies:
       '@capacitor/core':
-        specifier: 8.6.3
-        version: 8.6.3
+        specifier: 9.1.1
+        version: 9.1.1
       '@mpgd/adapter-capacitor':
         specifier: workspace:*
         version: link:../../adapters/capacitor
@@ -2166,9 +2166,11 @@ packages:
   '@bytecodealliance/preview3-shim@0.6.1':
     resolution: {integrity: sha512-61mEfjfgGmZhEMA0H3waawPKvYd3za9y0vJ7pmQz/9yvm4FR6Ef+cmqhnxDE7ezsM07MY1btP92ymmgsgFwxmg==}
 
-  '@capacitor-community/admob@8.5.1':
-    resolution: {integrity: sha512-6wtL37gqdx1EY2eSawDXGU46eTbymDtS2XXtVbnnPnsO7bxdVhLIKG4aMWrvNSZN1len1kU3nH2JwRWyhxL9Pw==}
-    engines: {node: '>=22.0.0'}
+  '@capacitor-community/admob@9.0.0':
+    resolution: {integrity: sha512-ATrjaz13/38jNTDIbOdKyUYU3ehM2ivllrUM7oImGaHmtxDol2tPM1iPD0g54b072cYLrycKmICor6RlK+xcZA==}
+    engines: {node: '>=24.0.0'}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
 
   '@capacitor-firebase/crashlytics@8.7.0':
     resolution: {integrity: sha512-QWSYdgYKs1xzey5tBdKHBjerU8RmaqHiIZe34Ud7VILbd5avuH7V+RxBzZnbbEw1owhpi3322vy9WIjukqE+IQ==}
@@ -2188,33 +2190,33 @@ packages:
       firebase:
         optional: true
 
-  '@capacitor/android@8.6.3':
-    resolution: {integrity: sha512-hTRLGYBUr7UoFSvn+1dnTwgPV7q0FgcTAVA6Y2i0wYzEkq3vR3oSaIs6ERO8WiqeIAupbbL74iG3OwM7BA1bcQ==}
+  '@capacitor/android@9.1.1':
+    resolution: {integrity: sha512-q98zm3KK97K9fpHewx4Tw4KW4G09/lS6cyYKepAHMfJ9vhgHDQ2nWJ2AjDxwH34zM4q110YuCvwNkO9Jw9J/OQ==}
     peerDependencies:
-      '@capacitor/core': ^8.6.0
+      '@capacitor/core': ^9.1.0
 
-  '@capacitor/app@8.1.2':
-    resolution: {integrity: sha512-uKBlsrXH0IdvUn69e/KKYbZ32A06pcrUdG8LWuZ/6y33YMXZXLEEdNSwl+jKS/SrsTWqnePs8EqSWaiQM3mUGA==}
+  '@capacitor/app@9.0.2':
+    resolution: {integrity: sha512-uTlqFQC+bEBcTyH04CuxlObCEpM4vckKTsydJmt7jZViKv/+j1unhqIRI85EPB7DBnEDq+mfJBKksvdEEfJMqA==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/cli@8.6.3':
-    resolution: {integrity: sha512-HBZ5mb9CNv5TzEW+vjB3aWKi7JIZRb7ExxsVaH/OLd19qXlarWxc2vUXAKtM6Zl2LmTb/rX8hN1q1BvwO7gb7w==}
-    engines: {node: '>=22.0.0'}
+  '@capacitor/cli@9.1.1':
+    resolution: {integrity: sha512-htpcn5//sO5sW3OjlGOVFm3OcKob4esJoAKtK54wNV2II7W/q/EUDRiCxDpZEUfaIFk/IaAebAR+9voqsZTPgA==}
+    engines: {node: '>=24.0.0'}
     hasBin: true
 
-  '@capacitor/core@8.6.3':
-    resolution: {integrity: sha512-WJ/DM2OTriEED5sI4jUyJU0NL3QJ/YenS2+SepW/nghMA5ixFJhm8NqGWdqDYYg+eRtJkjD8PcXtIxy4zTP0PA==}
+  '@capacitor/core@9.1.1':
+    resolution: {integrity: sha512-0gHa12oHr3CPG7MzzPY9psCKDJlcyCNNRE3PEJ7ZaiH+TZs9lZM8kve9p/sJM2YPGLSnOzCNUoCoJH2+JtZqzQ==}
 
-  '@capacitor/ios@8.6.3':
-    resolution: {integrity: sha512-6J51zrE2pjH5SuQJ7n8WfffDGKeK1N504cydhxiuY5R0gfndyIajnhmhPlyA6BYKXObVC3ylwXPBdwFiInGvTA==}
+  '@capacitor/ios@9.1.1':
+    resolution: {integrity: sha512-fg4ylRnk52MsxcHdwZrXqw8+TT1oULDXX+eowHIwu68aUahBuz+Wgj1WzM/T+SHc0k6gEsKMNBNLnyeZQ+F2xg==}
     peerDependencies:
-      '@capacitor/core': ^8.6.0
+      '@capacitor/core': ^9.1.0
 
-  '@capacitor/local-notifications@8.3.1':
-    resolution: {integrity: sha512-F7zu/+p/mIR958YP4axOkeI5hBKRaXDyYjbNPrAil2wWfd7OxScPSTvP9t85NpQ0eULVRu0/sntoxOg6ck477A==}
+  '@capacitor/local-notifications@9.0.0':
+    resolution: {integrity: sha512-yWewzHPjC/RK6Uw/plFL94p5mUCS9is3SdEhBXnqBnq7VPyzzTq+IhUR28iFeEWNpQFMuvuN0rQF4WKBuMTeNw==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
   '@capawesome/capacitor-app-review@8.1.0':
     resolution: {integrity: sha512-4dOHBEzVZY9p61V2WaiuqyvkyuPFlkZUOCsKjXlVlMuWHCFe6fUDrC6VAan3aE9vHGmkeHYgVI4L0WYUB07weA==}
@@ -4889,6 +4891,11 @@ packages:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
 
+  agent-cli-detector@0.1.8:
+    resolution: {integrity: sha512-o9iM2eTePg7zrZQNoC80Dgljvz53u6MT0EPeBshRKipEl2K3825mthxQCGsYkHob7pFZ/VCwKXMJJ5qa8Z44EA==}
+    engines: {node: '>=18.18'}
+    hasBin: true
+
   agentkeepalive@4.6.0:
     resolution: {integrity: sha512-kja8j7PjmncONqaTsB8fQ+wE2mSU2DJ9D4XKoJ5PFWIdRMa6SLSN1ff4mOr4jCbfRSsxR4keIiySJU0N9T5hIQ==}
     engines: {node: '>= 8.0.0'}
@@ -5839,6 +5846,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
@@ -9355,35 +9363,36 @@ snapshots:
       '@bytecodealliance/jco-node-fs': 0.3.2
       '@bytecodealliance/preview2-shim': 0.25.0
 
-  '@capacitor-community/admob@8.5.1':
+  '@capacitor-community/admob@9.0.0(@capacitor/core@9.1.1)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.1.1
       '@rdlabo/capacitor-docgen': 0.4.1
-      '@webview-native-ui/engine': 1.2.0(@capacitor/core@8.6.3)
+      '@webview-native-ui/engine': 1.2.0(@capacitor/core@9.1.1)
     transitivePeerDependencies:
       - '@ionic/core'
 
-  '@capacitor-firebase/crashlytics@8.7.0(@capacitor/core@8.6.3)':
+  '@capacitor-firebase/crashlytics@8.7.0(@capacitor/core@9.1.1)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.1.1
 
-  '@capacitor-firebase/messaging@8.7.0(@capacitor/core@8.6.3)':
+  '@capacitor-firebase/messaging@8.7.0(@capacitor/core@9.1.1)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.1.1
 
-  '@capacitor/android@8.6.3(@capacitor/core@8.6.3)':
+  '@capacitor/android@9.1.1(@capacitor/core@9.1.1)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.1.1
 
-  '@capacitor/app@8.1.2(@capacitor/core@8.6.3)':
+  '@capacitor/app@9.0.2(@capacitor/core@9.1.1)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.1.1
 
-  '@capacitor/cli@8.6.3(supports-color@10.2.2)':
+  '@capacitor/cli@9.1.1(supports-color@10.2.2)':
     dependencies:
       '@ionic/cli-framework-output': 2.2.8(supports-color@10.2.2)
       '@ionic/utils-subprocess': 3.0.1(supports-color@10.2.2)
       '@ionic/utils-terminal': 2.3.5(supports-color@10.2.2)
+      agent-cli-detector: 0.1.8
       commander: 12.1.0
       debug: 4.4.3(supports-color@10.2.2)
       env-paths: 2.2.1
@@ -9394,7 +9403,7 @@ snapshots:
       plist: 3.1.1
       prompts: 2.4.2
       rimraf: 6.1.3
-      semver: 7.8.5
+      semver: 7.8.6
       tar: 7.5.19
       tslib: 2.8.1
       xcode: 4.0.0
@@ -9402,21 +9411,21 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@capacitor/core@8.6.3':
+  '@capacitor/core@9.1.1':
     dependencies:
       tslib: 2.8.1
 
-  '@capacitor/ios@8.6.3(@capacitor/core@8.6.3)':
+  '@capacitor/ios@9.1.1(@capacitor/core@9.1.1)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.1.1
 
-  '@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.3)':
+  '@capacitor/local-notifications@9.0.0(@capacitor/core@9.1.1)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.1.1
 
-  '@capawesome/capacitor-app-review@8.1.0(@capacitor/core@8.6.3)':
+  '@capawesome/capacitor-app-review@8.1.0(@capacitor/core@9.1.1)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.1.1
 
   '@clack/core@1.4.3':
     dependencies:
@@ -11941,11 +11950,11 @@ snapshots:
       '@webview-bridge/types': 1.9.0
       '@webview-bridge/utils': 1.9.0
 
-  '@webview-native-ui/engine@1.2.0(@capacitor/core@8.6.3)':
+  '@webview-native-ui/engine@1.2.0(@capacitor/core@9.1.1)':
     dependencies:
       '@rdlabo/ionic-theme-utils': 0.1.5
     optionalDependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.1.1
 
   '@xmldom/xmldom@0.9.12': {}
 
@@ -11974,6 +11983,8 @@ snapshots:
   acorn@8.19.0: {}
 
   agent-base@7.1.4: {}
+
+  agent-cli-detector@0.1.8: {}
 
   agentkeepalive@4.6.0:
     dependencies:

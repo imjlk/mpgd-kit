@@ -292,12 +292,23 @@ for (const topic of validation.catalog.topics.filter((entry) => entry.purpose ==
     assert.doesNotMatch(text, /보상|혜택|이벤트|할인|무료|reward|bonus|free|sale|event/iu);
   }
 }
-// The starter's plugin versions are the ones the Capacitor adapter is tested with.
+// The starter's plugin versions for the template's Capacitor major are the
+// ones the Capacitor adapter is tested with.
 const adapterManifest = JSON.parse(
   readFileSync(path.join(templatesRoot, '../../../adapters/capacitor/package.json'), 'utf8'),
 ) as { readonly devDependencies: Record<string, string> };
+const templateCapacitorMajor = String(
+  (JSON.parse(readFileSync(path.join(templatesRoot, 'phaser-game/package.json'), 'utf8')) as {
+    readonly dependencies: Record<string, string>;
+  }).dependencies['@capacitor/core'],
+).split('.')[0] ?? '';
+const templateNotificationsDependencies = notificationsGameDependenciesFor(templateCapacitorMajor);
 for (const name of ['@capacitor-firebase/messaging', '@capacitor/local-notifications']) {
-  assert.equal(notificationsGameDependencies[name], adapterManifest.devDependencies[name], name);
+  assert.equal(
+    templateNotificationsDependencies[name],
+    adapterManifest.devDependencies[name],
+    name,
+  );
 }
 // The firebase range the shell starter checks a game's own copy against is
 // the starter messaging plugin's published peer, and the starter's firebase is in it.

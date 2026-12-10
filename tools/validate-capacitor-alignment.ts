@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { manifest, object, parseObject } from './validation/json.js';
+import { manifest } from './validation/json.js';
 
-const shellVersion = '8.6.3';
+const shellVersion = '9.1.1';
 const pluginMinimum = '8.5.1';
 // Published plugins and the adapter accept Capacitor 8 from pluginMinimum and
-// Capacitor 9, while the reference shell and game template stay on shellVersion.
+// Capacitor 9; the reference shell, the game template and the kit's dev
+// installs use shellVersion.
 const pluginPeer = `^${pluginMinimum} || ^9.0.0`;
 const pluginSwiftRange = `"${pluginMinimum}"..<"10.0.0"`;
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -70,15 +71,27 @@ for (const name of ['capacitor-play-billing', 'capacitor-storekit']) {
 
 const swiftPackageUrl = 'https://github.com/ionic-team/capacitor-swift-pm.git';
 const shellSwift = read('apps/mobile-capacitor/ios/App/CapApp-SPM/Package.swift');
+// From Capacitor 9 the shell builds the @capacitor/ios it installs (pinned
+// above), linked by `cap sync` under symlinks/, not a capacitor-swift-pm tag.
 assert.ok(
-  shellSwift.includes(`.package(url: "${swiftPackageUrl}", exact: "${shellVersion}")`),
-  'The generated iOS shell must pin the same Capacitor version',
+  shellSwift.includes('.package(name: "capacitor-ios", path: "symlinks/capacitor-ios")'),
+  'The generated iOS shell must build Capacitor from its installed @capacitor/ios',
+);
+assert.doesNotMatch(
+  shellSwift,
+  /\.package\(url:/u,
+  'The generated iOS shell must not fetch any Swift package remotely',
+);
+assert.match(
+  read('apps/mobile-capacitor/ios/.gitignore'),
+  /^App\/CapApp-SPM\/symlinks$/mu,
+  'The symlinks cap sync makes point into node_modules and must stay untracked',
 );
 for (const name of ['capacitor-game-services', 'capacitor-storekit']) {
   const pluginSwift = read(`native-plugins/${name}/Package.swift`);
   assert.ok(
     pluginSwift.includes(`.package(url: "${swiftPackageUrl}", ${pluginSwiftRange})`),
-    `${name}: the Swift package must accept the same Capacitor 8 and 9 range as its npm peer`,
+    `${name}: the Swift package must accept the same Capacitor 8 and 9 range as its npm peer (a Capacitor 9 \`cap sync\` in the kit rewrites it to a local path: restore it with git and sync through \`pnpm build:target\`)`,
   );
   // From Capacitor 9, `cap sync` raises only the first `.iOS(...)` in a
   // plugin manifest to its iOS 16 floor; a second declaration stays lower and
@@ -90,26 +103,6 @@ for (const name of ['capacitor-game-services', 'capacitor-storekit']) {
   );
 }
 
-const resolved = parseObject(
-  read(
-    'apps/mobile-capacitor/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved',
-  ),
-  'SPM Package.resolved',
-);
-assert.ok(Array.isArray(resolved.pins), 'SPM pins must be an array');
-const capacitorPin = resolved.pins.map((pin: unknown) => object(pin, 'SPM pin')).find(
-  (pin) => pin.identity === 'capacitor-swift-pm',
-);
-assert.ok(capacitorPin, 'Missing Capacitor SPM pin');
-const pinState = object(capacitorPin.state, 'SPM state');
-assert.equal(typeof pinState.revision, 'string');
-assert.equal(pinState.version, shellVersion, 'Xcode SPM resolution is stale');
-assert.match(
-  typeof pinState.revision === 'string' ? pinState.revision : '',
-  /^[0-9a-f]{40}$/,
-  'The capacitor-swift-pm pin must record a full-length commit revision',
-);
-
 const gradleSettings = read('apps/mobile-capacitor/android/capacitor.settings.gradle');
 const androidResolution = gradleSettings.match(
   /@capacitor\+android@([0-9.]+)_@capacitor\+core@([0-9.]+)/,
@@ -119,12 +112,17 @@ assert.equal(androidResolution?.[2], shellVersion, 'Android generated core path 
 
 const sceneDelegate = read('apps/mobile-capacitor/ios/App/App/SceneDelegate.swift');
 const appDelegate = read('apps/mobile-capacitor/ios/App/App/AppDelegate.swift');
+const swiftUiApp = read('apps/mobile-capacitor/ios/App/App/App.swift');
 const xcodeProject = read('apps/mobile-capacitor/ios/App/App.xcodeproj/project.pbxproj');
-assert.match(
+// Capacitor 9 shells are SwiftUI apps: App.swift delivers URLs and universal
+// links, and a scene delegate that took openURLContexts would starve it.
+assert.match(swiftUiApp, /SceneDelegateProxy\.shared\.handle\(openURL: url\)/u);
+assert.match(swiftUiApp, /SceneDelegateProxy\.shared\.handle\(userActivity: activity\)/u);
+assert.doesNotMatch(
   sceneDelegate,
-  /SceneDelegateProxy\.shared\.scene\(scene, openURLContexts: URLContexts\)/,
+  /func scene\([^)]*openURLContexts/u,
+  'SceneDelegate must leave URL delivery to App.swift .onOpenURL',
 );
-assert.match(sceneDelegate, /SceneDelegateProxy\.shared\.scene\(scene, continue: userActivity\)/);
 assert.match(
   sceneDelegate,
   /connectionOptions\.notificationResponse/,
@@ -141,10 +139,48 @@ assert.match(
   'Cold-start notification taps must reach the UNUserNotificationCenter delegate',
 );
 assert.match(appDelegate, /configurationForConnecting connectingSceneSession/);
-assert.match(xcodeProject, /SceneDelegate\.swift in Sources/);
-for (const name of ['Info.plist', 'Info-Smoke.plist']) {
-  assert.match(read(`apps/mobile-capacitor/ios/App/App/${name}`), /UISceneDelegateClassName/);
+assert.match(appDelegate, /configuration\.delegateClass = SceneDelegate\.self/u);
+for (const source of [
+  'App.swift',
+  'CapacitorView.swift',
+  'AppDelegate.swift',
+  'SceneDelegate.swift',
+]) {
+  assert.match(
+    xcodeProject,
+    new RegExp(`/\\* ${source.replace('.', '\\.')} in Sources \\*/ = \\{isa = PBXBuildFile;`, 'u'),
+    `The iOS App target must compile ${source}`,
+  );
 }
+const shellInfoPlist = read('apps/mobile-capacitor/ios/App/App/Info.plist');
+assert.doesNotMatch(
+  shellInfoPlist,
+  /<key>(?:UIMainStoryboardFile|UISceneConfigurations)<\/key>/u,
+  'SwiftUI owns the window: Info.plist must not name a storyboard or scene configuration',
+);
+const deploymentTargets = [...xcodeProject.matchAll(/IPHONEOS_DEPLOYMENT_TARGET = ([\d.]+);/gu)]
+  .map((match) => match[1]);
+assert.ok(deploymentTargets.length > 0, 'The iOS project must set IPHONEOS_DEPLOYMENT_TARGET');
+assert.ok(
+  deploymentTargets.every((target) => target === '16.0'),
+  `Capacitor 9 needs iOS 16; the project sets ${deploymentTargets.join(', ')}`,
+);
+const androidVariables = read('apps/mobile-capacitor/android/variables.gradle');
+for (const [name, value] of [
+  ['minSdkVersion', '26'],
+  ['compileSdkVersion', '37'],
+  ['targetSdkVersion', '37'],
+] as const) {
+  assert.match(
+    androidVariables,
+    new RegExp(`^\\s*${name} = ${value}$`, 'mu'),
+    `The Android shell must set ${name} = ${value} (Capacitor 9)`,
+  );
+}
+assert.match(
+  read('apps/mobile-capacitor/ios/App/App/Info-Smoke.plist'),
+  /UISceneDelegateClassName/,
+);
 
 const androidManifest = read('apps/mobile-capacitor/android/app/src/main/AndroidManifest.xml');
 const androidApplication = androidManifest.match(/<application\b[^>]*>/u)?.[0] ?? '';

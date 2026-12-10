@@ -2,9 +2,10 @@
 
 `@mpgd/adapter-capacitor`, the kit's native plugins and
 `mpgd target init capacitor` accept both Capacitor 8 and Capacitor 9. New games
-still start on Capacitor 8.6.3, the version the game template and the
-reference shell pin. This guide moves an existing game's shell
-(`apps/mobile-capacitor`) to Capacitor 9.
+start on Capacitor 9.1.1, the version the game template and the reference
+shell pin; `mpgd target init capacitor` installs the shell at the game's
+`@capacitor/core` version. This guide moves an existing Capacitor 8 game's
+shell (`apps/mobile-capacitor`) to Capacitor 9.
 
 A game that uses the AdMob rewarded provider moves `@capacitor-community/admob`
 to 9.0.0 together with Capacitor; see [AdMob](#admob). Each AdMob major

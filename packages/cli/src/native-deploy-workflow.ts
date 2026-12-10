@@ -232,7 +232,9 @@ function quoted(value: string): string {
 // The generated jobs cache only the pnpm store, which no image toolchain keys, so they
 // need no image-keyed cache; a game that adds one should put the image in its key.
 const LINUX_RUNNER = 'ubuntu-24.04';
-const MACOS_RUNNER = 'macos-26';
+// Capacitor 9 needs Xcode 27, which GitHub ships as the `xcode-27` image rather
+// than in `macos-26`; Capacitor 8 games build there too.
+const MACOS_RUNNER = 'xcode-27';
 
 function renderNativeDeployWorkflow(input: WorkflowRenderInput): string {
   const options = input.targets.map((target) => `          - ${target}`);
@@ -351,7 +353,8 @@ function renderDeployJob(
       '      - uses: android-actions/setup-android@v4',
       '        with:',
       "          packages: ''",
-      '      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"',
+      // Capacitor 8 shells compile against SDK 36, Capacitor 9 shells against 37.
+      '      - run: sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"',
     );
   }
   lines.push(

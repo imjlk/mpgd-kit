@@ -764,15 +764,17 @@ jobs:
         with:
           packages: ''
 
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
       - run: pnpm install --frozen-lockfile
 
+      # The key names the macOS image (see the Linux note above): plugins built
+      # with macos-26's Go must not restore on xcode-27.
       - name: Cache compiled ttsc plugins
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/ttsc/plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-ttsc-plugins-v2-
+          key: ${{ runner.os }}-${{ runner.arch }}-xcode-27-ttsc-plugins-v2-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-xcode-27-ttsc-plugins-v2-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package-dist-ci
@@ -813,7 +815,7 @@ jobs:
 
   build-ios:
     if: ${{ needs.prepare.outputs.release_pr_metadata_only != 'true' && needs.prepare.outputs.docs_only != 'true' && (needs.prepare.outputs.run_prepared == 'true' || needs.prepare.outputs.run_native == 'true') }}
-    runs-on: macos-26
+    runs-on: xcode-27
     needs: prepare
     timeout-minutes: 120
 

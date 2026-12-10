@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ${{ inputs.target == 'ios' && 'macos-26' || 'ubuntu-24.04' }}
+    runs-on: ${{ inputs.target == 'ios' && 'xcode-27' || 'ubuntu-24.04' }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,7 +57,7 @@ jobs:
           packages: ''
 
       - if: inputs.target == 'android'
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm validate:public

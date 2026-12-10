@@ -37,7 +37,7 @@ try {
   assert.match(workflow, /MPGD_VERIFY_RELEASE_MANIFEST: "1"/u);
   assert.match(workflow, /deploy_android:/u);
   assert.match(workflow, /deploy_ios:/u);
-  assert.match(workflow, /runs-on: macos-26/u);
+  assert.match(workflow, /runs-on: xcode-27/u);
   assert.equal(workflow.match(/runs-on: ubuntu-24\.04$/gmu)?.length, 2);
   assert.doesNotMatch(workflow, /ubuntu-latest/u);
   assert.match(workflow, /contents: write/u);
