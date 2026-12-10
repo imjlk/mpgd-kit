@@ -68,14 +68,15 @@ function resolveKitRoot(): string {
 
 const kitRoot = resolveKitRoot();
 const referenceShell = path.join(kitRoot, 'apps/mobile-capacitor');
-const referenceSceneDelegate = readFileSync(
-  path.join(referenceShell, 'ios/App/App/SceneDelegate.swift'),
-  'utf8',
-);
-const referenceProject = readFileSync(
-  path.join(referenceShell, 'ios/App/App.xcodeproj/project.pbxproj'),
-  'utf8',
-);
+const readReferenceShell = (relative: string): string =>
+  readFileSync(path.join(referenceShell, relative), 'utf8');
+// The reference shell was on Capacitor 8.6.3 until it moved to 9; its UIKit
+// scene delegate (with the cold-start forwarding) and project are kept as
+// fixtures for the Capacitor 8 shells games still have.
+const capacitor8Fixture = (name: string): string =>
+  readFileSync(path.join(kitRoot, 'packages/cli/test/fixtures/capacitor-8-ios', name), 'utf8');
+const referenceSceneDelegate = capacitor8Fixture('SceneDelegate.swift');
+const referenceProject = capacitor8Fixture('project.pbxproj');
 
 // The AppDelegate and SceneDelegate `cap add ios` copies from Capacitor 8.6.3's
 // ios-spm-template (@capacitor/cli assets/ios-spm-template.tar.gz, unchanged
@@ -155,6 +156,18 @@ const capacitorSceneDelegate = [
   '',
 ].join('\n');
 
+// Capacitor 9's SwiftUI entry point generates an empty scene delegate
+// (@capacitor/cli 9.1.1 ios-spm-template, copied word for word).
+const swiftUiSceneDelegate = [
+  'import UIKit',
+  '',
+  '// Deliberately empty. SwiftUI owns the window, and a scene delegate that implements',
+  "// scene(_:openURLContexts:) would take URL delivery away from App.swift's .onOpenURL.",
+  '// This exists so per-scene UIKit APIs that SwiftUI does not surface have somewhere to go.',
+  'class SceneDelegate: UIResponder, UIWindowSceneDelegate {}',
+  '',
+].join('\n');
+
 const roots: string[] = [];
 const temporaryRoot = (prefix: string): string => {
   const root = mkdtempSync(path.join(tmpdir(), prefix));
@@ -165,8 +178,9 @@ const crlf = (source: string): string => source.replace(/\n/gu, '\r\n');
 
 try {
   // When the kit's Capacitor CLI is installed, its template must still be the
-  // one the patches above are written against: a Capacitor upgrade that
-  // changes it fails here instead of shipping shells without the wiring.
+  // one the patches are written against: a Capacitor upgrade that changes it
+  // fails here instead of shipping shells without the wiring. The kit installs
+  // Capacitor 9; the Capacitor 8 sources above are frozen copies of 8.6.3.
   const templateArchive = path.join(
     referenceShell,
     'node_modules/@capacitor/cli/assets/ios-spm-template.tar.gz',
@@ -175,13 +189,17 @@ try {
     const extracted = temporaryRoot('mpgd-ios-template-');
     const tar = spawnSync('tar', ['-xzf', templateArchive, '-C', extracted], { encoding: 'utf8' });
     if (tar.status === 0) {
-      assert.equal(
-        readFileSync(path.join(extracted, 'App/App/AppDelegate.swift'), 'utf8'),
-        capacitorAppDelegate,
-      );
+      // The reference shell keeps Capacitor's AppDelegate and App.swift as generated.
+      for (const file of ['AppDelegate.swift', 'App.swift']) {
+        assert.equal(
+          readFileSync(path.join(extracted, 'App/App', file), 'utf8'),
+          readReferenceShell(`ios/App/App/${file}`),
+          `Capacitor's template ${file}`,
+        );
+      }
       assert.equal(
         readFileSync(path.join(extracted, 'App/App/SceneDelegate.swift'), 'utf8'),
-        capacitorSceneDelegate,
+        swiftUiSceneDelegate,
       );
       const templateProject = readFileSync(
         path.join(extracted, 'App/App.xcodeproj/project.pbxproj'),
@@ -195,7 +213,7 @@ try {
     }
   }
 
-  // The cold-start forwarding turns Capacitor's scene delegate into the reference shell's.
+  // The cold-start forwarding turns Capacitor 8's scene delegate into the kit's Capacitor 8 one.
   assert.equal(
     applyIosSceneDelegateColdStartForwarding(capacitorSceneDelegate),
     referenceSceneDelegate,
@@ -244,19 +262,13 @@ try {
     'a comment that names the response is not the forwarding',
   );
 
-  // Capacitor 9's SwiftUI entry point generates an empty scene delegate
-  // (@capacitor/cli 9.1.1 ios-spm-template, copied word for word).
-  const swiftUiSceneDelegate = [
-    'import UIKit',
-    '',
-    '// Deliberately empty. SwiftUI owns the window, and a scene delegate that implements',
-    "// scene(_:openURLContexts:) would take URL delivery away from App.swift's .onOpenURL.",
-    '// This exists so per-scene UIKit APIs that SwiftUI does not surface have somewhere to go.',
-    'class SceneDelegate: UIResponder, UIWindowSceneDelegate {}',
-    '',
-  ].join('\n');
   const swiftUiPatched = applyIosSceneDelegateColdStartForwarding(swiftUiSceneDelegate);
   assert.ok(swiftUiPatched !== undefined, "Capacitor 9's scene delegate takes the forwarding");
+  assert.equal(
+    swiftUiPatched,
+    readReferenceShell('ios/App/App/SceneDelegate.swift'),
+    "The forwarding turns Capacitor 9's scene delegate into the reference shell's",
+  );
   assert.equal(swiftForwardsColdStartNotification(swiftUiPatched), true);
   assert.match(swiftUiPatched, /^import UIKit\nimport Capacitor\nimport UserNotifications\n/u);
   assert.doesNotMatch(swiftUiPatched, /Deliberately empty/u, 'the template comment is replaced');

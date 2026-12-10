@@ -3,9 +3,9 @@ import Capacitor
 import UserNotifications
 
 // SwiftUI owns the window. This scene delegate only replays a notification tap
-// that launched the app, as `mpgd target init capacitor --providers notifications`
-// does for a game shell. Do not implement scene(_:openURLContexts:) here: it
-// would take URL delivery away from App.swift's .onOpenURL.
+// that launched the app (added by mpgd target init capacitor --providers
+// notifications). Do not implement scene(_:openURLContexts:) here: it would take
+// URL delivery away from App.swift's .onOpenURL.
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private weak var connectedScene: UIWindowScene?
 
