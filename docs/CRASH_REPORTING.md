@@ -88,7 +88,8 @@ Crashlytics Gradle plugin, or when the iOS App target does not bundle
 The Gradle plugin 3.0.8 needs the Android Gradle plugin 8.1+, Gradle 8.0+
 and the Google services plugin 4.4.1+
 ([Firebase](https://firebase.google.com/docs/crashlytics/android/get-started));
-the Capacitor 8 template has 8.13.0, 8.14.3 and 4.4.4.
+the Capacitor 8 template has 8.13.0, 8.14.3 and 4.4.4, and the Capacitor 9
+template has 9.4.1, 9.8.2 and 4.5.0.
 
 ## In the game
 
@@ -175,9 +176,11 @@ sends them once collection is turned on was not checked, so decline with
 
 ## Symbols
 
-**Android.** The kit's shells build with `minifyEnabled false`, so there is
-no R8 mapping file and stack traces are readable as is. A game that turns R8
-on gets its mapping file uploaded to Crashlytics by the Crashlytics Gradle
+**Android.** Capacitor 9 shells, which new games and the kit's reference
+shell use, build release with R8 (`minifyEnabled true`, the Capacitor 9
+template's default). Capacitor 8 shells build with `minifyEnabled false`, so
+they have no R8 mapping file and their stack traces are readable as is. A
+build with R8 on gets its mapping file uploaded to Crashlytics by the Crashlytics Gradle
 plugin during the release build ("When your build generates a mapping file,
 the plugin uploads it"); set `firebaseCrashlytics { mappingFileUploadEnabled
 false }` in a build type to skip it

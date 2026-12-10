@@ -138,7 +138,9 @@ production` prints what it lacks and fails on contradictions
       each App Store build; check `symbolUploads` in `mpgd deploy status` and
       retry a failure with `mpgd deploy symbols`
       ([crash reporting](./CRASH_REPORTING.md#symbols)).
-- [ ] R8 (only if the game turns `minifyEnabled` on): `mpgd deploy run`
+- [ ] R8 (Capacitor 9 shells, or a Capacitor 8 game that turns
+      `minifyEnabled` on): test the release build on a device, since R8 can
+      strip what a plugin reaches by reflection; `mpgd deploy run`
       records `mapping.txt` with the build and sends it to Play; do not pass
       another `--mapping-file` to `deploy submit`
       ([R8 mapping](./GOOGLE_PLAY_RELEASES.md#r8-mapping-deobfuscation-file)).

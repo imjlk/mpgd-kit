@@ -143,9 +143,10 @@ With `minifyEnabled true`, the Android Gradle build writes
 `android/app/build/outputs/mapping/release/mapping.txt`. `deploy run` copies
 it out of the build stage, keeps it next to the AAB as
 `.mpgd/releases/<release>/android-mapping-<sha256>.txt`, and records its
-location and SHA-256 in the immutable build record (`r8Mapping`). The
-kit's shell ships with `minifyEnabled false`; such a build has no mapping and
-its record and submission are unchanged.
+location and SHA-256 in the immutable build record (`r8Mapping`). Capacitor 9
+shells, the kit's included, have R8 on in release; a Capacitor 8 shell ships
+with `minifyEnabled false`, and such a build has no mapping and its record
+and submission are unchanged.
 
 The Play submission of a build with a recorded mapping (`deploy run`, and
 `deploy submit` for that build) uploads it automatically, exactly as

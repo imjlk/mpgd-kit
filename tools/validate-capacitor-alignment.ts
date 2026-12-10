@@ -140,7 +140,43 @@ assert.match(
 );
 assert.match(appDelegate, /configurationForConnecting connectingSceneSession/);
 assert.match(appDelegate, /configuration\.delegateClass = SceneDelegate\.self/u);
-assert.match(xcodeProject, /SceneDelegate\.swift in Sources/);
+for (const source of [
+  'App.swift',
+  'CapacitorView.swift',
+  'AppDelegate.swift',
+  'SceneDelegate.swift',
+]) {
+  assert.match(
+    xcodeProject,
+    new RegExp(`/\\* ${source.replace('.', '\\.')} in Sources \\*/ = \\{isa = PBXBuildFile;`, 'u'),
+    `The iOS App target must compile ${source}`,
+  );
+}
+const shellInfoPlist = read('apps/mobile-capacitor/ios/App/App/Info.plist');
+assert.doesNotMatch(
+  shellInfoPlist,
+  /<key>(?:UIMainStoryboardFile|UISceneConfigurations)<\/key>/u,
+  'SwiftUI owns the window: Info.plist must not name a storyboard or scene configuration',
+);
+const deploymentTargets = [...xcodeProject.matchAll(/IPHONEOS_DEPLOYMENT_TARGET = ([\d.]+);/gu)]
+  .map((match) => match[1]);
+assert.ok(deploymentTargets.length > 0, 'The iOS project must set IPHONEOS_DEPLOYMENT_TARGET');
+assert.ok(
+  deploymentTargets.every((target) => target === '16.0'),
+  `Capacitor 9 needs iOS 16; the project sets ${deploymentTargets.join(', ')}`,
+);
+const androidVariables = read('apps/mobile-capacitor/android/variables.gradle');
+for (const [name, value] of [
+  ['minSdkVersion', '26'],
+  ['compileSdkVersion', '37'],
+  ['targetSdkVersion', '37'],
+] as const) {
+  assert.match(
+    androidVariables,
+    new RegExp(`^\\s*${name} = ${value}$`, 'mu'),
+    `The Android shell must set ${name} = ${value} (Capacitor 9)`,
+  );
+}
 assert.match(
   read('apps/mobile-capacitor/ios/App/App/Info-Smoke.plist'),
   /UISceneDelegateClassName/,
