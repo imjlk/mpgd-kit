@@ -11,7 +11,7 @@ import {
 
 const root = mkdtempSync(path.join(tmpdir(), 'mpgd-aab-inspection-'));
 const bundle = path.join(root, 'game.aab');
-const calls: string[] = [];
+const calls: { readonly command: string; readonly args: readonly string[] }[] = [];
 const signerFingerprint = 'A1'.repeat(32);
 const executable = (name: string): string => process.platform === 'win32' ? `${name}.exe` : name;
 // What mise prints when its shim runs in a checkout with an untrusted config.
@@ -25,7 +25,7 @@ try {
   writeFileSync(bundle, 'fixture');
   const runner: NativeInspectionCommandRunner = {
     run(command, args) {
-      calls.push(`${command} ${args.join(' ')}`);
+      calls.push({ command, args: [...args] });
       const tool = path.basename(command, path.extname(command));
       if (tool === 'jarsigner') {
         return { status: 0, stdout: 'jar verified.\n', stderr: '' };
@@ -66,7 +66,7 @@ try {
   });
   assert.equal(calls.length, 6);
   assert.deepEqual(
-    calls.slice(0, 3).map((call) => call.split(' ')[0]),
+    calls.slice(0, 3).map((call) => call.command),
     ['jarsigner', 'keytool', 'bundletool'],
   );
   assert.throws(
@@ -162,7 +162,7 @@ try {
     runner,
   });
   assert.deepEqual(
-    calls.slice(0, 3).map((call) => call.split(' ').slice(0, 3)),
+    calls.slice(0, 3).map((call) => [call.command, ...call.args.slice(0, 2)]),
     [
       [path.join(jdk, 'bin', executable('jarsigner')), '-verify', '-verbose'],
       [path.join(jdk, 'bin', executable('keytool')), '-J-Duser.language=en', '-printcert'],
@@ -175,7 +175,7 @@ try {
   calls.length = 0;
   inspectSignedAndroidBundle({ ...expected, environment: { JAVA_HOME: jre }, runner });
   assert.deepEqual(
-    calls.slice(0, 2).map((call) => call.split(' ')[0]),
+    calls.slice(0, 2).map((call) => call.command),
     ['jarsigner', 'keytool'],
   );
 

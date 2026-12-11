@@ -80,15 +80,15 @@ export function inspectionOutputExcerpt(
   output: string,
   environment: NodeJS.ProcessEnv = process.env,
 ): string {
-  let text = output;
   const secrets = [...new Set(sensitiveEnvironmentValues(environment))]
     .sort((left, right) => right.length - left.length);
-  for (const secret of secrets) {
-    text = text.replaceAll(secret, '[REDACTED]');
-  }
-  const lines = text
-    .replace(ansiEscapePattern, '')
-    .replace(controlCharacterPattern, '')
+  const redact = (text: string): string =>
+    secrets.reduce((redacted, secret) => redacted.replaceAll(secret, '[REDACTED]'), text);
+  // Redact again once control sequences are gone: a value split by an escape
+  // sequence only becomes whole after they are removed.
+  const lines = redact(
+    redact(output).replace(ansiEscapePattern, '').replace(controlCharacterPattern, ''),
+  )
     .split('\n')
     .map((line) => line.trimEnd())
     .filter((line) => line.trim() !== '');

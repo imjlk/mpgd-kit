@@ -57,6 +57,13 @@ try {
   );
   assert.equal(excerpt.split('\n').length, 12);
   assert.match(excerpt, /^ {2}line 29\n[\s\S]* {2}near \[REDACTED\]$/u);
+  // A value split by escape sequences is whole once they are stripped.
+  assert.equal(
+    inspectionOutputExcerpt(`near fixture-\u001B[1mstore\u0007-password-value\n`, {
+      MPGD_ANDROID_SIGNING_STORE_PASSWORD: secret,
+    }),
+    '  near [REDACTED]',
+  );
   assert.ok(inspectionOutputExcerpt('y'.repeat(5_000), {}).length <= 803);
 
   if (process.platform !== 'win32') {
