@@ -1,5 +1,25 @@
 # @mpgd/cli
 
+## 0.77.1 — 2026-12-11
+
+### Fixed
+
+- [69303323](https://github.com/imjlk/mpgd-kit/commit/693033237e80756da7c3b90247f035b387287be9) A newly generated Capacitor shell no longer crashes at process start in a minified Android release build with AdMob 9; an existing shell needs two keep rules added by hand. AdMob 9's Google Mobile Ads Next-Gen SDK brings WorkManager 2.7.0 with Room 2.2.5, whose keep rules name reflectively created classes without members, and AGP 9 (`android.r8.strictFullModeForKeepRules`, on by default) removes their no-argument constructors. The release build then stopped before any activity with `Failed to create an instance of androidx.work.impl.WorkDatabase`, while debug builds started. `mpgd target init capacitor` now writes two keep rules into `android/app/proguard-rules.pro` of an Android project it generates, with or without AdMob:
+  
+  ```text
+  -keep class * extends androidx.room.RoomDatabase { <init>(); }
+  -keep class * extends androidx.work.InputMerger { <init>(); }
+  ```
+  
+  An existing shell is game-owned and is not rewritten: add the two rules by hand. A native Android build now prints a warning while a shell that installs `@capacitor-community/admob` and minifies its release under AGP 9 has them in no rules file that the `release` build type names in `proguardFiles`; the warning does not stop the build. A shell that sets `android.r8.strictFullModeForKeepRules=false` or `android.enableR8.fullMode=false` in `android/gradle.properties` is not checked, and neither is one whose AGP version, `minifyEnabled` value or rules files cannot be read from its Gradle scripts. The adapter README and `docs/CAPACITOR_9_MIGRATION.md` describe the rules and both failures. — Thanks @imjlk!
+- [9b6f344d](https://github.com/imjlk/mpgd-kit/commit/9b6f344d4b889308c788eb5ddfee919bf34d5565) The Android signed-bundle inspections now run `jarsigner`, `keytool` and, for `MPGD_BUNDLETOOL_JAR`, `java` from `JAVA_HOME/bin` when `JAVA_HOME` is set and the tool is there, and look the tool up on `PATH` only otherwise. Before, the post-build inspection and the signer recheck ran bare names from `PATH`. A version-manager shim there could refuse to start in the temporary release checkout of `mpgd deploy run`: mise does for the game's untrusted `.mise.toml`. A correctly signed AAB then failed with "Android app bundle is not verifiably signed for upload", even though `JAVA_HOME` named a working JDK. A `PATH=$JAVA_HOME/bin:$PATH` prefix set outside `mise exec` did not help, because mise rebuilds `PATH`. The upload-signing preflight resolves `keytool` the same way, and now also falls back to `PATH` when `JAVA_HOME` has no `bin/keytool`. The signer rechecks in `mpgd deploy run`, the build record and the Google Play submission use the deploy's own environment, the one Gradle signed with, rather than the CLI process's; `PlayInternalSubmissionInput` takes an optional `environment` for this.
+  
+  When an inspection tool (including `unzip` for the bundled Capacitor config) exits nonzero, is stopped by a signal or cannot start, the error now says so, naming the command it ran and its exit status, with the last lines of its output; password-, token- and secret-named environment values are redacted, and output that outgrows the capture buffer is reported as such rather than as a missing command or a failed signature (the signer recheck now keeps 4 MiB, as the build-time inspection does). A `keytool` failure in the upload-signing preflight names the command the same way instead of a bare "Release process could not start". Before, the post-build inspection reported a failed `jarsigner` as an unsigned bundle, and the signer recheck reported a generic release-process failure with up to 1 MiB of output. The unsigned, expired-certificate and signer-fingerprint checks are unchanged and still stop the release. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-capacitor@0.21.1, @mpgd/capacitor-play-billing@0.7.2, @mpgd/capacitor-storekit@0.8.2
+
 ## 0.77.0 — 2026-12-10
 
 ### Changed
