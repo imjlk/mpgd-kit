@@ -122,7 +122,8 @@ warning while all of these hold:
   `android.r8.strictFullModeForKeepRules=false` nor
   `android.enableR8.fullMode=false`;
 - neither the rules files that the `release` build type names in
-  `proguardFiles` nor a file they `-include` carries the two rules.
+  `proguardFiles` nor a file they `-include` carries the two rules. A release
+  that names no rules file of its own is told to name one.
 
 The check accepts the rules as written above, or with `<init>(...)`,
 `<methods>` or `*` as the member. A rule for one named class, for a package or
@@ -143,9 +144,12 @@ cannot read the shell:
 - a `minifyEnabled` or `proguardFiles` statement inside an `if`, a product
   flavor, a callback such as `afterEvaluate`, or any other block;
 - a script applied with `apply from:` that sets `minifyEnabled` or
-  `proguardFiles`, or whose path is not a string;
+  `proguardFiles`, whose path is not a plain string, or that is applied inside
+  a block such as `subprojects { }`;
 - a release build type that copies another one with `initWith`;
 - a `minifyEnabled` value that is not `true` or `false`;
+- a build script with a triple-quoted string, or with a quote that a slashy
+  string leaves open;
 - a `proguardFiles` argument other than a string, `file("...")` or
   `rootProject.file("...")`, or a `proguardFiles = ...` assignment that
   follows an earlier statement;

@@ -1280,6 +1280,46 @@ try {
     [],
   );
 
+  // CRLF line endings (a Windows checkout) read like LF ones.
+  for (const write of [
+    'minifyEnabled true',
+    'minifyEnabled = true',
+    'minifyEnabled(true)',
+    'isMinifyEnabled = true',
+    'setMinifyEnabled(true)',
+  ]) {
+    const script = inBuildTypes('release {', `  ${write}`, "  proguardFiles 'a.pro'", '}');
+    assert.equal(androidGradleEnablesMinify(script), true, write);
+    const windows = script.replaceAll('\n', '\r\n');
+    assert.equal(androidGradleEnablesMinify(windows), true, `${write} with CRLF`);
+    assert.deepEqual(androidGradleKeepRuleFiles(windows), [appFile('a.pro')]);
+  }
+  assert.equal(
+    androidGradleEnablesMinify(
+      inBuildTypes('release {', '  minifyEnabled true', '  minifyEnabled false', '}')
+        .replaceAll('\n', '\r\n'),
+    ),
+    false,
+  );
+  // A string the reader cannot tell from code leaves everything unknown: a
+  // triple-quoted one, or a quote left open by a slashy string.
+  for (const unread of [
+    "def note = '''it's a note'''",
+    'def note = """a "quoted" note"""',
+    "def pattern = ~/it's/",
+  ]) {
+    const script = `${unread}\n${minifiedRelease}`;
+    assert.equal(androidGradleEnablesMinify(script), undefined, unread);
+    assert.equal(androidGradleKeepRuleFiles(script), undefined, unread);
+    assert.equal(androidGradleAppliedScripts(script), undefined, unread);
+    assert.equal(androidGradleConfiguresShrinking(`${unread}\nprintln(note)`), true, unread);
+  }
+  assert.equal(
+    androidGradleEnablesMinify(`def note = "it's a note"\n${minifiedRelease}`),
+    true,
+    'a quote of the other kind inside a string',
+  );
+
   // `initWith` copies another build type's settings: minifyEnabled and the
   // rules files of the release are then what that build type had.
   assert.equal(
@@ -1334,6 +1374,15 @@ try {
     ),
     [appFile('a.pro')],
   );
+  // A rules file name spelled with an escape is not the name written.
+  assert.equal(
+    androidGradleKeepRuleFiles(inRelease("proguardFiles 'extra\\u002dads.pro'")),
+    undefined,
+  );
+  assert.equal(
+    androidGradleKeepRuleFiles(inRelease('proguardFiles(file("rules\\\\ads.pro"))')),
+    undefined,
+  );
 
   // Scripts applied with `apply from:`.
   assert.deepEqual(
@@ -1361,7 +1410,6 @@ try {
       "project.\n  apply from: 'dot-then-break.gradle'",
       "project\n  .apply(from: 'break-then-dot.gradle')",
       'android.defaultConfig.\n  apply { versionCode = 1 }',
-      "subprojects { project.apply from: 'in-a-block.gradle' }",
       `apply${' '.repeat(500)}plugin: 'com.example.far-plugin'`,
       `apply${' '.repeat(500)}from: 'far-keyword.gradle'`,
     ].join('\n')),
@@ -1378,7 +1426,6 @@ try {
       'windows.gradle',
       'dot-then-break.gradle',
       'break-then-dot.gradle',
-      'in-a-block.gradle',
       'far-keyword.gradle',
     ],
   );
@@ -1402,6 +1449,15 @@ try {
     "rootProject.\n  project.apply from: 'ad-rules.gradle'",
     "rootProject.project\n  .apply from: 'ad-rules.gradle'",
     "if (isCi) project.apply from: 'ad-rules.gradle'",
+    // Inside a block the script may go to another project, or be conditional.
+    "subprojects { project.apply from: 'ad-rules.gradle' }",
+    "subprojects {\n  apply from: 'ad-rules.gradle'\n}",
+    'allprojects { apply(from = "ad-rules.gradle.kts") }',
+    "if (file('ad-rules.gradle').exists()) {\n  apply from: 'ad-rules.gradle'\n}",
+    // An escape spells another name than the one written.
+    "apply from: 'extra\\u002dads.gradle'",
+    "apply from: 'rules\\\\ads.gradle'",
+    'apply(from = "extra\\u002dads.gradle.kts")',
     `rootProject.${' '.repeat(500)}apply from: 'ad-rules.gradle'`,
     `rootProject.apply${' '.repeat(500)}from: 'ad-rules.gradle'`,
     "apply from: 'ad-rules.gradle', to: android",
@@ -1619,6 +1675,20 @@ try {
     'only the missing rule is named',
   );
   assert.doesNotMatch(roomMissing[0]?.message ?? '', /Input Merger/u);
+  // A release that names no rules file of its own carries no rules at all.
+  const unnamed = inspectAndroidWorkManagerKeepRules({
+    ...minified,
+    proguardRules: '',
+    rulesFile: null,
+  });
+  assert.deepEqual(
+    unnamed.map((issue) => issue.level),
+    ['warning'],
+  );
+  assert.match(
+    unnamed[0]?.message ?? '',
+    /names no rules file of its own in proguardFiles: name one \(the Capacitor template names proguard-rules\.pro\) and add to it: -keep class \* extends androidx\.room\.RoomDatabase/u,
+  );
   const mergerMissing = inspectAndroidWorkManagerKeepRules({
     ...minified,
     proguardRules: `${androidWorkManagerKeepRules[0]}\n`,
@@ -1887,6 +1957,43 @@ try {
     );
     assert.deepEqual(keepRuleIssues(), [], 'a script the root project applies');
     rmSync(path.join(adShell, 'android/release.gradle'));
+    writeFileSync(rootGradleFile, referenceGradle.rootGradle);
+    assert.deepEqual(keepRuleIssues(), ['warning']);
+    // A release that names no rules file of its own has no place for the
+    // rules: it is warned, and told to name one.
+    for (const [statement, label] of [
+      ["proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')", 'AGP file only'],
+      ['', 'no proguardFiles'],
+    ] as const) {
+      writeFileSync(
+        appGradleFile,
+        `android {\n  buildTypes {\n    release {\n      minifyEnabled true\n      ${statement}\n    }\n  }\n}\n`,
+      );
+      assert.deepEqual(keepRuleIssues(), ['warning'], label);
+      assert.match(keepRuleMessages()[0]?.message ?? '', /names no rules file of its own/u, label);
+    }
+    // CRLF line endings in the shell's files read like LF ones.
+    writeFileSync(appGradleFile, referenceGradle.appGradle.replaceAll('\n', '\r\n'));
+    assert.deepEqual(keepRuleIssues(), ['warning'], 'a build script with CRLF');
+    assert.match(
+      keepRuleMessages()[0]?.message ?? '',
+      /Add to android\/app\/proguard-rules\.pro: /u,
+    );
+    writeFileSync(
+      path.join(adShell, 'android/app/proguard-rules.pro'),
+      referenceRules.replaceAll('\n', '\r\n'),
+    );
+    assert.deepEqual(keepRuleIssues(), [], 'rules with CRLF');
+    writeFileSync(path.join(adShell, 'android/app/proguard-rules.pro'), stockRules);
+    writeFileSync(appGradleFile, referenceGradle.appGradle);
+    assert.deepEqual(keepRuleIssues(), ['warning']);
+    // A root script that applies a script inside `subprojects { }` applies it
+    // to the app module: the root copy that does not exist proves nothing.
+    writeFileSync(
+      rootGradleFile,
+      `${referenceGradle.rootGradle}\nsubprojects { project.apply from: 'ad-rules.gradle' }\n`,
+    );
+    assert.deepEqual(keepRuleIssues(), [], 'a script applied to subprojects');
     writeFileSync(rootGradleFile, referenceGradle.rootGradle);
     assert.deepEqual(keepRuleIssues(), ['warning']);
     // A script applied through `project.apply` counts like a bare `apply`.

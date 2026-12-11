@@ -192,17 +192,18 @@ function readFileIfPresent(file: string): string | null | undefined {
 
 /**
  * The rules files the release build type names, joined, with the files they
- * include, and the shell-relative path of the first one. A named file that
+ * include, and the shell-relative path of the first one (`null` when the
+ * script names none of its own, so the rules are empty). A named file that
  * does not exist reads as empty: R8 gets no rules from it. `undefined` when
- * nothing can be checked: the script names no rules file, the root project
- * or an applied script may change the release build, or a file or an include
- * cannot be resolved from the text or read.
+ * nothing can be checked: the root project or an applied script may change
+ * the release build, or a file or an include cannot be resolved from the
+ * text or read.
  */
 function readAndroidAppKeepRules(
   shellApp: string,
   appGradle: string,
   rootGradle: string,
-): { readonly rules: string; readonly file: string } | undefined {
+): { readonly rules: string; readonly file: string | null } | undefined {
   // The root project can configure the app module too (`subprojects { }`).
   if (
     androidGradleConfiguresShrinking(rootGradle)
@@ -214,10 +215,10 @@ function readAndroidAppKeepRules(
   const files = androidGradleKeepRuleFiles(appGradle)?.map((name) =>
     resolve(shellApp, 'android', name.base === 'app' ? 'app' : '.', name.path),
   );
-  const first = files?.[0];
-  if (files === undefined || first === undefined) {
+  if (files === undefined) {
     return undefined;
   }
+  const first = files[0];
   const seen = new Set<string>();
   const sources: string[] = [];
   if (!files.every((file) => readKeepRulesFile(file, seen, sources))) {
@@ -225,7 +226,7 @@ function readAndroidAppKeepRules(
   }
   return {
     rules: sources.join('\n'),
-    file: relative(resolve(shellApp), first).split(sep).join('/'),
+    file: first === undefined ? null : relative(resolve(shellApp), first).split(sep).join('/'),
   };
 }
 

@@ -1134,6 +1134,17 @@ export function applyAndroidWorkManagerKeepRules(rules: string): string {
 }
 
 /**
+ * Whether a comment-free Gradle script has a string that `maskGradleStrings`
+ * does not read: a triple-quoted one, or a quote that is left open (a slashy
+ * string with a quote in it), which blanks the code after it.
+ */
+function gradleStringsAreUnread(clean: string, masked: string): boolean {
+  return /'''|"""/u.test(clean)
+    || (masked.match(/"/gu)?.length ?? 0) % 2 === 1
+    || (masked.match(/'/gu)?.length ?? 0) % 2 === 1;
+}
+
+/**
  * Whether the app module's Gradle script minifies the release build type:
  * the last `minifyEnabled` / `isMinifyEnabled` write that reaches it, in
  * `android { buildTypes { release { } } }`, a block for every build type, or
@@ -1148,6 +1159,9 @@ export function androidGradleEnablesMinify(appGradle: string): boolean | undefin
   const clean = stripGradleComments(appGradle);
   // Structure is read with string contents blanked; offsets stay the same.
   const masked = maskGradleStrings(clean);
+  if (gradleStringsAreUnread(clean, masked)) {
+    return undefined;
+  }
   let setting: boolean | undefined = false;
   let unplaced = false;
   const writes = /\b(?:(?:is|set)?[mM]inifyEnabled|initWith)\b/gu;
@@ -1156,7 +1170,7 @@ export function androidGradleEnablesMinify(appGradle: string): boolean | undefin
     // `initWith` copies another build type's settings, this one included.
     const value = use.name === 'initWith'
       ? 'copied'
-      : gradleWrittenValue(/^[^\n;}]*/u.exec(masked.slice(use.end))?.[0] ?? '');
+      : gradleWrittenValue(/^[^\n\r;}]*/u.exec(masked.slice(use.end))?.[0] ?? '');
     if (value === undefined || target === 'other') {
       continue;
     }
@@ -1174,12 +1188,14 @@ export function androidGradleEnablesMinify(appGradle: string): boolean | undefin
 
 /**
  * Whether a Gradle script names `minifyEnabled`, `proguardFiles` or `initWith`
- * (which copies both) outside strings and comments.
+ * (which copies both) outside strings and comments, or may do so where its
+ * strings cannot be told from its code.
  */
 export function androidGradleConfiguresShrinking(script: string): boolean {
-  return /\b(?:(?:is|set)?[mM]inifyEnabled|(?:setP|p)roguardFiles?|initWith)\b/u.test(
-    maskGradleStrings(stripGradleComments(script)),
-  );
+  const clean = stripGradleComments(script);
+  const masked = maskGradleStrings(clean);
+  return gradleStringsAreUnread(clean, masked)
+    || /\b(?:(?:is|set)?[mM]inifyEnabled|(?:setP|p)roguardFiles?|initWith)\b/u.test(masked);
 }
 
 /** The offset where the whitespace that ends at `end` begins. */
@@ -1217,15 +1233,24 @@ function gradleReceiverIsThisProject(masked: string, dot: number): boolean {
 /**
  * The scripts a Gradle script applies with `apply from:`, as written
  * (relative to the project directory). `undefined` when one is named any
- * other way than a string or `file("...")`, or is applied to anything but
- * this project (`rootProject.apply from:`), so it cannot be found from the
- * text. Plugins (`apply plugin:`) are not scripts.
+ * other way than a plain string or `file("...")`, is applied inside a block,
+ * or is applied to anything but this project (`rootProject.apply from:`), so
+ * it cannot be found from the text. Plugins (`apply plugin:`) are not scripts.
  */
 export function androidGradleAppliedScripts(script: string): readonly string[] | undefined {
   const clean = stripGradleComments(script);
   const masked = maskGradleStrings(clean);
+  if (gradleStringsAreUnread(clean, masked)) {
+    return undefined;
+  }
   const scripts: string[] = [];
+  // How many blocks are open at the keyword.
+  let depth = 0;
+  let counted = 0;
   for (const keyword of masked.matchAll(/\bapply\b/gu)) {
+    for (; counted < keyword.index; counted += 1) {
+      depth += masked[counted] === '{' ? 1 : masked[counted] === '}' ? -1 : 0;
+    }
     const after = keyword.index + keyword[0].length;
     // What follows is read from the keyword on, however far it stands.
     const form = masked.slice(after);
@@ -1247,11 +1272,13 @@ export function androidGradleAppliedScripts(script: string): readonly string[] |
       continue;
     }
     // The string must be the whole argument (`'a' + name` is computed), read to
-    // the end of its statement.
+    // the end of its statement, and spelled without escapes (`\u002d`).
     const applied =
-      /^\s*(?:\(\s*from\s*[=:]|from\s*:)\s*(?:file\s*\(\s*)?(["'])([^"'$\n]+)\1[ \t\r)]*(?:[\n;}]|$)/u
+      /^\s*(?:\(\s*from\s*[=:]|from\s*:)\s*(?:file\s*\(\s*)?(["'])([^"'$\\\n]+)\1[ \t\r)]*(?:[\n;}]|$)/u
         .exec(clean.slice(after))?.[2];
-    if (applied === undefined) {
+    // Inside a block the script may be applied to another project
+    // (`subprojects { }`), or only sometimes (`if`).
+    if (applied === undefined || depth > 0) {
       return undefined;
     }
     scripts.push(applied);
@@ -1291,7 +1318,8 @@ export interface AndroidKeepRulesFileName {
  * and so is `getDefaultProguardFile(...)`, which is AGP's own file.
  * `undefined` when the list cannot be read from the script: a statement sits
  * anywhere else (an `if`, a product flavor, a callback), names a file any
- * other way (a variable, an interpolated string, a file tree), or replaces a
+ * other way (a variable, an interpolated or escaped string, a file tree), or
+ * replaces a
  * list (`proguardFiles = [...]`, `setProguardFiles(...)`) after an earlier
  * statement, which may or may not be the list it replaces.
  */
@@ -1300,6 +1328,9 @@ export function androidGradleKeepRuleFiles(
 ): readonly AndroidKeepRulesFileName[] | undefined {
   const clean = stripGradleComments(appGradle);
   const masked = maskGradleStrings(clean);
+  if (gradleStringsAreUnread(clean, masked)) {
+    return undefined;
+  }
   const files = new Map<string, AndroidKeepRulesFileName>();
   const writes = /\b(?:(?:setP|p)roguardFiles?|initWith)\b/gu;
   for (const use of gradlePropertyUses(clean, masked, writes)) {
@@ -1329,7 +1360,7 @@ export function androidGradleKeepRuleFiles(
     const unread = clean.slice(from, to)
       .replace(/\bgetDefaultProguardFile\s*\(\s*(?:"[^"\n]*"|'[^'\n]*')\s*\)/gu, '')
       .replace(
-        /(?:\b(rootProject|project)\s*\.\s*)?\bfile\s*\(\s*(["'])([^"'\n$]+)\2\s*\)|(["'])([^"'\n$]+)\4/gu,
+        /(?:\b(rootProject|project)\s*\.\s*)?\bfile\s*\(\s*(["'])([^"'\n$\\]+)\2\s*\)|(["'])([^"'\n$\\]+)\4/gu,
         (_match, owner: string | undefined, _q, inFile: string | undefined, _p, bare: string) => {
           const file: AndroidKeepRulesFileName = {
             path: inFile ?? bare,
@@ -1692,7 +1723,8 @@ export function androidWorkManagerKeepRulesAreRequired(input: {
  * release with strict keep rules (`androidWorkManagerKeepRules` explains the
  * failures). `proguardRules` is the content of the rules files the release
  * build type names (`androidGradleKeepRuleFiles`) with the files they
- * include, and `rulesFile` the first of them, for the message. It is a
+ * include, and `rulesFile` the first of them, for the message: `null` when
+ * the release names none of its own, so no file carries the rules. It is a
  * warning, not an error: the shell is read as text, so a Gradle script the
  * reader misreads must not stop a release. It still only speaks when it can
  * read the shell: a shell whose AGP version or rules files cannot be read
@@ -1704,7 +1736,7 @@ export function inspectAndroidWorkManagerKeepRules(input: {
   readonly rootGradle: string;
   readonly gradleProperties: string;
   readonly proguardRules: string | undefined;
-  readonly rulesFile?: string;
+  readonly rulesFile?: string | null;
 }): readonly NativeShellPolicyIssue[] {
   if (input.proguardRules === undefined || !androidWorkManagerKeepRulesAreRequired(input)) {
     return [];
@@ -1719,8 +1751,13 @@ export function inspectAndroidWorkManagerKeepRules(input: {
       + 'rules, the AGP 9 default) removes constructors that WorkManager, a dependency of the '
       + 'Google Mobile Ads SDK, calls by reflection: '
       + `${missing.map((entry) => entry.failure).join(', and ')}. Debug builds are not minified `
-      + `and do not show it. Add to ${input.rulesFile ?? androidAppKeepRulesFile}: ${
-        missing.map((entry) => androidKeepNoArgumentConstructor(entry.superclass)).join(' ')}`,
+      + `and do not show it. ${
+        input.rulesFile === null
+          ? 'The release build type names no rules file of its own in proguardFiles: name one '
+            + `(the Capacitor template names ${androidAppKeepRulesFile.split('/').at(-1)}) and add `
+            + 'to it'
+          : `Add to ${input.rulesFile ?? androidAppKeepRulesFile}`
+      }: ${missing.map((entry) => androidKeepNoArgumentConstructor(entry.superclass)).join(' ')}`,
   }];
 }
 

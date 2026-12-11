@@ -1380,7 +1380,8 @@ function materializeAndroidStorePolicy(gameRoot: string): void {
  * R8 keep rules of a freshly generated Android project
  * (`androidWorkManagerKeepRules`). They are written whether or not the shell
  * installs AdMob, which a game usually adds later, and match nothing without
- * WorkManager. An existing project is only reported by the production build.
+ * WorkManager. An existing project is not rewritten; a native build warns
+ * about one that lacks them.
  */
 function materializeAndroidKeepRules(gameRoot: string): void {
   const rulesFile = safeDestination(gameRoot, `${shellPath}/${androidAppKeepRulesFile}`);
