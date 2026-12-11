@@ -1357,6 +1357,13 @@ try {
       "apply(from: 'bare-call.gradle')",
       `apply from: 'far-end.gradle'${' '.repeat(400)}`,
       "apply from: 'windows.gradle'\r",
+      // A receiver may stand on another line than the call.
+      "project.\n  apply from: 'dot-then-break.gradle'",
+      "project\n  .apply(from: 'break-then-dot.gradle')",
+      'android.defaultConfig.\n  apply { versionCode = 1 }',
+      "subprojects { project.apply from: 'in-a-block.gradle' }",
+      `apply${' '.repeat(500)}plugin: 'com.example.far-plugin'`,
+      `apply${' '.repeat(500)}from: 'far-keyword.gradle'`,
     ].join('\n')),
     [
       'capacitor.build.gradle',
@@ -1369,6 +1376,10 @@ try {
       'bare-call.gradle',
       'far-end.gradle',
       'windows.gradle',
+      'dot-then-break.gradle',
+      'break-then-dot.gradle',
+      'in-a-block.gradle',
+      'far-keyword.gradle',
     ],
   );
   for (const unresolved of [
@@ -1385,7 +1396,14 @@ try {
     "rootProject.apply from: 'ad-rules.gradle'",
     "gradle.apply(from: 'ad-rules.gradle')",
     "project(':app').apply from: 'ad-rules.gradle'",
-    "project\n  .apply(from: 'ad-rules.gradle')",
+    "rootProject.\n  apply from: 'ad-rules.gradle'",
+    "rootProject\n  .apply(from: 'ad-rules.gradle')",
+    "gradle\n  .\n\n  apply(from: 'ad-rules.gradle')",
+    "rootProject.\n  project.apply from: 'ad-rules.gradle'",
+    "rootProject.project\n  .apply from: 'ad-rules.gradle'",
+    "if (isCi) project.apply from: 'ad-rules.gradle'",
+    `rootProject.${' '.repeat(500)}apply from: 'ad-rules.gradle'`,
+    `rootProject.apply${' '.repeat(500)}from: 'ad-rules.gradle'`,
     "apply from: 'ad-rules.gradle', to: android",
   ]) {
     assert.equal(androidGradleAppliedScripts(unresolved), undefined, unresolved);

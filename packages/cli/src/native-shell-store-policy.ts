@@ -1182,6 +1182,38 @@ export function androidGradleConfiguresShrinking(script: string): boolean {
   );
 }
 
+/** The offset where the whitespace that ends at `end` begins. */
+function gradleBeforeWhitespace(text: string, end: number): number {
+  let at = end;
+  while (at > 0 && /\s/u.test(text[at - 1] ?? '')) {
+    at -= 1;
+  }
+  return at;
+}
+
+/**
+ * Whether the receiver before the dot at `dot` is `project` or `this`
+ * standing at the start of a statement, and not the end of a longer chain.
+ */
+function gradleReceiverIsThisProject(masked: string, dot: number): boolean {
+  const end = gradleBeforeWhitespace(masked, dot);
+  const name = /(?<![\w$])(?:project|this)$/u.exec(masked.slice(Math.max(0, end - 8), end))?.[0];
+  if (name === undefined) {
+    return false;
+  }
+  let at = end - name.length;
+  while (masked[at - 1] === ' ' || masked[at - 1] === '\t') {
+    at -= 1;
+  }
+  const previous = masked[at - 1];
+  if (previous === undefined || previous === ';' || previous === '{' || previous === '}') {
+    return true;
+  }
+  // A line that follows a dot goes on with the chain above it.
+  return (previous === '\n' || previous === '\r')
+    && masked[gradleBeforeWhitespace(masked, at) - 1] !== '.';
+}
+
 /**
  * The scripts a Gradle script applies with `apply from:`, as written
  * (relative to the project directory). `undefined` when one is named any
@@ -1195,12 +1227,14 @@ export function androidGradleAppliedScripts(script: string): readonly string[] |
   const scripts: string[] = [];
   for (const keyword of masked.matchAll(/\bapply\b/gu)) {
     const after = keyword.index + keyword[0].length;
-    const form = masked.slice(after, after + 40);
+    // What follows is read from the keyword on, however far it stands.
+    const form = masked.slice(after);
     const from = /^\s*(?:\(\s*from\s*[=:]|from\s*:)/u.test(form);
-    // What stands before it in its statement: `project.` in `project.apply from:`.
-    const receiver = /[^\n;{]*$/u.exec(masked.slice(Math.max(0, keyword.index - 200), keyword.index))
-      ?.[0].trim() ?? '';
-    if (receiver.endsWith('.') && !/^(?:project|this)\s*\.$/u.test(receiver)) {
+    // A dot before it, on this line or an earlier one, makes it a call on a
+    // receiver; `project.apply` and `this.apply` are this project's own.
+    const dot = gradleBeforeWhitespace(masked, keyword.index) - 1;
+    const own = masked[dot] !== '.' || gradleReceiverIsThisProject(masked, dot);
+    if (!own) {
       // A script applied to something the reader does not follow is unknown;
       // any other call is a scope function (`defaultConfig.apply { }`).
       if (from) {
