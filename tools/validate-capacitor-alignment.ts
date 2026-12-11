@@ -182,10 +182,13 @@ for (const [name, value] of [
 // the no-argument constructor of a class a library keeps without members.
 const androidKeepRules = read('apps/mobile-capacitor/android/app/proguard-rules.pro')
   .split(/\r?\n/u);
-for (const superclass of ['androidx.room.RoomDatabase', 'androidx.work.InputMerger']) {
+for (const [superclass, failure] of [
+  ['androidx.room.RoomDatabase', 'crashes at process start'],
+  ['androidx.work.InputMerger', 'fails its WorkManager jobs'],
+] as const) {
   assert.ok(
     androidKeepRules.includes(`-keep class * extends ${superclass} { <init>(); }`),
-    `The Android shell must keep the no-argument constructor of ${superclass} subclasses: a minified release with AdMob crashes at process start without it`,
+    `The Android shell must keep the no-argument constructor of ${superclass} subclasses: a minified release with AdMob ${failure} without it`,
   );
 }
 assert.match(

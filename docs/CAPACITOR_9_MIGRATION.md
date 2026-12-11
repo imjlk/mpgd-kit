@@ -123,16 +123,28 @@ place, needs them added by hand.
   `proguardFiles` nor a file they `-include` carries the two rules.
 
 The check accepts the rules as written above, or with `<init>(...)`,
-`<methods>` or `*` as the member. A rule for one named class or for a package
-does not count, so add the two lines next to it.
+`<methods>` or `*` as the member. A rule for one named class, for a package or
+for annotated classes does not count, and neither does a rule under `-if`, so
+add the two lines next to it.
 
 The check reads the shell's files, not the Gradle model or the resolved
-dependencies, and reports nothing where it cannot read them: an AGP version
-that is not written in the root `build.gradle` (a version catalog, for
-example), a `minifyEnabled` value that is not `true` or `false`, a
-`proguardFiles` argument other than a string, `file("...")` or
-`rootProject.file("...")`, or a `proguardFiles = ...` assignment that follows
-an earlier statement. Test the release build of such a shell on a device.
+dependencies. It reads `minifyEnabled` and `proguardFiles` where it can tell
+which build type they configure: `android { buildTypes { release { } } }`,
+`defaultConfig { }`, a block for every build type, or a dotted statement such
+as `android.buildTypes.release.minifyEnabled = false`. It reports nothing
+where it cannot read the shell:
+
+- an AGP version that is not declared in the root `build.gradle` (a version
+  catalog, for example);
+- a `minifyEnabled` or `proguardFiles` statement inside an `if`, a product
+  flavor, a callback such as `afterEvaluate`, or any other block;
+- a `minifyEnabled` value that is not `true` or `false`;
+- a `proguardFiles` argument other than a string, `file("...")` or
+  `rootProject.file("...")`, or a `proguardFiles = ...` assignment that
+  follows an earlier statement;
+- a rules file that uses `-basedirectory`.
+
+Test the release build of such a shell on a device.
 A shell that resolves a WorkManager or Room version whose own rules keep these
 constructors is still asked for the two rules; they change nothing there.
 

@@ -3,7 +3,7 @@ npm/@mpgd/cli: minor (Fixed)
 npm/@mpgd/adapter-capacitor: patch (Fixed)
 ---
 
-A minified Android release build with AdMob 9 no longer crashes at process start. AdMob 9's Google Mobile Ads Next-Gen SDK brings WorkManager 2.7.0 with Room 2.2.5, whose keep rules name reflectively created classes without members, and AGP 9 (`android.r8.strictFullModeForKeepRules`, on by default) removes their no-argument constructors. The release build then stopped before any activity with `Failed to create an instance of androidx.work.impl.WorkDatabase`, while debug builds started. `mpgd target init capacitor` now writes two keep rules into `android/app/proguard-rules.pro` of an Android project it generates, with or without AdMob:
+A newly generated Capacitor shell no longer crashes at process start in a minified Android release build with AdMob 9; an existing shell needs two keep rules added by hand. AdMob 9's Google Mobile Ads Next-Gen SDK brings WorkManager 2.7.0 with Room 2.2.5, whose keep rules name reflectively created classes without members, and AGP 9 (`android.r8.strictFullModeForKeepRules`, on by default) removes their no-argument constructors. The release build then stopped before any activity with `Failed to create an instance of androidx.work.impl.WorkDatabase`, while debug builds started. `mpgd target init capacitor` now writes two keep rules into `android/app/proguard-rules.pro` of an Android project it generates, with or without AdMob:
 
 ```text
 -keep class * extends androidx.room.RoomDatabase { <init>(); }

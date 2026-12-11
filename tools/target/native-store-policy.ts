@@ -163,8 +163,8 @@ function readFirstFile(shellApp: string, candidates: readonly string[]): string 
  * The rules files the release build type names, joined, with the files they
  * `-include`, and the shell-relative path of the first one. A named file that
  * does not exist reads as empty: R8 gets no rules from it. `undefined` when
- * the script names no rules file, or names one in a way that cannot be read
- * from the script, so nothing can be checked.
+ * the script names no rules file, or when a file or an include cannot be
+ * resolved from the text, so nothing can be checked.
  */
 function readAndroidAppKeepRules(
   shellApp: string,
@@ -178,24 +178,30 @@ function readAndroidAppKeepRules(
     return undefined;
   }
   const seen = new Set<string>();
+  const sources: string[] = [];
+  if (!files.every((file) => readKeepRulesFile(file, seen, sources))) {
+    return undefined;
+  }
   return {
-    rules: files.map((file) => readKeepRulesFile(file, seen)).join('\n'),
+    rules: sources.join('\n'),
     file: relative(resolve(shellApp), first).split(sep).join('/'),
   };
 }
 
-/** A rules file with the files it includes, each read once. */
-function readKeepRulesFile(file: string, seen: Set<string>): string {
+/**
+ * Adds a rules file and the files it includes to `sources`, each once.
+ * `false` when an include cannot be resolved from the text.
+ */
+function readKeepRulesFile(file: string, seen: Set<string>, sources: string[]): boolean {
   if (seen.has(file) || !isFile(file)) {
-    return '';
+    return true;
   }
   seen.add(file);
   const source = readFileSync(file, 'utf8');
-  return [
-    source,
-    ...androidKeepRulesIncludes(source)
-      .map((name) => readKeepRulesFile(resolve(dirname(file), name), seen)),
-  ].join('\n');
+  sources.push(source);
+  const includes = androidKeepRulesIncludes(source);
+  return includes !== undefined
+    && includes.every((name) => readKeepRulesFile(resolve(dirname(file), name), seen, sources));
 }
 
 function isFile(file: string): boolean {

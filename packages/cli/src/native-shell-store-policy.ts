@@ -1023,29 +1023,91 @@ export function missingAndroidWorkManagerKeepRules(rules: string): readonly stri
 function missingAndroidWorkManagerClasses(
   rules: string,
 ): readonly (typeof androidWorkManagerReflectiveClasses)[number][] {
-  // `#` starts a comment anywhere on a ProGuard rules line.
-  const active = rules.replace(/#[^\n]*/gu, '');
+  const directives = proguardUnconditionalDirectives(rules);
   return androidWorkManagerReflectiveClasses
-    .filter((entry) => !keepsNoArgumentConstructor(active, entry.superclass));
+    .filter((entry) => !keepsNoArgumentConstructor(directives, entry.superclass));
 }
 
 /**
- * Whether a `-keep`, `-keepclassmembers` or `-keepclasseswithmembers` rule
- * names every subclass of `superclass` and keeps its no-argument constructor:
- * `<init>()`, `<init>(...)`, `<methods>` or `*`. A rule that allows shrinking
- * (`-keepnames`, `allowshrinking`) keeps nothing, and a rule for one named
- * class or for a package is not recognised.
+ * The directives of a ProGuard rules source, one string each: a `-option`
+ * with its arguments, or an `@file` include. Comments are dropped (`#` starts
+ * one anywhere on a line). A directive starts where `-option` or `@` begins
+ * the source or follows whitespace, outside a `{ }` member list; an
+ * annotation of a class specification (`-keep @Keep class *`) therefore
+ * starts a piece of its own, which is not an include and not a rule.
  */
-function keepsNoArgumentConstructor(rules: string, superclass: string): boolean {
-  // No `-` between the option and `class`, so a match never starts at an earlier option.
+function proguardDirectives(rules: string): readonly string[] {
+  const active = rules.replace(/#[^\n]*/gu, '');
+  const directives: string[] = [];
+  let depth = 0;
+  let start = -1;
+  for (let index = 0; index < active.length; index += 1) {
+    const character = active[index] ?? '';
+    if (character === '{') {
+      depth += 1;
+    } else if (character === '}') {
+      depth = Math.max(0, depth - 1);
+    } else if (
+      depth === 0
+      && (character === '@' || (character === '-' && /[a-z]/u.test(active[index + 1] ?? '')))
+      && (index === 0 || /\s/u.test(active[index - 1] ?? ''))
+    ) {
+      if (start !== -1) {
+        directives.push(active.slice(start, index).trim());
+      }
+      start = index;
+    }
+  }
+  if (start !== -1) {
+    directives.push(active.slice(start).trim());
+  }
+  return directives;
+}
+
+/**
+ * The `-option` directives that always apply: an `-if` condition is dropped
+ * with the rule it guards.
+ */
+function proguardUnconditionalDirectives(rules: string): readonly string[] {
+  const options = proguardDirectives(rules).filter((directive) => directive.startsWith('-'));
+  return options.filter((directive, index) =>
+    !/^-if\b/u.test(directive) && !/^-if\b/u.test(options[index - 1] ?? ''));
+}
+
+/** A member specification that keeps a public no-argument constructor. */
+const proguardKeepsNoArgumentConstructor =
+  /^(?:(?:public\s+)?(?:void\s+)?<init>\s*\(\s*(?:\.\.\.)?\s*\)|(?:public\s+)?<methods>|\*)$/u;
+
+/**
+ * Whether a `-keep`, `-keepclassmembers` or `-keepclasseswithmembers` rule
+ * names every subclass of `superclass` (`class *`, optionally `public`: the
+ * classes WorkManager creates are public) and keeps its no-argument
+ * constructor: `<init>()`, `<init>(...)`, `<methods>` or `*`. A rule that
+ * allows shrinking (`-keepnames`, `allowshrinking`) keeps nothing, a
+ * `-keepclasseswithmembers` rule that lists any other member applies only to
+ * classes that have it, and a rule for annotated classes, for one named class
+ * or for a package is not recognised.
+ */
+function keepsNoArgumentConstructor(directives: readonly string[], superclass: string): boolean {
   const rule = new RegExp(
-    `-keep(?:classmembers|classeswithmembers)?((?:\\s*,\\s*[a-z]+)*)\\s[^{;-]*?\\bclass\\s+\\*\\*?`
-      + `\\s+(?:extends|implements)\\s+${escapeRegExp(superclass)}\\s*\\{([^}]*)\\}`,
-    'gu',
+    '^-keep(classmembers|classeswithmembers)?((?:\\s*,\\s*[a-z]+)*)\\s+(?:public\\s+)?class'
+      + `\\s+\\*\\*?\\s+(?:extends|implements)\\s+${escapeRegExp(superclass)}\\s*\\{([^}]*)\\}$`,
+    'u',
   );
-  return [...rules.matchAll(rule)].some((match) =>
-    !/\ballowshrinking\b/u.test(match[1] ?? '')
-    && /<init>\s*\(\s*(?:\.\.\.)?\s*\)|<methods>|(?:^|[;\s])\*\s*;/u.test(match[2] ?? ''));
+  return directives.some((directive) => {
+    const match = rule.exec(directive);
+    if (match === null || /\ballowshrinking\b/u.test(match[2] ?? '')) {
+      return false;
+    }
+    const members = (match[3] ?? '').split(';')
+      .map((member) => member.trim())
+      .filter((member) => member !== '');
+    const keeps = (member: string): boolean => proguardKeepsNoArgumentConstructor.test(member);
+    // `-keepclasseswithmembers` applies only to a class that has every listed member.
+    return match[1] === 'classeswithmembers'
+      ? members.length > 0 && members.every(keeps)
+      : members.some(keeps);
+  });
 }
 
 /**
@@ -1064,41 +1126,50 @@ export function applyAndroidWorkManagerKeepRules(rules: string): string {
 
 /**
  * Whether the app module's Gradle script minifies the release build type:
- * the last `minifyEnabled` / `isMinifyEnabled` write that applies to it, in a
- * `release` block, a block for every build type, or a dotted assignment
- * (`buildTypes.release.minifyEnabled = false`). Writes of other build types
- * do not count. `undefined` when that write is not `true` or `false`: the
- * script computes the value. A script with no write is not minified, the AGP
- * default.
+ * the last `minifyEnabled` / `isMinifyEnabled` write that reaches it, in
+ * `android { buildTypes { release { } } }`, a block for every build type, or
+ * a dotted statement (`android.buildTypes.release.minifyEnabled = false`).
+ * Writes of other build types do not count. `undefined` when that write is
+ * not the literal `true` or `false`, or sits anywhere else (an `if`, a
+ * callback, a block the reader does not know): the script decides when it
+ * runs. A script with no write is not minified, the AGP default.
  */
 export function androidGradleEnablesMinify(appGradle: string): boolean | undefined {
-  const view = androidGradleReleaseView(appGradle);
-  // String contents are blanked: a message that mentions the setting sets nothing.
-  const masked = maskGradleStrings(view.script);
+  const clean = stripGradleComments(appGradle);
+  // Structure is read with string contents blanked; offsets stay the same.
+  const masked = maskGradleStrings(clean);
   let setting: boolean | undefined = false;
-  for (const match of masked.matchAll(/\b(?:is|set)?[mM]inifyEnabled\b([^\n;}]*)/gu)) {
-    const owner = /(?:\b(\w+)|\(\s*["'](\w+)["']\s*\))\s*\.\s*$/u.exec(
-      view.script.slice(Math.max(0, match.index - 80), match.index),
-    );
-    const value = gradleWrittenValue(match[1] ?? '');
-    if (value === undefined || view.otherBuildTypes.has(owner?.[1] ?? owner?.[2] ?? '')) {
+  for (const use of gradlePropertyUses(clean, masked, /\b(?:is|set)?[mM]inifyEnabled\b/gu)) {
+    const value = gradleWrittenValue(/^[^\n;}]*/u.exec(masked.slice(use.end))?.[0] ?? '');
+    const target = androidGradleTarget(use.path);
+    if (value === undefined || target === 'other') {
       continue;
     }
-    setting = value === 'true' ? true : value === 'false' ? false : undefined;
+    if (target === 'release' && (value === 'true' || value === 'false')) {
+      setting = value === 'true';
+    } else {
+      setting = undefined;
+    }
   }
   return setting;
 }
 
 /**
  * The value that the text after a property name writes (`= v`, `(v)`, or
- * Groovy's `name v`), or `undefined` when that text reads the property.
+ * Groovy's `name v`), or `undefined` when that text reads the property. A
+ * value that continues on the next line reads as an empty one.
  */
 function gradleWrittenValue(rest: string): string | undefined {
-  const written = /^\s*=(?!=)(.*)$/u.exec(rest)?.[1]
-    ?? /^\s*\((.*)\)\s*$/u.exec(rest)?.[1]
-    ?? /^[ \t]+(?=[\w"'$(])(.*)$/u.exec(rest)?.[1];
-  const value = written?.trim();
-  return value === undefined || value === '' ? undefined : value;
+  const assigned = /^\s*=(?!=)(.*)$/u.exec(rest)?.[1];
+  if (assigned !== undefined) {
+    return assigned.trim();
+  }
+  const called = /^\s*\((.*)$/u.exec(rest)?.[1]?.trim();
+  if (called !== undefined) {
+    // `isMinifyEnabled()` is the getter.
+    return called.startsWith(')') ? undefined : (/^(.*)\)$/u.exec(called)?.[1]?.trim() ?? '');
+  }
+  return /^[ \t]+(?=[\w"'$(!])(.*)$/u.exec(rest)?.[1]?.trim();
 }
 
 /** A keep-rule file as the app module's Gradle script names it. */
@@ -1110,30 +1181,42 @@ export interface AndroidKeepRulesFileName {
 
 /**
  * The keep-rule files that the `proguardFiles` / `proguardFile` statements of
- * the release build type name: a string, `file("...")` or
- * `rootProject.file("...")`. Statements of other build types are left out,
+ * the release build type and of `defaultConfig` name: a string, `file("...")`
+ * or `rootProject.file("...")`. Statements of other build types are left out,
  * and so is `getDefaultProguardFile(...)`, which is AGP's own file.
- * `undefined` when the list cannot be read from the script: a statement names
- * a file any other way (a variable, an interpolated string, a file tree), or
- * replaces a list (`proguardFiles = [...]`, `setProguardFiles(...)`) after an
- * earlier statement, which may or may not be the list it replaces.
+ * `undefined` when the list cannot be read from the script: a statement sits
+ * anywhere else (an `if`, a product flavor, a callback), names a file any
+ * other way (a variable, an interpolated string, a file tree), or replaces a
+ * list (`proguardFiles = [...]`, `setProguardFiles(...)`) after an earlier
+ * statement, which may or may not be the list it replaces.
  */
 export function androidGradleKeepRuleFiles(
   appGradle: string,
 ): readonly AndroidKeepRulesFileName[] | undefined {
-  const { script } = androidGradleReleaseView(appGradle);
-  const masked = maskGradleStrings(script);
+  const clean = stripGradleComments(appGradle);
+  const masked = maskGradleStrings(clean);
   const files = new Map<string, AndroidKeepRulesFileName>();
-  for (const statement of masked.matchAll(/\b(?:setP|p)roguardFiles?\b[ \t]*/gu)) {
-    const from = statement.index + statement[0].length;
-    const to = masked[from] === '('
-      ? gradleClose(masked, from, '(', ')')
-      : gradleStatementEnd(masked, from);
-    const replaces = statement[0].startsWith('set') || masked[from] === '=';
-    if (replaces && files.size > 0) {
+  for (const use of gradlePropertyUses(clean, masked, /\b(?:setP|p)roguardFiles?\b/gu)) {
+    const target = androidGradleTarget(use.path);
+    if (target === 'other') {
+      continue;
+    }
+    let from = use.end;
+    while (masked[from] === ' ' || masked[from] === '\t') {
+      from += 1;
+    }
+    const first = masked[from] ?? '';
+    const calls = first === '(';
+    const assigns = first === '=' && masked[from + 1] !== '=';
+    const commands = from > use.end && /[\w"'$]/u.test(first);
+    if (target === 'unknown' || !(calls || assigns || commands)) {
       return undefined;
     }
-    const unread = script.slice(from, to)
+    if ((assigns || use.name.startsWith('set')) && files.size > 0) {
+      return undefined;
+    }
+    const to = calls ? gradleClose(masked, from, '(', ')') : gradleStatementEnd(masked, from);
+    const unread = clean.slice(from, to)
       .replace(/\bgetDefaultProguardFile\s*\(\s*(?:"[^"\n]*"|'[^'\n]*')\s*\)/gu, '')
       .replace(
         /(?:\b(rootProject|project)\s*\.\s*)?\bfile\s*\(\s*(["'])([^"'\n$]+)\2\s*\)|(["'])([^"'\n$]+)\4/gu,
@@ -1153,96 +1236,194 @@ export function androidGradleKeepRuleFiles(
   return [...files.values()];
 }
 
-/** Rules files a ProGuard rules source pulls in with `-include`, as written. */
-export function androidKeepRulesIncludes(rules: string): readonly string[] {
-  return [...rules.replace(/#[^\n]*/gu, '').matchAll(
-    /(?:^|\s)-include\s+(?:"([^"\n]+)"|'([^'\n]+)'|(\S+))/gu,
-  )].map((match) => match[1] ?? match[2] ?? match[3] ?? '');
+/**
+ * Rules files a ProGuard rules source pulls in (`-include name`, or the
+ * `@name` shorthand), as written. `undefined` when they cannot be resolved
+ * from the text: `-basedirectory` moves the directory they are relative to,
+ * or a name carries a `<system property>`.
+ */
+export function androidKeepRulesIncludes(rules: string): readonly string[] | undefined {
+  const names: string[] = [];
+  for (const directive of proguardDirectives(rules)) {
+    if (/^-basedirectory\b/u.test(directive)) {
+      return undefined;
+    }
+    const include = /^(?:-include\s+|@)(?:"([^"\n]+)"|'([^'\n]+)'|(\S+))$/u.exec(directive);
+    const name = include?.[1] ?? include?.[2] ?? include?.[3];
+    if (name?.includes('<') === true) {
+      return undefined;
+    }
+    if (name !== undefined) {
+      names.push(name);
+    }
+  }
+  return names;
 }
 
-interface GradleSpan {
-  readonly start: number;
-  readonly end: number;
-}
-
-/** Blocks inside `buildTypes { }` that configure every build type, not one named like them. */
-const gradleSharedBuildTypeBlocks: ReadonlySet<string> = new Set([
-  'release',
+/** Calls that return the element a string names: `getByName("release")`. */
+const gradleNamedElementCalls: ReadonlySet<string> = new Set([
+  'getByName',
+  'named',
+  'create',
+  'maybeCreate',
+  'register',
+]);
+/** Blocks and receivers that configure every element of a container. */
+const gradleEveryElement: ReadonlySet<string> = new Set([
   'all',
-  'each',
   'configureEach',
+  'each',
   'forEach',
 ]);
+/** Receivers that name the object of the enclosing block. */
+const gradleSelfReferences: ReadonlySet<string> = new Set(['it', 'this', 'delegate', 'owner']);
+/** Words that start a statement or a block other than a configuration block. */
+const gradleKeywords: ReadonlySet<string> = new Set([
+  'as',
+  'case',
+  'catch',
+  'def',
+  'do',
+  'else',
+  'finally',
+  'for',
+  'if',
+  'in',
+  'new',
+  'return',
+  'switch',
+  'try',
+  'val',
+  'var',
+  'when',
+  'while',
+]);
+
+const gradleChainSegment = String.raw`\w+(?:\s*\(\s*["']\w+["']\s*\))?`;
+/** A block header: `android`, `buildTypes.release`, `getByName("release")`. */
+const gradleHeaderChain = new RegExp(
+  `^\\s*${gradleChainSegment}(?:\\s*\\.\\s*${gradleChainSegment})*\\s*$`,
+  'u',
+);
+/** What precedes a property in its statement: nothing, or `android.buildTypes.release.`. */
+const gradleReceiverChain = new RegExp(`^\\s*(?:${gradleChainSegment}\\s*\\.\\s*)*$`, 'u');
 
 /**
- * The app module's Gradle script as the release build type reads it:
- * comment-free, with the blocks of the other build types blanked (offsets
- * stay the same). The other build types are `debug` and the named children
- * of `buildTypes { }`.
+ * The segments of a dotted chain: `getByName("release")` reads as `release`,
+ * a block for every element as `*`, and `it` / `this` as nothing. `undefined`
+ * when the text is anything but such a chain (an `if`, a call with other
+ * arguments, an assignment).
  */
-function androidGradleReleaseView(appGradle: string): {
-  readonly script: string;
-  readonly otherBuildTypes: ReadonlySet<string>;
-} {
-  const clean = stripGradleComments(appGradle);
-  // Braces are matched with string contents blanked; offsets stay the same.
-  const masked = maskGradleStrings(clean);
-  const otherBuildTypes = new Set(['debug']);
-  const blanked: GradleSpan[] = [...gradleNamedBlocks(clean, masked, 'debug')];
-  for (const buildTypes of gradleNamedBlocks(clean, masked, 'buildTypes')) {
-    for (const child of gradleChildBlocks(clean, masked, buildTypes)) {
-      if (!gradleSharedBuildTypeBlocks.has(child.name)) {
-        otherBuildTypes.add(child.name);
-        blanked.push(child);
+function gradleChain(text: string, shape: RegExp): readonly string[] | undefined {
+  if (!shape.test(text)) {
+    return undefined;
+  }
+  const segments: string[] = [];
+  for (const match of text.matchAll(/(\w+)(?:\s*\(\s*["'](\w+)["']\s*\))?/gu)) {
+    const name = match[1] ?? '';
+    const element = match[2];
+    if (element !== undefined) {
+      if (!gradleNamedElementCalls.has(name)) {
+        return undefined;
       }
+      segments.push(element);
+    } else if (gradleKeywords.has(name)) {
+      return undefined;
+    } else if (gradleEveryElement.has(name)) {
+      segments.push('*');
+    } else if (!gradleSelfReferences.has(name)) {
+      segments.push(name);
     }
   }
-  let script = clean;
-  for (const span of blanked) {
-    script = `${script.slice(0, span.start)}${
-      script.slice(span.start, span.end).replace(/[^\n]/gu, ' ')}${script.slice(span.end)}`;
-  }
-  return { script, otherBuildTypes };
+  return segments;
 }
 
-/** The `name { }`, `getByName("name") { }` and `named("name") { }` blocks, braces included. */
-function gradleNamedBlocks(clean: string, masked: string, name: string): readonly GradleSpan[] {
-  const header = new RegExp(`(?:\\b${name}|\\(\\s*["']${name}["']\\s*\\))\\s*\\{`, 'gu');
-  return [...clean.matchAll(header)].map((match) => {
-    const start = match.index + match[0].length - 1;
-    return { start, end: gradleClose(masked, start, '{', '}') };
-  });
+interface GradlePropertyUse {
+  /** The property name as written. */
+  readonly name: string;
+  /** The offset after the name. */
+  readonly end: number;
+  /**
+   * The chain segments of the enclosing blocks and of the receiver, outermost
+   * first; `?` stands for a block header or a statement prefix that is not a
+   * chain.
+   */
+  readonly path: readonly string[];
 }
 
 /**
- * The named blocks directly inside a block: `name { }` and
- * `call("name") { }`. A block with any other header has no name to go by and
- * is left out.
+ * Every use of a property in a comment-free Gradle script, with the blocks
+ * around it. Braces and statement ends are read from `masked`, where string
+ * contents are blank, so a brace or a name inside a string is neither.
  */
-function gradleChildBlocks(
+function gradlePropertyUses(
   clean: string,
   masked: string,
-  parent: GradleSpan,
-): readonly (GradleSpan & { readonly name: string })[] {
-  const children: (GradleSpan & { readonly name: string })[] = [];
-  let statement = parent.start + 1;
-  for (let index = parent.start + 1; index < parent.end - 1; index += 1) {
+  property: RegExp,
+): readonly GradlePropertyUse[] {
+  const matches = [...masked.matchAll(property)];
+  const uses: GradlePropertyUse[] = [];
+  const blocks: (readonly string[])[] = [];
+  let statement = 0;
+  // The statement being read is the body of an `if`, `else`, `for` or `while`
+  // that ended its line without a brace.
+  let conditional = false;
+  let next = 0;
+  for (let index = 0; index < masked.length; index += 1) {
+    const match = matches[next];
+    if (match?.index === index) {
+      const receiver = gradleChain(clean.slice(statement, index), gradleReceiverChain);
+      uses.push({
+        name: match[0],
+        end: index + match[0].length,
+        path: [...blocks.flat(), ...(conditional ? ['?'] : []), ...(receiver ?? ['?'])],
+      });
+      next += 1;
+    }
     const character = masked[index];
-    if (character === '\n' || character === ';' || character === '}') {
+    if (character === '{') {
+      const header = gradleChain(clean.slice(statement, index), gradleHeaderChain);
+      blocks.push(conditional ? ['?'] : (header ?? ['?']));
       statement = index + 1;
-    } else if (character === '{') {
-      const end = gradleClose(masked, index, '{', '}');
-      const header = clean.slice(statement, index);
-      const name = /^\s*(\w+)\s*$/u.exec(header)?.[1]
-        ?? /^\s*\w+\s*\(\s*["'](\w+)["']\s*\)\s*$/u.exec(header)?.[1];
-      if (name !== undefined) {
-        children.push({ start: index, end, name });
+      conditional = false;
+    } else if (character === '}') {
+      blocks.pop();
+      statement = index + 1;
+      conditional = false;
+    } else if (character === '\n' || character === ';') {
+      const ended = masked.slice(statement, index).trim();
+      if (ended !== '') {
+        conditional = /^(?:(?:else\s+)?(?:if|for|while)\b.*\)|else)$/u.test(ended);
       }
-      index = end - 1;
-      statement = end;
+      statement = index + 1;
     }
   }
-  return children;
+  return uses;
+}
+
+/**
+ * What a property at `path` configures: the `release` build type (its own
+ * block, or one for every build type), `defaultConfig`, another build type,
+ * or something the reader cannot tell (a block it does not know, a
+ * condition, a path that does not start at `android`).
+ */
+function androidGradleTarget(
+  path: readonly string[],
+): 'release' | 'defaults' | 'other' | 'unknown' {
+  if (path[0] !== 'android') {
+    return 'unknown';
+  }
+  if (path[1] === 'defaultConfig') {
+    return path.length === 2 ? 'defaults' : 'unknown';
+  }
+  const buildType = path[2];
+  if (path[1] !== 'buildTypes' || buildType === undefined || buildType === '?') {
+    return 'unknown';
+  }
+  if (buildType !== 'release' && buildType !== '*') {
+    return 'other';
+  }
+  return path.length === 3 ? 'release' : 'unknown';
 }
 
 /** The offset after the bracket that closes the one at `open`, or the end of an unclosed script. */
@@ -1291,7 +1472,8 @@ function gradleStatementEnd(masked: string, from: number): number {
  * `android/gradle.properties` sets for `android.r8.strictFullModeForKeepRules`,
  * otherwise AGP's default (on from AGP 9), read from the root build script's
  * `com.android.tools.build:gradle` classpath or `com.android.application`
- * plugin version. `undefined` when neither names a version.
+ * plugin declaration. `undefined` when neither names a version, or when two
+ * declarations disagree.
  */
 export function androidR8KeepRulesAreStrict(
   rootGradle: string,
@@ -1304,9 +1486,21 @@ export function androidR8KeepRulesAreStrict(
     return explicit.toLowerCase() === 'true';
   }
   const clean = stripGradleComments(rootGradle);
-  const major = /['"]com\.android\.tools\.build:gradle:(\d+)\./u.exec(clean)?.[1]
-    ?? /['"]com\.android\.application['"]\s*\)?\s*version\s*\(?\s*['"](\d+)\./u.exec(clean)?.[1];
-  return major === undefined ? undefined : Number(major) >= 9;
+  // A declaration starts at a keyword outside a string; a message that quotes one declares nothing.
+  const masked = maskGradleStrings(clean);
+  const strict = new Set<boolean>();
+  for (const keyword of masked.matchAll(/\b(?:classpath|id)\b/gu)) {
+    const declaration = clean.slice(keyword.index, keyword.index + 200);
+    const major =
+      /^classpath\s*\(?\s*["']com\.android\.tools\.build:gradle:(\d+)\./u.exec(declaration)?.[1]
+        ?? /^id\s*\(?\s*["']com\.android\.application["']\s*\)?\s*version\s*\(?\s*["'](\d+)\./u
+          .exec(declaration)?.[1];
+    if (major !== undefined) {
+      strict.add(Number(major) >= 9);
+    }
+  }
+  // Declarations that disagree leave the version unknown.
+  return strict.size === 1 ? strict.has(true) : undefined;
 }
 
 /**
