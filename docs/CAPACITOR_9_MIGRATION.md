@@ -138,11 +138,13 @@ where it cannot read the shell:
   catalog, for example);
 - a `minifyEnabled` or `proguardFiles` statement inside an `if`, a product
   flavor, a callback such as `afterEvaluate`, or any other block;
+- a script applied with `apply from:` that sets `minifyEnabled` or
+  `proguardFiles`, or whose path is not a string;
 - a `minifyEnabled` value that is not `true` or `false`;
 - a `proguardFiles` argument other than a string, `file("...")` or
   `rootProject.file("...")`, or a `proguardFiles = ...` assignment that
   follows an earlier statement;
-- a rules file that uses `-basedirectory`.
+- a rules file that uses `-basedirectory`, or one that cannot be read.
 
 Test the release build of such a shell on a device.
 A shell that resolves a WorkManager or Room version whose own rules keep these

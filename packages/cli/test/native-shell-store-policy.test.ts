@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +16,8 @@ import { fileURLToPath } from 'node:url';
 import {
   addIosAppResource,
   androidAppKeepRulesFile,
+  androidGradleAppliedScripts,
+  androidGradleConfiguresShrinking,
   androidGradleEnablesMinify,
   androidGradleKeepRuleFiles,
   androidKeepRulesIncludes,
@@ -994,8 +1004,55 @@ try {
         '}',
       ),
     ),
-    false,
-    'an unconditional write after a conditional one decides',
+    undefined,
+    'a write the reader cannot place leaves the setting unknown, wherever it stands',
+  );
+  // A callback registered above the release block runs after it.
+  assert.equal(
+    androidGradleEnablesMinify(
+      [
+        'androidComponents.finalizeDsl { dsl ->',
+        "  dsl.buildTypes.getByName('release').minifyEnabled = false",
+        '}',
+        minifiedRelease,
+      ].join('\n'),
+    ),
+    undefined,
+    'a deferred write before a literal one',
+  );
+  // A computed value written in place is overwritten by a later literal, as Gradle does.
+  assert.equal(
+    androidGradleEnablesMinify(
+      `${inBuildTypes('release { minifyEnabled rootProject.ext.minify }')}android.buildTypes.release.minifyEnabled = true`,
+    ),
+    true,
+  );
+  // A condition that spans lines still governs its braceless body.
+  assert.equal(
+    androidGradleEnablesMinify(
+      inBuildTypes(
+        'release {',
+        '  minifyEnabled false',
+        '  if (',
+        "      project.hasProperty('enableR8')",
+        '  )',
+        '      minifyEnabled true',
+        '}',
+      ),
+    ),
+    undefined,
+  );
+  assert.equal(
+    androidGradleEnablesMinify(
+      inBuildTypes(
+        'release {',
+        '  minifyEnabled false',
+        '  for (int index = 0; index < flags.size(); index++)',
+        '      minifyEnabled true',
+        '}',
+      ),
+    ),
+    undefined,
   );
   // Reading the setting, or naming it in a string, writes nothing.
   for (const reading of [
@@ -1178,6 +1235,75 @@ try {
     'the @file shorthand is an include; an annotation is not',
   );
   assert.equal(androidKeepRulesIncludes('@<user.home>/ads.pro\n'), undefined);
+  assert.deepEqual(
+    androidKeepRulesIncludes(
+      '@ shared.pro\n-keep @com.example.Keep class a.B\n@  "more rules.pro"\n',
+    ),
+    ['shared.pro', 'more rules.pro'],
+    'whitespace after the @ marker',
+  );
+  assert.deepEqual(
+    androidKeepRulesIncludes(
+      '-include "ads -release.pro"\n-include \'ads @beta.pro\'\n-keep class a.B\n',
+    ),
+    ['ads -release.pro', 'ads @beta.pro'],
+    'a quoted name may hold what would start a directive',
+  );
+  assert.deepEqual(
+    missingAndroidWorkManagerKeepRules(
+      `-include "ads -release.pro"\n${androidWorkManagerKeepRules.join('\n')}\n`,
+    ),
+    [],
+  );
+
+  // Scripts applied with `apply from:`.
+  assert.deepEqual(
+    androidGradleAppliedScripts([
+      "apply plugin: 'com.android.application'",
+      'apply(plugin = "com.google.gms.google-services")',
+      'apply<SomePlugin>()',
+      "apply from: 'capacitor.build.gradle'",
+      'apply from: "../capacitor-cordova-android-plugins/cordova.variables.gradle"',
+      'apply(from = "shared.gradle.kts")',
+      "apply from: file('extra.gradle')",
+      "// apply from: 'commented.gradle'",
+      'println("apply from: \'logged.gradle\'")',
+      'android.defaultConfig.apply { versionCode = 1 }',
+    ].join('\n')),
+    [
+      'capacitor.build.gradle',
+      '../capacitor-cordova-android-plugins/cordova.variables.gradle',
+      'shared.gradle.kts',
+      'extra.gradle',
+    ],
+  );
+  for (const unresolved of [
+    'apply from: rulesScript',
+    'apply from: "$rootDir/ad-rules.gradle"',
+    "apply from: rootProject.file('ad-rules.gradle')",
+    'apply { from("ad-rules.gradle") }',
+    "apply from: 'release-' + 'config.gradle'",
+    'apply(from = "release-" + flavor + ".gradle")',
+    "apply from: file('release-' + name)",
+  ]) {
+    assert.equal(androidGradleAppliedScripts(unresolved), undefined, unresolved);
+  }
+  assert.equal(
+    androidGradleConfiguresShrinking("android.buildTypes.release.proguardFile('ad-rules.pro')"),
+    true,
+  );
+  assert.equal(
+    androidGradleConfiguresShrinking(
+      'android { buildTypes { release { isMinifyEnabled = false } } }',
+    ),
+    true,
+  );
+  assert.equal(
+    androidGradleConfiguresShrinking(
+      "// minifyEnabled true\nprintln('proguardFiles')\ndependencies { implementation 'a:b:1' }",
+    ),
+    false,
+  );
   assert.equal(
     androidKeepRulesIncludes('-basedirectory rules\n-include ads.pro\n'),
     undefined,
@@ -1253,6 +1379,20 @@ try {
   assert.equal(
     androidR8KeepRulesAreStrict(agp('8.13.0'), 'android.r8.strictFullModeForKeepRules = true\r\n'),
     true,
+  );
+  // A properties key also ends at whitespace or a colon.
+  for (const optOut of [
+    'android.r8.strictFullModeForKeepRules false',
+    'android.r8.strictFullModeForKeepRules\tfalse',
+    'android.r8.strictFullModeForKeepRules: false',
+    '  android.r8.strictFullModeForKeepRules :false  ',
+  ]) {
+    assert.equal(androidR8KeepRulesAreStrict(agp('9.4.1'), `${optOut}\n`), false, optOut);
+  }
+  assert.equal(
+    androidR8KeepRulesAreStrict(agp('9.4.1'), 'android.r8.strictFullModeForKeepRulesX=false\n'),
+    true,
+    'another key',
   );
   assert.equal(
     androidR8KeepRulesAreStrict(agp('9.4.1'), '# android.r8.strictFullModeForKeepRules=false\n'),
@@ -1514,6 +1654,88 @@ try {
       `${stockRules}-basedirectory rules\n-include ads.pro\n`,
     );
     assert.deepEqual(keepRuleIssues(), [], 'includes that cannot be resolved are left to the game');
+    writeFileSync(path.join(adShell, 'android/app/proguard-rules.pro'), stockRules);
+    assert.deepEqual(keepRuleIssues(), ['error']);
+    // A script applied with `apply from:` may change the release build: the
+    // app script alone no longer says which rules it gets.
+    writeFileSync(path.join(adShell, 'android/app/ad-rules.pro'), adRules);
+    writeFileSync(
+      path.join(adShell, 'android/app/ad-rules.gradle'),
+      "android.buildTypes.release.proguardFile('ad-rules.pro')\n",
+    );
+    writeFileSync(appGradleFile, `${referenceGradle.appGradle}\napply from: 'ad-rules.gradle'\n`);
+    assert.deepEqual(keepRuleIssues(), [], 'an applied script that names rules files');
+    writeFileSync(
+      path.join(adShell, 'android/app/ad-rules.gradle'),
+      "dependencies { implementation 'com.example:ads:1.0.0' }\n",
+    );
+    assert.deepEqual(keepRuleIssues(), ['error'], 'an applied script that leaves shrinking alone');
+    writeFileSync(
+      path.join(adShell, 'android/app/ad-rules.gradle'),
+      "apply from: 'nested.gradle'\n",
+    );
+    writeFileSync(
+      path.join(adShell, 'android/app/nested.gradle'),
+      "apply from: 'ad-rules.gradle'\nandroid.buildTypes.release.minifyEnabled = false\n",
+    );
+    assert.deepEqual(keepRuleIssues(), [], 'a script applied by an applied script');
+    rmSync(path.join(adShell, 'android/app/nested.gradle'));
+    assert.deepEqual(keepRuleIssues(), ['error'], 'an applied script that does not exist');
+    writeFileSync(appGradleFile, `${referenceGradle.appGradle}\napply from: rulesScript\n`);
+    assert.deepEqual(keepRuleIssues(), [], 'an applied script named by a variable');
+    rmSync(path.join(adShell, 'android/app/ad-rules.gradle'));
+    rmSync(path.join(adShell, 'android/app/ad-rules.pro'));
+    writeFileSync(appGradleFile, referenceGradle.appGradle);
+    // The root project can configure the app module: a root script that sets
+    // either, itself or through a script it applies, leaves the rules unread.
+    const rootGradleFile = path.join(adShell, 'android/build.gradle');
+    writeFileSync(
+      rootGradleFile,
+      `${referenceGradle.rootGradle}\nsubprojects { afterEvaluate { android.buildTypes.release.minifyEnabled = false } }\n`,
+    );
+    assert.deepEqual(keepRuleIssues(), [], 'the root project turns minification off');
+    writeFileSync(rootGradleFile, `${referenceGradle.rootGradle}\napply from: 'release.gradle'\n`);
+    assert.deepEqual(keepRuleIssues(), ['error'], 'a root script that applies a missing script');
+    writeFileSync(
+      path.join(adShell, 'android/release.gradle'),
+      "subprojects { afterEvaluate { android.buildTypes.release.proguardFile('shared.pro') } }\n",
+    );
+    assert.deepEqual(keepRuleIssues(), [], 'a script the root project applies');
+    rmSync(path.join(adShell, 'android/release.gradle'));
+    writeFileSync(rootGradleFile, referenceGradle.rootGradle);
+    assert.deepEqual(keepRuleIssues(), ['error']);
+    // A rules file that cannot be read leaves the rules unknown: nothing is
+    // reported and nothing throws. (chmod does not deny root, nor on Windows.)
+    if (process.platform !== 'win32' && process.getuid?.() !== 0) {
+      const locked = path.join(adShell, 'android/app/locked-rules.pro');
+      writeFileSync(locked, adRules);
+      writeFileSync(
+        path.join(adShell, 'android/app/proguard-rules.pro'),
+        `${stockRules}-include locked-rules.pro\n`,
+      );
+      assert.deepEqual(keepRuleIssues(), [], 'readable include');
+      writeFileSync(locked, '');
+      assert.deepEqual(keepRuleIssues(), ['error']);
+      chmodSync(locked, 0o000);
+      try {
+        assert.deepEqual(keepRuleIssues(), [], 'an unreadable include is unknown, not empty');
+      } finally {
+        chmodSync(locked, 0o644);
+        rmSync(locked);
+      }
+      writeFileSync(path.join(adShell, 'android/app/proguard-rules.pro'), stockRules);
+    }
+    // Rules files are not opened for a shell the check does not apply to.
+    writeFileSync(
+      path.join(adShell, 'android/app/proguard-rules.pro'),
+      `${stockRules}-include missing-dir/\n`,
+    );
+    mkdirSync(path.join(adShell, 'android/app/missing-dir'));
+    shellPackage({ '@capacitor/android': '9.1.1' });
+    assert.deepEqual(keepRuleIssues(), [], 'no AdMob: the rules are not read');
+    shellPackage({ '@capacitor/android': '9.1.1', '@capacitor-community/admob': '9.0.0' });
+    assert.deepEqual(keepRuleIssues(), ['error'], 'an include that is a directory holds no rules');
+    rmSync(path.join(adShell, 'android/app/missing-dir'), { recursive: true });
     writeFileSync(path.join(adShell, 'android/app/proguard-rules.pro'), stockRules);
     assert.deepEqual(keepRuleIssues(), ['error']);
     // A list replaced after it was first set: which rules remain is not read.

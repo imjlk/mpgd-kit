@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import {
@@ -8,8 +8,11 @@ import {
 import { readIosReleaseInfoPlist } from '../../packages/cli/src/native-shell-identity.js';
 import { readIosPushWiringInput } from '../../packages/cli/src/native-shell-ios-push-files.js';
 import {
+  androidGradleAppliedScripts,
+  androidGradleConfiguresShrinking,
   androidGradleKeepRuleFiles,
   androidKeepRulesIncludes,
+  androidWorkManagerKeepRulesAreRequired,
   inspectAndroidManifestAds,
   inspectAndroidManifestOrientation,
   inspectAndroidWorkManagerKeepRules,
@@ -102,7 +105,16 @@ export function inspectNativeStorePolicy(input: {
     'android/app/build.gradle',
     'android/app/build.gradle.kts',
   ]);
-  const keepRules = readAndroidAppKeepRules(input.shellApp, appGradle);
+  const gradle = {
+    usesAds,
+    appGradle,
+    rootGradle: readFirstFile(input.shellApp, ['android/build.gradle', 'android/build.gradle.kts']),
+    gradleProperties: readFirstFile(input.shellApp, ['android/gradle.properties']),
+  };
+  // The rules files are opened only for a shell the keep rules apply to.
+  const keepRules = androidWorkManagerKeepRulesAreRequired(gradle)
+    ? readAndroidAppKeepRules(input.shellApp, appGradle, gradle.rootGradle)
+    : undefined;
   return [
     ...inspectAndroidManifestOrientation(manifestSource, orientation),
     ...inspectAndroidManifestAds(
@@ -113,10 +125,7 @@ export function inspectNativeStorePolicy(input: {
     // AdMob brings WorkManager, whose reflective constructors a minified
     // release needs kept from AGP 9.
     ...inspectAndroidWorkManagerKeepRules({
-      usesAds,
-      appGradle,
-      rootGradle: readFirstFile(input.shellApp, ['android/build.gradle', 'android/build.gradle.kts']),
-      gradleProperties: readFirstFile(input.shellApp, ['android/gradle.properties']),
+      ...gradle,
       proguardRules: keepRules?.rules,
       ...(keepRules === undefined ? {} : { rulesFile: keepRules.file }),
     }),
@@ -148,28 +157,53 @@ export function shellInstallsCrashlytics(shellApp: string): boolean {
   return existsSync(shellPackage) && shellUsesCrashlytics(readJson(shellPackage));
 }
 
-/** The first of `candidates` that is a file under the shell, or an empty source. */
+/**
+ * The first of `candidates` that is a file under the shell, or an empty
+ * source when none is, or when it cannot be read.
+ */
 function readFirstFile(shellApp: string, candidates: readonly string[]): string {
   for (const candidate of candidates) {
-    const file = join(shellApp, candidate);
-    if (existsSync(file) && lstatSync(file).isFile()) {
-      return readFileSync(file, 'utf8');
+    const source = readFileIfPresent(join(shellApp, candidate));
+    if (source !== undefined) {
+      return source ?? '';
     }
   }
   return '';
 }
 
+/** A file's text; `undefined` when there is no such file, `null` when it cannot be read. */
+function readFileIfPresent(file: string): string | null | undefined {
+  try {
+    if (!existsSync(file) || !statSync(file).isFile()) {
+      return undefined;
+    }
+    return readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The rules files the release build type names, joined, with the files they
- * `-include`, and the shell-relative path of the first one. A named file that
+ * include, and the shell-relative path of the first one. A named file that
  * does not exist reads as empty: R8 gets no rules from it. `undefined` when
- * the script names no rules file, or when a file or an include cannot be
- * resolved from the text, so nothing can be checked.
+ * nothing can be checked: the script names no rules file, the root project
+ * or an applied script may change the release build, or a file or an include
+ * cannot be resolved from the text or read.
  */
 function readAndroidAppKeepRules(
   shellApp: string,
   appGradle: string,
+  rootGradle: string,
 ): { readonly rules: string; readonly file: string } | undefined {
+  // The root project can configure the app module too (`subprojects { }`).
+  if (
+    androidGradleConfiguresShrinking(rootGradle)
+    || !appliedScriptsLeaveShrinkingAlone(resolve(shellApp, 'android'), rootGradle, new Set())
+    || !appliedScriptsLeaveShrinkingAlone(resolve(shellApp, 'android/app'), appGradle, new Set())
+  ) {
+    return undefined;
+  }
   const files = androidGradleKeepRuleFiles(appGradle)?.map((name) =>
     resolve(shellApp, 'android', name.base === 'app' ? 'app' : '.', name.path),
   );
@@ -189,23 +223,52 @@ function readAndroidAppKeepRules(
 }
 
 /**
+ * Whether the scripts a Gradle script applies (`apply from:`), and those
+ * they apply, leave `minifyEnabled` and `proguardFiles` alone, so the app
+ * module's own script says all there is about them. `false` when one sets
+ * either, or cannot be found from the text or read. A script that does not
+ * exist yet (Capacitor writes its own on sync) sets nothing.
+ */
+function appliedScriptsLeaveShrinkingAlone(
+  projectDirectory: string,
+  script: string,
+  seen: Set<string>,
+): boolean {
+  const applied = androidGradleAppliedScripts(script);
+  return applied !== undefined && applied.every((name) => {
+    // An applied script's path is relative to the project directory.
+    const file = resolve(projectDirectory, name);
+    if (seen.has(file)) {
+      return true;
+    }
+    seen.add(file);
+    const source = readFileIfPresent(file);
+    return source === undefined || (
+      source !== null
+      && !androidGradleConfiguresShrinking(source)
+      && appliedScriptsLeaveShrinkingAlone(projectDirectory, source, seen)
+    );
+  });
+}
+
+/**
  * Adds a rules file and the files it includes to `sources`, each once.
- * `false` when an include cannot be resolved from the text.
+ * `false` when an include cannot be resolved from the text, or a file cannot
+ * be read.
  */
 function readKeepRulesFile(file: string, seen: Set<string>, sources: string[]): boolean {
-  if (seen.has(file) || !isFile(file)) {
+  if (seen.has(file)) {
     return true;
   }
   seen.add(file);
-  const source = readFileSync(file, 'utf8');
+  const source = readFileIfPresent(file);
+  if (source === undefined || source === null) {
+    return source === undefined;
+  }
   sources.push(source);
   const includes = androidKeepRulesIncludes(source);
   return includes !== undefined
     && includes.every((name) => readKeepRulesFile(resolve(dirname(file), name), seen, sources));
-}
-
-function isFile(file: string): boolean {
-  return existsSync(file) && lstatSync(file).isFile();
 }
 
 function readJson(file: string): unknown {

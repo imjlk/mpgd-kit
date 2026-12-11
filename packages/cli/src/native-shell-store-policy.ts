@@ -1040,10 +1040,18 @@ function proguardDirectives(rules: string): readonly string[] {
   const active = rules.replace(/#[^\n]*/gu, '');
   const directives: string[] = [];
   let depth = 0;
+  // A quoted file name may hold a `-` or an `@` after a space.
+  let quote = '';
   let start = -1;
   for (let index = 0; index < active.length; index += 1) {
     const character = active[index] ?? '';
-    if (character === '{') {
+    if (quote !== '') {
+      if (character === quote) {
+        quote = '';
+      }
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === '{') {
       depth += 1;
     } else if (character === '}') {
       depth = Math.max(0, depth - 1);
@@ -1130,28 +1138,67 @@ export function applyAndroidWorkManagerKeepRules(rules: string): string {
  * `android { buildTypes { release { } } }`, a block for every build type, or
  * a dotted statement (`android.buildTypes.release.minifyEnabled = false`).
  * Writes of other build types do not count. `undefined` when that write is
- * not the literal `true` or `false`, or sits anywhere else (an `if`, a
- * callback, a block the reader does not know): the script decides when it
- * runs. A script with no write is not minified, the AGP default.
+ * not the literal `true` or `false`, or when any write sits somewhere else
+ * (an `if`, a callback, a block the reader does not know): whether and when
+ * it runs is the script's business, wherever it stands in the file. A script
+ * with no write is not minified, the AGP default.
  */
 export function androidGradleEnablesMinify(appGradle: string): boolean | undefined {
   const clean = stripGradleComments(appGradle);
   // Structure is read with string contents blanked; offsets stay the same.
   const masked = maskGradleStrings(clean);
   let setting: boolean | undefined = false;
+  let unplaced = false;
   for (const use of gradlePropertyUses(clean, masked, /\b(?:is|set)?[mM]inifyEnabled\b/gu)) {
     const value = gradleWrittenValue(/^[^\n;}]*/u.exec(masked.slice(use.end))?.[0] ?? '');
     const target = androidGradleTarget(use.path);
     if (value === undefined || target === 'other') {
       continue;
     }
-    if (target === 'release' && (value === 'true' || value === 'false')) {
+    if (target !== 'release') {
+      // A callback such as `finalizeDsl` runs after the statements below it.
+      unplaced = true;
+    } else if (value === 'true' || value === 'false') {
       setting = value === 'true';
     } else {
       setting = undefined;
     }
   }
-  return setting;
+  return unplaced ? undefined : setting;
+}
+
+/** Whether a Gradle script names `minifyEnabled` or `proguardFiles` outside strings and comments. */
+export function androidGradleConfiguresShrinking(script: string): boolean {
+  return /\b(?:(?:is|set)?[mM]inifyEnabled|(?:setP|p)roguardFiles?)\b/u.test(
+    maskGradleStrings(stripGradleComments(script)),
+  );
+}
+
+/**
+ * The scripts a Gradle script applies with `apply from:`, as written
+ * (relative to the project directory). `undefined` when one is named any
+ * other way than a string or `file("...")`, so it cannot be found from the
+ * text. Plugins (`apply plugin:`) are not scripts.
+ */
+export function androidGradleAppliedScripts(script: string): readonly string[] | undefined {
+  const clean = stripGradleComments(script);
+  const masked = maskGradleStrings(clean);
+  const scripts: string[] = [];
+  for (const keyword of masked.matchAll(/(?<![.\w])apply\b/gu)) {
+    const statement = clean.slice(keyword.index, keyword.index + 400);
+    if (/^apply\s*(?:\(\s*plugin\s*=|plugin\s*:|<)/u.test(statement)) {
+      continue;
+    }
+    // The string must be the whole argument: `'a' + name` is computed.
+    const applied =
+      /^apply\s*(?:\(\s*from\s*=|from\s*:)\s*(?:file\s*\(\s*)?["']([^"'$\n]+)["'][ \t)]*(?:[\n;}]|$)/u
+        .exec(statement)?.[1];
+    if (applied === undefined) {
+      return undefined;
+    }
+    scripts.push(applied);
+  }
+  return scripts;
 }
 
 /**
@@ -1238,7 +1285,7 @@ export function androidGradleKeepRuleFiles(
 
 /**
  * Rules files a ProGuard rules source pulls in (`-include name`, or the
- * `@name` shorthand), as written. `undefined` when they cannot be resolved
+ * `@name` / `@ name` shorthand), as written. `undefined` when they cannot be resolved
  * from the text: `-basedirectory` moves the directory they are relative to,
  * or a name carries a `<system property>`.
  */
@@ -1248,7 +1295,7 @@ export function androidKeepRulesIncludes(rules: string): readonly string[] | und
     if (/^-basedirectory\b/u.test(directive)) {
       return undefined;
     }
-    const include = /^(?:-include\s+|@)(?:"([^"\n]+)"|'([^'\n]+)'|(\S+))$/u.exec(directive);
+    const include = /^(?:-include\s+|@\s*)(?:"([^"\n]+)"|'([^'\n]+)'|(\S+))$/u.exec(directive);
     const name = include?.[1] ?? include?.[2] ?? include?.[3];
     if (name?.includes('<') === true) {
       return undefined;
@@ -1365,6 +1412,9 @@ function gradlePropertyUses(
   const uses: GradlePropertyUse[] = [];
   const blocks: (readonly string[])[] = [];
   let statement = 0;
+  // A statement goes on across lines inside parentheses: `if (` ... `)`.
+  let parentheses = 0;
+  const outerParentheses: number[] = [];
   // The statement being read is the body of an `if`, `else`, `for` or `while`
   // that ended its line without a brace.
   let conditional = false;
@@ -1381,19 +1431,26 @@ function gradlePropertyUses(
       next += 1;
     }
     const character = masked[index];
-    if (character === '{') {
+    if (character === '(') {
+      parentheses += 1;
+    } else if (character === ')') {
+      parentheses = Math.max(0, parentheses - 1);
+    } else if (character === '{') {
       const header = gradleChain(clean.slice(statement, index), gradleHeaderChain);
       blocks.push(conditional ? ['?'] : (header ?? ['?']));
+      outerParentheses.push(parentheses);
+      parentheses = 0;
       statement = index + 1;
       conditional = false;
     } else if (character === '}') {
       blocks.pop();
+      parentheses = outerParentheses.pop() ?? 0;
       statement = index + 1;
       conditional = false;
-    } else if (character === '\n' || character === ';') {
+    } else if (parentheses === 0 && (character === '\n' || character === ';')) {
       const ended = masked.slice(statement, index).trim();
       if (ended !== '') {
-        conditional = /^(?:(?:else\s+)?(?:if|for|while)\b.*\)|else)$/u.test(ended);
+        conditional = /^(?:(?:else\s+)?(?:if|for|while)\b[\s\S]*\)|else)$/u.test(ended);
       }
       statement = index + 1;
     }
@@ -1480,7 +1537,8 @@ export function androidR8KeepRulesAreStrict(
   gradleProperties: string,
 ): boolean | undefined {
   const explicit = [...gradleProperties.matchAll(
-    /^[ \t]*android\.r8\.strictFullModeForKeepRules[ \t]*[=:][ \t]*(\S+)[ \t]*$/gmu,
+    // A properties key ends at `=`, `:` or whitespace.
+    /^[ \t]*android\.r8\.strictFullModeForKeepRules(?:[ \t]*[=:][ \t]*|[ \t]+)(\S+)[ \t]*$/gmu,
   )].at(-1)?.[1];
   if (explicit !== undefined) {
     return explicit.toLowerCase() === 'true';
@@ -1504,6 +1562,22 @@ export function androidR8KeepRulesAreStrict(
 }
 
 /**
+ * Whether a shell's release build needs the WorkManager keep rules: it
+ * installs AdMob, minifies its release, and R8 reads keep rules strictly.
+ * `false` when any of the three cannot be read from the scripts.
+ */
+export function androidWorkManagerKeepRulesAreRequired(input: {
+  readonly usesAds: boolean;
+  readonly appGradle: string;
+  readonly rootGradle: string;
+  readonly gradleProperties: string;
+}): boolean {
+  return input.usesAds
+    && androidGradleEnablesMinify(input.appGradle) === true
+    && androidR8KeepRulesAreStrict(input.rootGradle, input.gradleProperties) === true;
+}
+
+/**
  * Production-build check for a shell that installs AdMob and minifies its
  * release with strict keep rules (`androidWorkManagerKeepRules` explains the
  * failures). `proguardRules` is the content of the rules files the release
@@ -1521,9 +1595,7 @@ export function inspectAndroidWorkManagerKeepRules(input: {
   readonly proguardRules: string | undefined;
   readonly rulesFile?: string;
 }): readonly NativeShellPolicyIssue[] {
-  if (!input.usesAds || input.proguardRules === undefined
-    || androidGradleEnablesMinify(input.appGradle) !== true
-    || androidR8KeepRulesAreStrict(input.rootGradle, input.gradleProperties) !== true) {
+  if (input.proguardRules === undefined || !androidWorkManagerKeepRulesAreRequired(input)) {
     return [];
   }
   const missing = missingAndroidWorkManagerClasses(input.proguardRules);
