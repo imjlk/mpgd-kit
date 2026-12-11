@@ -25,6 +25,10 @@ import {
   materializeCapacitorShellStarter,
   planCapacitorShellStarter,
 } from '../src/capacitor-shell-starter.js';
+import {
+  applyAndroidWorkManagerKeepRules,
+  missingAndroidWorkManagerKeepRules,
+} from '../src/native-shell-store-policy.js';
 
 const root = mkdtempSync(path.join(tmpdir(), 'mpgd-capacitor-shell-'));
 
@@ -371,6 +375,7 @@ try {
   assert.throws(() => planCapacitorShellStarter(options), /iosDeviceFamily must be/u);
   writeFileSync(path.join(root, 'mpgd.targets.json'), validTargets);
   const commands: string[] = [];
+  const stockKeepRules = '# Add project specific ProGuard rules here.\n';
   materializeCapacitorShellStarter(repeat, {
     run(command, args, cwd) {
       assert.equal(cwd, realpathSync(root));
@@ -403,6 +408,7 @@ try {
               'android/settings.gradle',
               'android/capacitor.settings.gradle',
               'android/app/capacitor.build.gradle',
+              'android/app/proguard-rules.pro',
               'android/capacitor-cordova-android-plugins/cordova.variables.gradle',
               'android/app/src/main/AndroidManifest.xml',
               'android/app/src/main/res/values/strings.xml',
@@ -426,6 +432,7 @@ try {
             'android/settings.gradle': "include ':app'\napply from: 'capacitor.settings.gradle'",
             'android/app/capacitor.build.gradle':
               'apply from: "../capacitor-cordova-android-plugins/cordova.variables.gradle"',
+            'android/app/proguard-rules.pro': stockKeepRules,
             'android/app/src/main/res/values/strings.xml':
               '<resources><string name="app_name">Puzzle Game</string></resources>',
             'android/app/src/main/res/values/styles.xml':
@@ -518,6 +525,17 @@ try {
     readFileSync(path.join(generatedXml, 'data_extraction_rules.xml'), 'utf8'),
     androidDataExtractionRulesXml,
   );
+  const keepRulesFile = path.join(root, 'apps/mobile-capacitor/android/app/proguard-rules.pro');
+  assert.equal(
+    readFileSync(keepRulesFile, 'utf8'),
+    applyAndroidWorkManagerKeepRules(stockKeepRules),
+    'a freshly generated Android project keeps the constructors WorkManager creates by reflection',
+  );
+  assert.ok(
+    readFileSync(keepRulesFile, 'utf8').startsWith(stockKeepRules),
+    'after the stock rules',
+  );
+  assert.deepEqual(missingAndroidWorkManagerKeepRules(readFileSync(keepRulesFile, 'utf8')), []);
   const smokeInfo = path.join(root, 'apps/mobile-capacitor/ios/App/App/Info-Smoke.plist');
   const originalSmoke = readFileSync(smokeInfo, 'utf8');
   assert.match(originalSmoke, /<string>Puzzle Game<\/string>/u);
@@ -604,11 +622,17 @@ try {
     'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy',
   ]);
   const completeRetryCommands: string[] = [];
+  writeFileSync(keepRulesFile, stockKeepRules);
   materializeCapacitorShellStarter(planCapacitorShellStarter(options), {
     run(command, args) {
       completeRetryCommands.push(`${command} ${args.join(' ')}`);
     },
   });
+  assert.equal(
+    readFileSync(keepRulesFile, 'utf8'),
+    stockKeepRules,
+    'the rules file of an existing Android project is game-owned and not rewritten',
+  );
   assert.deepEqual(completeRetryCommands, [
     'pnpm install --no-frozen-lockfile',
     'pnpm --dir apps/mobile-capacitor install --ignore-workspace --ignore-scripts --no-frozen-lockfile --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy',

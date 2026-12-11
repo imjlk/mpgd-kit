@@ -5,8 +5,9 @@ This shell receives the Phaser web build in `www/`.
 The committed `android/` and `ios/` projects are Capacitor 9.1.1 `cap add`
 output with the kit's native edits, the same ones `mpgd target init capacitor`
 applies to a game's shell: backup and device-transfer opt-outs, the game app
-category, the iOS privacy manifest and export-compliance key, and the
-cold-start notification forwarder in `SceneDelegate.swift`.
+category, the R8 keep rules for WorkManager, the iOS privacy manifest and
+export-compliance key, and the cold-start notification forwarder in
+`SceneDelegate.swift`.
 `pnpm validate:capacitor-alignment` checks them.
 
 Build and sync with `pnpm build:target android staging` or

@@ -114,6 +114,16 @@ try {
   assert.match(first, /Updated game-owned Capacitor shell/u);
   assert.match(first, /pnpm may also update root or shell lockfiles/u);
   assert.ok(existsSync(path.join(shell, 'android/app/build.gradle')));
+  // The generated release build is minified; with AdMob it needs the
+  // constructors WorkManager creates by reflection kept.
+  const keepRules = readFileSync(path.join(shell, 'android/app/proguard-rules.pro'), 'utf8')
+    .split(/\r?\n/u);
+  for (const superclass of ['androidx.room.RoomDatabase', 'androidx.work.InputMerger']) {
+    assert.ok(
+      keepRules.includes(`-keep class * extends ${superclass} { <init>(); }`),
+      `The generated Android project must keep ${superclass} constructors.`,
+    );
+  }
   const projectFile = path.join(shell, 'ios/App/App.xcodeproj/project.pbxproj');
   assert.ok(existsSync(projectFile));
   const project = readFileSync(projectFile, 'utf8');

@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import {
   inspectCrashReportingShell,
@@ -8,8 +8,14 @@ import {
 import { readIosReleaseInfoPlist } from '../../packages/cli/src/native-shell-identity.js';
 import { readIosPushWiringInput } from '../../packages/cli/src/native-shell-ios-push-files.js';
 import {
+  androidGradleAppliedScripts,
+  androidGradleConfiguresShrinking,
+  androidGradleKeepRuleFiles,
+  androidKeepRulesIncludes,
+  androidWorkManagerKeepRulesAreRequired,
   inspectAndroidManifestAds,
   inspectAndroidManifestOrientation,
+  inspectAndroidWorkManagerKeepRules,
   inspectIosAppPrivacyManifest,
   inspectIosFirebaseConfig,
   inspectIosInfoPlistAds,
@@ -95,6 +101,24 @@ export function inspectNativeStorePolicy(input: {
   // AdMob application ID or the advertising ID line may live there.
   const releaseManifest = join(input.shellApp, 'android/app/src/release/AndroidManifest.xml');
   const releaseSource = existsSync(releaseManifest) ? readFileSync(releaseManifest, 'utf8') : '';
+  const appGradle = readFirstFile(input.shellApp, [
+    'android/app/build.gradle',
+    'android/app/build.gradle.kts',
+  ]);
+  const rootGradle = readFirstFile(input.shellApp, [
+    'android/build.gradle',
+    'android/build.gradle.kts',
+  ]);
+  const gradleProperties = readFirstFile(input.shellApp, ['android/gradle.properties']);
+  // A Gradle file that cannot be read leaves the release build unknown; one
+  // that does not exist sets nothing.
+  const gradle = appGradle === null || rootGradle === null || gradleProperties === null
+    ? undefined
+    : { usesAds, appGradle, rootGradle, gradleProperties };
+  // The rules files are opened only for a shell the keep rules apply to.
+  const keepRules = gradle !== undefined && androidWorkManagerKeepRulesAreRequired(gradle)
+    ? readAndroidAppKeepRules(input.shellApp, gradle.appGradle, gradle.rootGradle)
+    : undefined;
   return [
     ...inspectAndroidManifestOrientation(manifestSource, orientation),
     ...inspectAndroidManifestAds(
@@ -102,6 +126,15 @@ export function inspectNativeStorePolicy(input: {
       usesAds,
       usesAds ? readGameAdvertisingIdPolicy(gameConfigJson) : 'declared',
     ),
+    // AdMob brings WorkManager, whose reflective constructors a minified
+    // release needs kept from AGP 9.
+    ...(gradle === undefined || keepRules === undefined
+      ? []
+      : inspectAndroidWorkManagerKeepRules({
+        ...gradle,
+        proguardRules: keepRules.rules,
+        rulesFile: keepRules.file,
+      })),
     // `--providers crash-reporting`: the Firebase config file and the Gradle plugin.
     ...inspectCrashReportingShell({
       platform: 'android',
@@ -128,6 +161,122 @@ export function shellInstallsFirebaseMessaging(shellApp: string): boolean {
 export function shellInstallsCrashlytics(shellApp: string): boolean {
   const shellPackage = join(shellApp, 'package.json');
   return existsSync(shellPackage) && shellUsesCrashlytics(readJson(shellPackage));
+}
+
+/**
+ * The first of `candidates` that is a file under the shell: its text, an
+ * empty source when none is, or `null` when it cannot be read.
+ */
+function readFirstFile(shellApp: string, candidates: readonly string[]): string | null {
+  for (const candidate of candidates) {
+    const source = readFileIfPresent(join(shellApp, candidate));
+    if (source !== undefined) {
+      return source;
+    }
+  }
+  return '';
+}
+
+/**
+ * A file's text; `undefined` when there is no such file, `null` when it
+ * cannot be read or reached (a directory on its path that denies access).
+ */
+function readFileIfPresent(file: string): string | null | undefined {
+  try {
+    return statSync(file).isFile() ? readFileSync(file, 'utf8') : undefined;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' || code === 'ENOTDIR' ? undefined : null;
+  }
+}
+
+/**
+ * The rules files the release build type names, joined, with the files they
+ * include, and the shell-relative path of the first one (`null` when the
+ * script names none of its own, so the rules are empty). A named file that
+ * does not exist reads as empty: R8 gets no rules from it. `undefined` when
+ * nothing can be checked: the root project or an applied script may change
+ * the release build, or a file or an include cannot be resolved from the
+ * text or read.
+ */
+function readAndroidAppKeepRules(
+  shellApp: string,
+  appGradle: string,
+  rootGradle: string,
+): { readonly rules: string; readonly file: string | null } | undefined {
+  // The root project can configure the app module too (`subprojects { }`).
+  if (
+    androidGradleConfiguresShrinking(rootGradle)
+    || !appliedScriptsLeaveShrinkingAlone(resolve(shellApp, 'android'), rootGradle, new Set())
+    || !appliedScriptsLeaveShrinkingAlone(resolve(shellApp, 'android/app'), appGradle, new Set())
+  ) {
+    return undefined;
+  }
+  const files = androidGradleKeepRuleFiles(appGradle)?.map((name) =>
+    resolve(shellApp, 'android', name.base === 'app' ? 'app' : '.', name.path),
+  );
+  if (files === undefined) {
+    return undefined;
+  }
+  const first = files[0];
+  const seen = new Set<string>();
+  const sources: string[] = [];
+  if (!files.every((file) => readKeepRulesFile(file, seen, sources))) {
+    return undefined;
+  }
+  return {
+    rules: sources.join('\n'),
+    file: first === undefined ? null : relative(resolve(shellApp), first).split(sep).join('/'),
+  };
+}
+
+/**
+ * Whether the scripts a Gradle script applies (`apply from:`), and those
+ * they apply, leave `minifyEnabled` and `proguardFiles` alone, so the app
+ * module's own script says all there is about them. `false` when one sets
+ * either, or cannot be found from the text or read. A script that does not
+ * exist yet (Capacitor writes its own on sync) sets nothing.
+ */
+function appliedScriptsLeaveShrinkingAlone(
+  projectDirectory: string,
+  script: string,
+  seen: Set<string>,
+): boolean {
+  const applied = androidGradleAppliedScripts(script);
+  return applied !== undefined && applied.every((name) => {
+    // An applied script's path is relative to the project directory.
+    const file = resolve(projectDirectory, name);
+    if (seen.has(file)) {
+      return true;
+    }
+    seen.add(file);
+    const source = readFileIfPresent(file);
+    return source === undefined || (
+      source !== null
+      && !androidGradleConfiguresShrinking(source)
+      && appliedScriptsLeaveShrinkingAlone(projectDirectory, source, seen)
+    );
+  });
+}
+
+/**
+ * Adds a rules file and the files it includes to `sources`, each once.
+ * `false` when an include cannot be resolved from the text, or a file cannot
+ * be read.
+ */
+function readKeepRulesFile(file: string, seen: Set<string>, sources: string[]): boolean {
+  if (seen.has(file)) {
+    return true;
+  }
+  seen.add(file);
+  const source = readFileIfPresent(file);
+  if (source === undefined || source === null) {
+    return source === undefined;
+  }
+  sources.push(source);
+  const includes = androidKeepRulesIncludes(source);
+  return includes !== undefined
+    && includes.every((name) => readKeepRulesFile(resolve(dirname(file), name), seen, sources));
 }
 
 function readJson(file: string): unknown {

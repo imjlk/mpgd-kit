@@ -144,6 +144,12 @@ production` prints what it lacks and fails on contradictions
       records `mapping.txt` with the build and sends it to Play; do not pass
       another `--mapping-file` to `deploy submit`
       ([R8 mapping](./GOOGLE_PLAY_RELEASES.md#r8-mapping-deobfuscation-file)).
+      With AdMob, `android/app/proguard-rules.pro` keeps the constructors
+      WorkManager creates by reflection, or the release build crashes at
+      process start; a newly generated shell has the two rules, an older one
+      needs them by hand, and under AGP 9 `mpgd target build android`
+      warns without them
+      ([keep rules](./CAPACITOR_9_MIGRATION.md#keep-rules-for-the-minified-release)).
 - [ ] AdMob only: Android `com.google.android.gms.ads.APPLICATION_ID`
       meta-data, iOS `GADApplicationIdentifier` and `SKAdNetworkItems`
       ([AdMob setup](https://github.com/imjlk/mpgd-kit/blob/main/adapters/capacitor/README.md#opt-in-admob-rewarded-ads)).

@@ -19,3 +19,12 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Added by mpgd target init capacitor. WorkManager, which the Google Mobile Ads
+# SDK of the AdMob plugin depends on, creates these classes by reflection.
+# AGP 9 (android.r8.strictFullModeForKeepRules) removes the no-argument
+# constructor of a class that a library keeps without naming members. A
+# minified release build then stops at process start with "Failed to create an
+# instance of androidx.work.impl.WorkDatabase", or fails its WorkManager jobs.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.InputMerger { <init>(); }

@@ -382,6 +382,14 @@ needs the same edits by hand:
   QA (see [the mobile launch checklist](./MOBILE_LAUNCH_CHECKLIST.md)). A
   shell whose App target disagrees with a configured family fails a
   production build.
+- **R8 keep rules (Android).** A newly generated Android project keeps the
+  no-argument constructors WorkManager creates by reflection, in
+  `android/app/proguard-rules.pro`. AdMob's Google Mobile Ads SDK brings
+  WorkManager in, and AGP 9's R8 removes those constructors from a minified
+  release, which then crashes at process start. Under AGP 9, a native
+  build warns about a shell that installs AdMob and minifies its release
+  without the two rules; the build goes on
+  ([keep rules](./CAPACITOR_9_MIGRATION.md#keep-rules-for-the-minified-release)).
 - **iOS push (`--providers notifications`).** A newly generated iOS project
   gets `App/App.entitlements` with `aps-environment` (`CODE_SIGN_ENTITLEMENTS`
   on the App target), the AppDelegate's APNs token forwarding, and the

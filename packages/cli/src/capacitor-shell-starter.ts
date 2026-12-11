@@ -44,8 +44,10 @@ import {
 import {
   addIosAppResource,
   admobCapacitorPlugin,
+  androidAppKeepRulesFile,
   applyAndroidManifestAdId,
   applyAndroidManifestOrientation,
+  applyAndroidWorkManagerKeepRules,
   applyIosAppDelegatePushForwarding,
   applyIosInfoPlistOrientation,
   applyIosInfoPlistStorePolicy,
@@ -1031,6 +1033,7 @@ export function materializeCapacitorShellStarter(
         materializeAndroidAdvertisingRenderer(plan.gameRoot);
       }
       materializeAndroidStorePolicy(plan.gameRoot);
+      materializeAndroidKeepRules(plan.gameRoot);
       if (plan.crashReportingPlugins.length > 0) {
         materializeAndroidCrashlytics(path.join(plan.gameRoot, shellPath));
       }
@@ -1370,6 +1373,26 @@ function materializeAndroidStorePolicy(gameRoot: string): void {
   );
   if (next !== source) {
     writeFileSync(manifestFile, next);
+  }
+}
+
+/**
+ * R8 keep rules of a freshly generated Android project
+ * (`androidWorkManagerKeepRules`). They are written whether or not the shell
+ * installs AdMob, which a game usually adds later, and match nothing without
+ * WorkManager. An existing project is not rewritten; a native build warns
+ * about one that lacks them.
+ */
+function materializeAndroidKeepRules(gameRoot: string): void {
+  const rulesFile = safeDestination(gameRoot, `${shellPath}/${androidAppKeepRulesFile}`);
+  if (!existsSync(path.dirname(rulesFile))
+    || (existsSync(rulesFile) && !lstatSync(rulesFile).isFile())) {
+    return;
+  }
+  const source = existsSync(rulesFile) ? readFileSync(rulesFile, 'utf8') : '';
+  const next = applyAndroidWorkManagerKeepRules(source);
+  if (next !== source) {
+    writeFileSync(rulesFile, next);
   }
 }
 
