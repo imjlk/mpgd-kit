@@ -1304,9 +1304,10 @@ export function androidKeepRulesIncludes(rules: string): readonly string[] | und
     const include = (option ? includeOption : includeShorthand).exec(directive);
     const name = include?.[1] ?? include?.[2] ?? include?.[3];
     if (name === undefined) {
-      // An include whose name cannot be read: a quote left open, or no name.
-      // Any other `@` piece is the annotation of a class specification.
-      if (option || /^@\s*["']/u.test(directive)) {
+      // An include whose name cannot be read: a quote left open, or no name
+      // (a bare `@`). Any other `@` piece is the annotation of a class
+      // specification.
+      if (option || /^@\s*(?:["']|$)/u.test(directive)) {
         return undefined;
       }
     } else if (name.includes('<')) {

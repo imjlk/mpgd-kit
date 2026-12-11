@@ -1256,9 +1256,13 @@ try {
     '@"rules.pro\n-keep class a.B\n',
     '-include\n-keep class a.B\n',
     '-include "ads.pro" extra\n',
+    '@',
+    '@\n-keep class a.B\n',
+    '-keep class a.B\n@  \n',
   ]) {
     assert.equal(androidKeepRulesIncludes(unreadable), undefined, unreadable);
   }
+  assert.deepEqual(androidKeepRulesIncludes('@\nshared.pro\n'), ['shared.pro']);
   // A quote left open ends with its line: the rules below it are still read.
   assert.deepEqual(
     missingAndroidWorkManagerKeepRules(
