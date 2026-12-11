@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 
-import { sensitiveEnvironmentValues } from './deploy-process.js';
+import { redactSecretValues, sensitiveEnvironmentValues } from './deploy-process.js';
 
 export type JdkToolName = 'jarsigner' | 'java' | 'keytool';
 
@@ -18,7 +18,9 @@ export interface InspectionToolFailure {
 
 const excerptLineLimit = 12;
 const excerptCharacterLimit = 800;
-const ansiEscapePattern = /\u001B\[[0-9;?]*[ -/]*[@-~]/gu;
+// CSI (colors, cursor moves), OSC (window titles, links) and two-byte escapes.
+const ansiEscapePattern =
+  /\u001B(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001B]*(?:\u0007|\u001B\\)|[ -/]*[0-~])/gu;
 const controlCharacterPattern = /(?![\t\n])\p{Cc}/gu;
 
 /**
@@ -80,14 +82,14 @@ export function inspectionOutputExcerpt(
   output: string,
   environment: NodeJS.ProcessEnv = process.env,
 ): string {
-  const secrets = [...new Set(sensitiveEnvironmentValues(environment))]
-    .sort((left, right) => right.length - left.length);
-  const redact = (text: string): string =>
-    secrets.reduce((redacted, secret) => redacted.replaceAll(secret, '[REDACTED]'), text);
+  const secrets = sensitiveEnvironmentValues(environment);
   // Redact again once control sequences are gone: a value split by an escape
   // sequence only becomes whole after they are removed.
-  const lines = redact(
-    redact(output).replace(ansiEscapePattern, '').replace(controlCharacterPattern, ''),
+  const lines = redactSecretValues(
+    redactSecretValues(output, secrets)
+      .replace(ansiEscapePattern, '')
+      .replace(controlCharacterPattern, ''),
+    secrets,
   )
     .split('\n')
     .map((line) => line.trimEnd())

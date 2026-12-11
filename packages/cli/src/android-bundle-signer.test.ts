@@ -57,6 +57,8 @@ try {
   );
   assert.equal(excerpt.split('\n').length, 12);
   assert.match(excerpt, /^ {2}line 29\n[\s\S]* {2}near \[REDACTED\]$/u);
+  // OSC (window title) and two-byte escapes leave no printable payload behind.
+  assert.equal(inspectionOutputExcerpt('\u001B]0;title\u0007done \u001B(Bok\n', {}), '  done ok');
   // A value split by escape sequences is whole once they are stripped.
   assert.equal(
     inspectionOutputExcerpt(`near fixture-\u001B[1mstore\u0007-password-value\n`, {
@@ -120,6 +122,22 @@ try {
     );
     assert.match(keytoolFailure, /^keytool did not read the Android App Bundle signer\. /u);
     assert.match(keytoolFailure, /exited with status 2\.\nLast output lines:\n {2}mise ERROR/u);
+    // Output cut at the capture limit drops a credential value it ends inside.
+    shim(
+      fakeKeytool,
+      `head -c ${1024 * 1024 - 5} /dev/zero | tr '\\0' x\nprintf '%s' '${secret}'\nexit 1`,
+    );
+    const truncatedFailure = await rejection(
+      inspectAndroidBundleSigner(bundle, {
+        environment: {
+          PATH: `/usr/bin${path.delimiter}/bin`,
+          JAVA_HOME: fakeJdk,
+          MPGD_ANDROID_SIGNING_STORE_PASSWORD: secret,
+        },
+      }),
+    );
+    assert.match(truncatedFailure, /x\n {2}\[output truncated\]$/u);
+    assert.ok(!truncatedFailure.includes(secret.slice(0, 5)));
     // A tool killed by a signal has no exit status to report.
     shim(fakeKeytool, 'kill -9 $$');
     assert.equal(
@@ -151,7 +169,7 @@ try {
       console.info('Skipped the real JDK signer cases: no JDK in JAVA_HOME or behind PATH.');
     } else {
       const signed = path.join(fixture, 'signed.aab');
-      createSignedAabFixture(signed);
+      createSignedAabFixture(signed, realJdk);
       const shims = path.join(fixture, 'shims');
       mkdirSync(shims);
       for (const tool of ['jarsigner', 'keytool']) {
@@ -198,14 +216,22 @@ function findRealJdk(): string | undefined {
     const jarsigner = path.join(directory, executable('jarsigner'));
     if (directory !== '' && existsSync(jarsigner)) {
       candidates.push(path.dirname(path.dirname(realpathSync(jarsigner))));
-      break;
     }
   }
-  // A launcher stub (macOS /usr/bin) without a JDK behind it fails to run.
-  return candidates.find((home) =>
-    home !== ''
-    && path.isAbsolute(resolveJdkTool('jarsigner', { JAVA_HOME: home }))
-    && path.isAbsolute(resolveJdkTool('keytool', { JAVA_HOME: home }))
-    && spawnSync(path.join(home, 'bin', executable('jar')), ['--version']).status === 0,
-  );
+  // Ask each candidate's java where its JDK lives: a launcher stub (macOS
+  // /usr/bin) hands off to another home, and a shim resolves to no JDK at all.
+  for (const candidate of candidates.filter((home) => home !== '')) {
+    const probe = spawnSync(
+      path.join(candidate, 'bin', executable('java')),
+      ['-XshowSettings:properties', '-version'],
+      { encoding: 'utf8', timeout: 30_000 },
+    );
+    const home = /^\s*java\.home = (.+)$/mu.exec(probe.stderr ?? '')?.[1]?.trim();
+    if (probe.status === 0 && home !== undefined
+      && path.isAbsolute(resolveJdkTool('jarsigner', { JAVA_HOME: home }))
+      && path.isAbsolute(resolveJdkTool('keytool', { JAVA_HOME: home }))) {
+      return home;
+    }
+  }
+  return undefined;
 }

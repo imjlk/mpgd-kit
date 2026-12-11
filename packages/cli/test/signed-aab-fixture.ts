@@ -3,8 +3,16 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-/** Tiny genuinely signed JAR fixture; an AAB is a signed ZIP/JAR container. */
-export function createSignedAabFixture(outputFile: string): void {
+/**
+ * Tiny genuinely signed JAR fixture; an AAB is a signed ZIP/JAR container. The
+ * tools come from `javaHome/bin` when given, else from PATH.
+ */
+export function createSignedAabFixture(outputFile: string, javaHome?: string): void {
+  const run = (command: string, args: readonly string[]): void =>
+    runTool(
+      javaHome === undefined ? command : path.join(javaHome, 'bin', executable(command)),
+      args,
+    );
   const directory = mkdtempSync(path.join(tmpdir(), 'mpgd-aab-sign-fixture-'));
   const password = 'fixture-only-password';
   try {
@@ -51,7 +59,11 @@ export function createSignedAabFixture(outputFile: string): void {
   }
 }
 
-function run(command: string, args: readonly string[]): void {
+function executable(name: string): string {
+  return process.platform === 'win32' ? `${name}.exe` : name;
+}
+
+function runTool(command: string, args: readonly string[]): void {
   const result = spawnSync(command, [...args], {
     encoding: 'utf8',
     timeout: 60_000,

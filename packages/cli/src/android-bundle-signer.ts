@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   ReleaseProcessError,
   runReleaseProcess,
+  sensitiveEnvironmentValues,
   type ReleaseProcessInput,
   type ReleaseProcessResult,
 } from './deploy-process.js';
@@ -34,6 +35,8 @@ export async function inspectAndroidBundleSigner(
     timeoutMs,
     maxOutputBytes,
     environment: artifactInspectionEnvironment(environment),
+    // Never given to the child: they let a truncated stream drop a cut-off value.
+    secretValues: sensitiveEnvironmentValues(environment),
   };
   const verified = await runInspectionTool(
     'jarsigner did not verify the Android App Bundle.',

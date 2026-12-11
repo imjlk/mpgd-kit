@@ -56,6 +56,14 @@ export function sensitiveEnvironmentValues(environment: NodeJS.ProcessEnv): stri
     .filter((value) => value.length > 0);
 }
 
+/** Replace each secret value with `[REDACTED]`, longest first so no tail of a longer one is left. */
+export function redactSecretValues(text: string, secrets: readonly string[]): string {
+  return [...new Set(secrets)]
+    .filter((secret) => secret.length > 0)
+    .sort((left, right) => right.length - left.length)
+    .reduce((redacted, secret) => redacted.replaceAll(secret, '[REDACTED]'), text);
+}
+
 /** Execute a release step without streaming unredacted child output to logs. */
 export async function runReleaseProcess(input: ReleaseProcessInput): Promise<ReleaseProcessResult> {
   if (!Number.isSafeInteger(input.timeoutMs) || input.timeoutMs < 1) {
@@ -135,11 +143,7 @@ export async function runReleaseProcess(input: ReleaseProcessInput): Promise<Rel
         const safeBytes = wasTruncated
           ? captured.subarray(0, Math.max(0, captured.length - longestSecretBytes))
           : captured;
-        let output = safeBytes.toString('utf8');
-        for (const secret of [...new Set(secrets)].sort((a, b) => b.length - a.length)) {
-          output = output.replaceAll(secret, '[REDACTED]');
-        }
-        return output;
+        return redactSecretValues(safeBytes.toString('utf8'), secrets);
       };
       const output = [
         renderStream(stdoutChunks, stdoutTruncated),

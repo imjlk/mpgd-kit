@@ -101,8 +101,11 @@ export function inspectSignedAndroidBundle(input: {
       const args = ['dump', 'manifest', `--bundle=${input.bundle}`, `--xpath=${xpath}`];
       const result = runner.run(bundletool.command, [...bundletool.prefix, ...args]);
       if (result.status !== 0) {
+        const remedy = input.bundletoolJar === undefined
+          ? 'install bundletool or set MPGD_BUNDLETOOL_JAR'
+          : 'check that JAVA_HOME names a JDK with a working bin/java';
         throw new Error(
-          `Could not inspect Android bundle ${name}; install bundletool or set MPGD_BUNDLETOOL_JAR. ${
+          `Could not inspect Android bundle ${name}; ${remedy}. ${
             toolFailure(bundletool.command, result, environment, bundletool.jdkTool)}`,
         );
       }
@@ -119,7 +122,11 @@ export function inspectSignedAndroidBundle(input: {
     input.bundle,
     'base/assets/capacitor.config.json',
   ]);
-  if (runtimeConfig.status !== 0 || runtimeConfig.stdout.trim() === '') {
+  if (runtimeConfig.status !== 0) {
+    throw new Error(`Android bundle Capacitor configuration could not be inspected. ${
+      toolFailure('unzip', runtimeConfig, environment, false)}`);
+  }
+  if (runtimeConfig.stdout.trim() === '') {
     throw new Error('Android bundle Capacitor configuration could not be inspected.');
   }
   let parsed: unknown;
@@ -167,6 +174,8 @@ function toolFailure(
   );
 }
 
+const inspectionOutputLimit = 4 * 1024 * 1024;
+
 function runCommand(
   command: string,
   args: readonly string[],
@@ -175,10 +184,16 @@ function runCommand(
   const result = spawnSync(command, [...args], {
     encoding: 'utf8',
     env,
-    maxBuffer: 4 * 1024 * 1024,
+    maxBuffer: inspectionOutputLimit,
   });
   if (result.error !== undefined) {
     const code = (result.error as NodeJS.ErrnoException).code;
+    if (code === 'ENOBUFS') {
+      // It ran: its output (a large bundle's jarsigner listing) outgrew the buffer.
+      throw new Error(
+        `Native inspection command ${command} printed more than ${inspectionOutputLimit} bytes of output.`,
+      );
+    }
     throw new Error(
       `Required native inspection command is unavailable: ${command}${code === undefined ? '' : ` (${code})`}.`,
     );

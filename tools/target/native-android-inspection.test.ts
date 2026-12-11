@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -286,6 +286,45 @@ try {
     ),
     /^Could not inspect Android bundle packageId; .* bundletool \(from PATH\) exited with status 127\.\nLast output lines:\n {2}bundletool: not found$/u,
   );
+  // With a configured JAR the failing command is java, so the hint names it.
+  assert.equal(
+    message(() =>
+      inspectSignedAndroidBundle({
+        ...expected,
+        bundletoolJar,
+        environment: { JAVA_HOME: jdk },
+        runner: failing('java', { status: 1, stdout: '', stderr: 'Error: Invalid or corrupt jarfile' }),
+      }),
+    ),
+    'Could not inspect Android bundle packageId; check that JAVA_HOME names a JDK with a working '
+    + `bin/java. ${path.join(jdk, 'bin', executable('java'))} exited with status 1.\n`
+    + 'Last output lines:\n  Error: Invalid or corrupt jarfile',
+  );
+  // unzip reports how it failed; an empty config keeps its own message.
+  assert.equal(
+    message(() =>
+      inspectSignedAndroidBundle({
+        ...expected,
+        runner: failing('unzip', {
+          status: 11,
+          stdout: '',
+          stderr: 'caution: filename not matched:  base/assets/capacitor.config.json',
+        }),
+      }),
+    ),
+    'Android bundle Capacitor configuration could not be inspected. '
+    + 'unzip (from PATH) exited with status 11.\nLast output lines:\n'
+    + '  caution: filename not matched:  base/assets/capacitor.config.json',
+  );
+  assert.equal(
+    message(() =>
+      inspectSignedAndroidBundle({
+        ...expected,
+        runner: failing('unzip', { status: 0, stdout: '\n', stderr: '' }),
+      }),
+    ),
+    'Android bundle Capacitor configuration could not be inspected.',
+  );
 
   // The excerpt is a bounded tail with credential values and escapes removed.
   const secret = 'fixture-store-password-value';
@@ -314,6 +353,25 @@ try {
       }),
     /^Error: Required native inspection command is unavailable: jarsigner \(ENOENT\)\.$/u,
   );
+  if (process.platform !== 'win32') {
+    // A tool that ran but outgrew the output buffer is not called unavailable.
+    const loudJdk = path.join(root, 'loud-jdk');
+    mkdirSync(path.join(loudJdk, 'bin'), { recursive: true });
+    const loudJarsigner = path.join(loudJdk, 'bin', 'jarsigner');
+    writeFileSync(loudJarsigner, '#!/bin/sh\nhead -c 5000000 /dev/zero\n');
+    chmodSync(loudJarsigner, 0o755);
+    assert.throws(
+      () =>
+        inspectSignedAndroidBundle({
+          ...expected,
+          environment: { JAVA_HOME: loudJdk, PATH: '/usr/bin:/bin' },
+        }),
+      (error: unknown) =>
+        error instanceof Error
+        && error.message === `Native inspection command ${loudJarsigner} printed more than `
+          + `${4 * 1024 * 1024} bytes of output.`,
+    );
+  }
   console.info('Signed Android app bundle inspection passed.');
 } finally {
   rmSync(root, { recursive: true, force: true });
