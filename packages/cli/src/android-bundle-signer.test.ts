@@ -120,6 +120,17 @@ try {
     );
     assert.match(keytoolFailure, /^keytool did not read the Android App Bundle signer\. /u);
     assert.match(keytoolFailure, /exited with status 2\.\nLast output lines:\n {2}mise ERROR/u);
+    // A tool killed by a signal has no exit status to report.
+    shim(fakeKeytool, 'kill -9 $$');
+    assert.equal(
+      await rejection(
+        inspectAndroidBundleSigner(bundle, {
+          environment: { PATH: emptyPath, JAVA_HOME: fakeJdk },
+        }),
+      ),
+      'keytool did not read the Android App Bundle signer. '
+      + `${fakeKeytool} stopped without an exit status.\nIt printed no output.`,
+    );
 
     const missingTool = await rejection(
       inspectAndroidBundleSigner(bundle, {
@@ -190,7 +201,11 @@ function findRealJdk(): string | undefined {
       break;
     }
   }
+  // A launcher stub (macOS /usr/bin) without a JDK behind it fails to run.
   return candidates.find((home) =>
-    home !== '' && path.isAbsolute(resolveJdkTool('jarsigner', { JAVA_HOME: home })),
+    home !== ''
+    && path.isAbsolute(resolveJdkTool('jarsigner', { JAVA_HOME: home }))
+    && path.isAbsolute(resolveJdkTool('keytool', { JAVA_HOME: home }))
+    && spawnSync(path.join(home, 'bin', executable('jar')), ['--version']).status === 0,
   );
 }

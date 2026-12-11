@@ -79,17 +79,25 @@ async function runInspectionTool(
     if (!(error instanceof ReleaseProcessError) || error.reason === 'abort') {
       throw error;
     }
-    const outcome = error.reason === 'spawn'
-      ? 'could not start'
-      : error.reason === 'timeout'
-        ? `timed out after ${input.timeoutMs / 1000} s`
-        : `exited with status ${error.exitCode ?? 'unknown'}`;
     // The full output can be a megabyte of entry listing; keep only its tail.
     throw new Error(`${purpose} ${describeInspectionToolFailure({
       command: input.command,
-      outcome,
+      outcome: inspectionToolOutcome(error, input.timeoutMs),
       output: error.output,
       jdkTool: true,
     }, environment)}`);
   }
+}
+
+function inspectionToolOutcome(error: ReleaseProcessError, timeoutMs: number): string {
+  if (error.reason === 'spawn') {
+    return 'could not start';
+  }
+  if (error.reason === 'timeout') {
+    return `timed out after ${timeoutMs / 1000} s`;
+  }
+  // A tool killed by a signal has no exit status, as in the build-time inspection.
+  return error.exitCode === undefined
+    ? 'stopped without an exit status'
+    : `exited with status ${error.exitCode}`;
 }

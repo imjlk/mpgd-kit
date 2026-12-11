@@ -421,6 +421,29 @@ process.exit(result.status ?? 1);
     recordNativeReleaseBuild({ ...buildInput, inspectedSignerSha256: 'f'.repeat(64) }),
     /signer does not match/u,
   );
+  if (process.platform !== 'win32') {
+    // The signer check runs the JDK of the recording's environment, not process.env's.
+    const brokenJdk = path.join(fixture, 'broken-jdk');
+    mkdirSync(path.join(brokenJdk, 'bin'), { recursive: true });
+    for (const tool of ['jarsigner', 'keytool']) {
+      writeFileSync(
+        path.join(brokenJdk, 'bin', tool),
+        '#!/bin/sh\necho broken-jdk-tool >&2\nexit 3\n',
+      );
+      chmodSync(path.join(brokenJdk, 'bin', tool), 0o755);
+    }
+    await assert.rejects(
+      recordNativeReleaseBuild({
+        ...buildInput,
+        environment: { ...process.env, JAVA_HOME: brokenJdk },
+      }),
+      (error: unknown) =>
+        error instanceof Error
+        && error.message.startsWith('jarsigner did not verify the Android App Bundle.')
+        && error.message.includes(path.join(brokenJdk, 'bin', 'jarsigner'))
+        && error.message.includes('broken-jdk-tool'),
+    );
+  }
   const built = await recordNativeReleaseBuild(buildInput);
   assert.match(built.record.artifactSha256, /^[a-f0-9]{64}$/u);
   assert.equal(built.record.inspectedSignerSha256, signerSha256);
