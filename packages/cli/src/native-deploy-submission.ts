@@ -172,6 +172,7 @@ export async function planRecordedAndroidSubmission(
     aabFile: recorded.artifactFile,
     packageName: recorded.planned.appId,
     ...(release === undefined ? {} : { release }),
+    ...(input.environment === undefined ? {} : { environment: input.environment }),
     ...(input.signal === undefined ? {} : { signal: input.signal }),
   });
 }
@@ -397,6 +398,7 @@ export async function submitRecordedNativeTargetWithPorts(
         aabFile: artifactFile,
         packageName: planned.appId,
         serviceAccountFile: input.credential.serviceAccountFile,
+        ...(input.environment === undefined ? {} : { environment: input.environment }),
         ...(activeCheckpoint.remoteEditId === undefined ? {} : {
           resumeEditId: activeCheckpoint.remoteEditId,
         }),

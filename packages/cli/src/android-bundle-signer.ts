@@ -1,18 +1,14 @@
 import path from 'node:path';
 
-import {
-  ReleaseProcessError,
-  runReleaseProcess,
-  sensitiveEnvironmentValues,
-  type ReleaseProcessInput,
-  type ReleaseProcessResult,
-} from './deploy-process.js';
+import { sensitiveEnvironmentValues } from './deploy-process.js';
 import { artifactInspectionEnvironment } from './artifact-inspection-environment.js';
-import { describeInspectionToolFailure, resolveJdkTool } from './jdk-tools.js';
+import { resolveJdkTool, runJdkTool } from './jdk-tools.js';
 
 const signerPattern = /\bSHA256:\s*((?:[A-Fa-f0-9]{2}:){31}[A-Fa-f0-9]{2})/u;
 const timeoutMs = 60_000;
-const maxOutputBytes = 1024 * 1024;
+// As much as the build-time inspection holds: a large bundle's verbose
+// jarsigner listing must not be cut off before its verdict.
+const maxOutputBytes = 4 * 1024 * 1024;
 
 export interface AndroidBundleSignerOptions {
   /**
@@ -38,7 +34,7 @@ export async function inspectAndroidBundleSigner(
     // Never given to the child: they let a truncated stream drop a cut-off value.
     secretValues: sensitiveEnvironmentValues(environment),
   };
-  const verified = await runInspectionTool(
+  const verified = await runJdkTool(
     'jarsigner did not verify the Android App Bundle.',
     {
       ...processOptions,
@@ -47,11 +43,14 @@ export async function inspectAndroidBundleSigner(
     },
     environment,
   );
-  if (verified.truncated || !/\bjar verified\./u.test(verified.output)
+  if (verified.truncated) {
+    throw new Error(outgrownOutput('jarsigner', 'verifying the Android App Bundle'));
+  }
+  if (!/\bjar verified\./u.test(verified.output)
     || /jar is unsigned|contains unsigned entries|has expired/iu.test(verified.output)) {
     throw new Error('Android App Bundle JAR signature verification failed.');
   }
-  const certificate = await runInspectionTool(
+  const certificate = await runJdkTool(
     'keytool did not read the Android App Bundle signer.',
     {
       ...processOptions,
@@ -60,47 +59,21 @@ export async function inspectAndroidBundleSigner(
     },
     environment,
   );
+  if (certificate.truncated) {
+    throw new Error(outgrownOutput('keytool', 'reading the Android App Bundle signer'));
+  }
   const signer = /\bSigner #1:/u.test(certificate.output)
     ? signerPattern.exec(certificate.output)?.[1]
     : undefined;
-  if (certificate.truncated || /\bSigner #2:/u.test(certificate.output)
+  if (/\bSigner #2:/u.test(certificate.output)
     || signer === undefined) {
     throw new Error('Android App Bundle must have exactly one inspectable signer.');
   }
   return signer.replaceAll(':', '').toLowerCase();
 }
 
-/** A tool that did not finish is reported as such, not as a signature verdict. */
-async function runInspectionTool(
-  purpose: string,
-  input: ReleaseProcessInput,
-  environment: NodeJS.ProcessEnv,
-): Promise<ReleaseProcessResult> {
-  try {
-    return await runReleaseProcess(input);
-  } catch (error) {
-    if (!(error instanceof ReleaseProcessError) || error.reason === 'abort') {
-      throw error;
-    }
-    // The full output can be a megabyte of entry listing; keep only its tail.
-    throw new Error(`${purpose} ${describeInspectionToolFailure({
-      command: input.command,
-      outcome: inspectionToolOutcome(error, input.timeoutMs),
-      output: error.output,
-      jdkTool: true,
-    }, environment)}`);
-  }
-}
-
-function inspectionToolOutcome(error: ReleaseProcessError, timeoutMs: number): string {
-  if (error.reason === 'spawn') {
-    return 'could not start';
-  }
-  if (error.reason === 'timeout') {
-    return `timed out after ${timeoutMs / 1000} s`;
-  }
-  // A tool killed by a signal has no exit status, as in the build-time inspection.
-  return error.exitCode === undefined
-    ? 'stopped without an exit status'
-    : `exited with status ${error.exitCode}`;
+/** Output cut at the capture limit is a tool problem, not a signature verdict. */
+function outgrownOutput(tool: string, task: string): string {
+  return `${tool} printed more than ${maxOutputBytes / (1024 * 1024)} MiB while ${task}, `
+    + 'so its verdict was not read.';
 }

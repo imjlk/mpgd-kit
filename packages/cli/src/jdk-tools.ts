@@ -1,7 +1,14 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 
-import { redactSecretValues, sensitiveEnvironmentValues } from './deploy-process.js';
+import {
+  redactSecretValues,
+  ReleaseProcessError,
+  runReleaseProcess,
+  sensitiveEnvironmentValues,
+  type ReleaseProcessInput,
+  type ReleaseProcessResult,
+} from './deploy-process.js';
 
 export type JdkToolName = 'jarsigner' | 'java' | 'keytool';
 
@@ -99,4 +106,44 @@ export function inspectionOutputExcerpt(
     excerpt = `…${excerpt.slice(-excerptCharacterLimit)}`;
   }
   return excerpt === '' ? '' : excerpt.split('\n').map((line) => `  ${line}`).join('\n');
+}
+
+/**
+ * Run a JDK tool as a release process. A tool that does not finish (cannot
+ * start, times out, exits nonzero, is killed) is reported with its command,
+ * outcome and output tail after `purpose`, never as a verdict on its input.
+ * Cancellation and other errors pass through unchanged.
+ */
+export async function runJdkTool(
+  purpose: string,
+  input: ReleaseProcessInput,
+  environment: NodeJS.ProcessEnv,
+): Promise<ReleaseProcessResult> {
+  try {
+    return await runReleaseProcess(input);
+  } catch (error) {
+    if (!(error instanceof ReleaseProcessError) || error.reason === 'abort') {
+      throw error;
+    }
+    // The full output can be megabytes of entry listing; keep only its tail.
+    throw new Error(`${purpose} ${describeInspectionToolFailure({
+      command: input.command,
+      outcome: releaseProcessOutcome(error, input.timeoutMs),
+      output: error.output,
+      jdkTool: true,
+    }, environment)}`);
+  }
+}
+
+function releaseProcessOutcome(error: ReleaseProcessError, timeoutMs: number): string {
+  if (error.reason === 'spawn') {
+    return 'could not start';
+  }
+  if (error.reason === 'timeout') {
+    return `timed out after ${timeoutMs / 1000} s`;
+  }
+  // A tool killed by a signal has no exit status, as in the build-time inspection.
+  return error.exitCode === undefined
+    ? 'stopped without an exit status'
+    : `exited with status ${error.exitCode}`;
 }

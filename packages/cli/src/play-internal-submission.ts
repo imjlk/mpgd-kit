@@ -43,6 +43,8 @@ export interface PlayInternalSubmissionInput {
   readonly confirmProduction?: boolean;
   /** Called before the kit re-commits a release as a draft for a never-published app. */
   readonly onDraftAppFallback?: (track: string) => void;
+  /** Whose JAVA_HOME runs the AAB signer recheck; defaults to process.env. */
+  readonly environment?: NodeJS.ProcessEnv;
   readonly signal?: AbortSignal;
 }
 
@@ -518,7 +520,10 @@ function playReleaseStartsRollout(
 }
 
 async function preflight(
-  input: Pick<PlayInternalSubmissionInput, 'record' | 'aabFile' | 'packageName' | 'signal'>,
+  input: Pick<
+    PlayInternalSubmissionInput,
+    'record' | 'aabFile' | 'packageName' | 'environment' | 'signal'
+  >,
 ): Promise<number> {
   input.signal?.throwIfAborted();
   const record = input.record;
@@ -539,8 +544,9 @@ async function preflight(
   if (hash.digest('hex') !== record.artifactSha256) {
     throw new Error('Google Play AAB bytes differ from the immutable build record.');
   }
-  if (await inspectAndroidBundleSigner(input.aabFile)
-    !== record.inspectedSignerSha256?.replaceAll(':', '').toLowerCase()) {
+  if (await inspectAndroidBundleSigner(input.aabFile, {
+    environment: input.environment ?? process.env,
+  }) !== record.inspectedSignerSha256?.replaceAll(':', '').toLowerCase()) {
     throw new Error('Google Play AAB signer differs from the immutable build record.');
   }
   return Number(versionCode);

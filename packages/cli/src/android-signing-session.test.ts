@@ -192,7 +192,18 @@ try {
     /certificate does not match/u,
   );
   assert.deepEqual(readdirSync(sessions), []);
-  await assert.rejects(prepareAndroidUploadSigningSession({ ...input, keyAlias: 'wrong-alias' }));
+  await assert.rejects(
+    prepareAndroidUploadSigningSession({ ...input, keyAlias: 'wrong-alias' }),
+    /^Error: keytool did not read the Android upload key certificate\. .*keytool.* exited with status 1\./u,
+  );
+  assert.deepEqual(readdirSync(sessions), []);
+  // A keytool that cannot start is named, with where it was looked up.
+  const emptyPath = path.join(fixture, 'empty-path');
+  mkdirSync(emptyPath);
+  await assert.rejects(
+    prepareAndroidUploadSigningSession({ ...input, environment: { PATH: emptyPath } }),
+    /^Error: keytool did not read the Android upload key certificate\. keytool \(from PATH\) could not start\.\nJAVA_HOME is not set/u,
+  );
   assert.deepEqual(readdirSync(sessions), []);
   const normalized = await prepareAndroidUploadSigningSession({
     ...input,

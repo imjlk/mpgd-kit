@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -558,6 +558,25 @@ try {
     }, publisher, observed.rootUrl), /matching verified Android AAB/u);
     assert.equal(observed.operations.length, 0);
   });
+  if (process.platform !== 'win32') {
+    // The signer recheck runs the JDK of the given environment.
+    const brokenJdk = path.join(fixture, 'broken-jdk');
+    mkdirSync(path.join(brokenJdk, 'bin'), { recursive: true });
+    writeFileSync(path.join(brokenJdk, 'bin', 'jarsigner'), '#!/bin/sh\nexit 3\n', { mode: 0o755 });
+    await withPublisher('ok', async (publisher, observed) => {
+      await assert.rejects(
+        submitVerifiedAndroidBundleWithPublisher({
+          ...input,
+          environment: { ...process.env, JAVA_HOME: brokenJdk },
+        }, publisher, observed.rootUrl),
+        (error: unknown) =>
+          error instanceof Error
+          && error.message.startsWith('jarsigner did not verify the Android App Bundle. '
+            + `${path.join(brokenJdk, 'bin', 'jarsigner')} exited with status 3.`),
+      );
+      assert.equal(observed.operations.length, 0);
+    });
+  }
   writeFileSync(aabFile, 'tampered');
   await withPublisher('ok', async (publisher, observed) => {
     await assert.rejects(

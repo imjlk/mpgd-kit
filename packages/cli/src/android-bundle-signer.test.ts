@@ -125,7 +125,7 @@ try {
     // Output cut at the capture limit drops a credential value it ends inside.
     shim(
       fakeKeytool,
-      `head -c ${1024 * 1024 - 5} /dev/zero | tr '\\0' x\nprintf '%s' '${secret}'\nexit 1`,
+      `head -c ${4 * 1024 * 1024 - 5} /dev/zero | tr '\\0' x\nprintf '%s' '${secret}'\nexit 1`,
     );
     const truncatedFailure = await rejection(
       inspectAndroidBundleSigner(bundle, {
@@ -138,6 +138,18 @@ try {
     );
     assert.match(truncatedFailure, /x\n {2}\[output truncated\]$/u);
     assert.ok(!truncatedFailure.includes(secret.slice(0, 5)));
+    // Output cut at the capture limit is a tool problem, not a failed signature.
+    shim(fakeJarsigner, `head -c ${5 * 1024 * 1024} /dev/zero | tr '\\0' x\necho 'jar verified.'`);
+    assert.equal(
+      await rejection(
+        inspectAndroidBundleSigner(bundle, {
+          environment: { PATH: `/usr/bin${path.delimiter}/bin`, JAVA_HOME: fakeJdk },
+        }),
+      ),
+      'jarsigner printed more than 4 MiB while verifying the Android App Bundle, '
+      + 'so its verdict was not read.',
+    );
+    shim(fakeJarsigner, 'echo "jar verified."');
     // A tool killed by a signal has no exit status to report.
     shim(fakeKeytool, 'kill -9 $$');
     assert.equal(
