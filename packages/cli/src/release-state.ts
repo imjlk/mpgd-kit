@@ -537,7 +537,9 @@ export async function recordNativeReleaseBuild(
     throw new Error('Copied native artifact or release manifest differs from the verified build.');
   }
   const signer = input.target === 'android'
-    ? await inspectAndroidBundleSigner(input.artifactFile)
+    ? await inspectAndroidBundleSigner(input.artifactFile, {
+      environment: input.environment ?? process.env,
+    })
     : undefined;
   if (signer !== undefined
     && signer !== normalizeAndroidFingerprint(input.inspectedSignerSha256 ?? '')) {

@@ -196,7 +196,9 @@ try {
         builds: { ...status.builds, android: { ...android, ...manifestRecord } },
       };
     },
-    async submitAndroid() {
+    async submitAndroid(input) {
+      // The signer recheck runs with the deploy's environment, not process.env.
+      assert.equal(input.environment?.MPGD_VERIFY_RELEASE_MANIFEST, '1');
       return {
         status: 'committed',
         packageName: 'dev.mpgd.test',

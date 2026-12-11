@@ -2,7 +2,7 @@ import { chmodSync, copyFileSync, mkdtempSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { runReleaseProcess } from './deploy-process.js';
+import { resolveJdkTool, runJdkTool } from './jdk-tools.js';
 
 export interface AndroidUploadSigningInput {
   readonly keystoreFile: string;
@@ -90,31 +90,31 @@ export async function prepareAndroidUploadSigningSession(
     }
     copyFileSync(source, temporaryKeystore);
     chmodSync(temporaryKeystore, 0o600);
-    const javaHome = environment.JAVA_HOME?.trim();
-    const keytoolExecutable = process.platform === 'win32' ? 'keytool.exe' : 'keytool';
-    const keytool = javaHome === undefined || javaHome === ''
-      ? keytoolExecutable
-      : path.join(javaHome, 'bin', keytoolExecutable);
-    const listed = await runReleaseProcess({
-      command: keytool,
-      args: [
-        '-J-Duser.language=en',
-        '-list',
-        '-v',
-        '-keystore',
-        temporaryKeystore,
-        '-alias',
-        keyAlias,
-        '-storepass:env',
-        'MPGD_ANDROID_SIGNING_STORE_PASSWORD',
-      ],
-      cwd: ownedRoot,
+    const keytool = resolveJdkTool('keytool', environment);
+    const listed = await runJdkTool(
+      'keytool did not read the Android upload key certificate.',
+      {
+        command: keytool,
+        args: [
+          '-J-Duser.language=en',
+          '-list',
+          '-v',
+          '-keystore',
+          temporaryKeystore,
+          '-alias',
+          keyAlias,
+          '-storepass:env',
+          'MPGD_ANDROID_SIGNING_STORE_PASSWORD',
+        ],
+        cwd: ownedRoot,
+        environment,
+        timeoutMs: 30_000,
+        signal: input.signal,
+        secretValues,
+        captureMachineStdout: true,
+      },
       environment,
-      timeoutMs: 30_000,
-      signal: input.signal,
-      secretValues,
-      captureMachineStdout: true,
-    });
+    );
     if (listed.truncated || listed.machineStdout === undefined) {
       throw new Error('Android upload certificate inspection output was truncated.');
     }
@@ -123,23 +123,27 @@ export async function prepareAndroidUploadSigningSession(
     if (observed !== expectedCertSha256) {
       throw new Error('Android upload keystore certificate does not match the expected SHA-256.');
     }
-    const typeListing = await runReleaseProcess({
-      command: keytool,
-      args: [
-        '-J-Duser.language=en',
-        '-list',
-        '-keystore',
-        temporaryKeystore,
-        '-storepass:env',
-        'MPGD_ANDROID_SIGNING_STORE_PASSWORD',
-      ],
-      cwd: ownedRoot,
+    const typeListing = await runJdkTool(
+      'keytool did not read the Android upload keystore type.',
+      {
+        command: keytool,
+        args: [
+          '-J-Duser.language=en',
+          '-list',
+          '-keystore',
+          temporaryKeystore,
+          '-storepass:env',
+          'MPGD_ANDROID_SIGNING_STORE_PASSWORD',
+        ],
+        cwd: ownedRoot,
+        environment,
+        timeoutMs: 30_000,
+        signal: input.signal,
+        secretValues,
+        captureMachineStdout: true,
+      },
       environment,
-      timeoutMs: 30_000,
-      signal: input.signal,
-      secretValues,
-      captureMachineStdout: true,
-    });
+    );
     if (typeListing.truncated || typeListing.machineStdout === undefined) {
       throw new Error('Android upload keystore type inspection output was truncated.');
     }
@@ -151,28 +155,32 @@ export async function prepareAndroidUploadSigningSession(
         'PKCS12 upload signing requires the key password to equal the store password.',
       );
     }
-    await runReleaseProcess({
-      command: keytool,
-      args: [
-        '-J-Duser.language=en',
-        '-certreq',
-        '-keystore',
-        temporaryKeystore,
-        '-alias',
-        keyAlias,
-        '-file',
-        path.join(ownedRoot, 'upload.csr'),
-        '-storepass:env',
-        'MPGD_ANDROID_SIGNING_STORE_PASSWORD',
-        '-keypass:env',
-        'MPGD_ANDROID_SIGNING_KEY_PASSWORD',
-      ],
-      cwd: ownedRoot,
+    await runJdkTool(
+      'keytool did not open the Android upload key.',
+      {
+        command: keytool,
+        args: [
+          '-J-Duser.language=en',
+          '-certreq',
+          '-keystore',
+          temporaryKeystore,
+          '-alias',
+          keyAlias,
+          '-file',
+          path.join(ownedRoot, 'upload.csr'),
+          '-storepass:env',
+          'MPGD_ANDROID_SIGNING_STORE_PASSWORD',
+          '-keypass:env',
+          'MPGD_ANDROID_SIGNING_KEY_PASSWORD',
+        ],
+        cwd: ownedRoot,
+        environment,
+        timeoutMs: 30_000,
+        signal: input.signal,
+        secretValues,
+      },
       environment,
-      timeoutMs: 30_000,
-      signal: input.signal,
-      secretValues,
-    });
+    );
     writeFileSync(gradleInitScript, initScript, { flag: 'wx', mode: 0o600 });
     return {
       environment,

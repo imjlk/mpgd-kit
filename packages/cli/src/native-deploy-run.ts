@@ -395,7 +395,7 @@ async function buildAndRecordTarget(
       version,
     })).digest('hex');
     const inspectedSignerSha256 = target === 'android'
-      ? await inspectAndroidBundleSigner(artifactFile)
+      ? await inspectAndroidBundleSigner(artifactFile, { environment: signedEnvironment })
       : undefined;
     if (target === 'android' && inspectedSignerSha256 !== signerOrTeam.toLowerCase()) {
       throw new Error('Native Android artifact signer differs from the prepared upload key.');

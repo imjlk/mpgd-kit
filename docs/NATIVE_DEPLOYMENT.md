@@ -122,6 +122,33 @@ also builds an AAB and verifies its JAR signature and upload-certificate
 fingerprint with the throwaway key. Neither test is evidence that a game-owned
 key has signed a store-ready bundle or that Google Play accepted it.
 
+### JDK tools for the Android inspections
+
+The post-build AAB inspections (right after the Gradle build, and again when
+the release is recorded and submitted, each with the deploy's environment) run
+`jarsigner`, `keytool` and, when `MPGD_BUNDLETOOL_JAR` is set, `java`; the
+signing preflight runs `keytool`. Each comes from `JAVA_HOME/bin` if
+`JAVA_HOME` is set and the tool file exists there, and only otherwise from
+`PATH`. With `JAVA_HOME` set, they do not rely on a version-manager shim on
+`PATH`, which may refuse to start in the temporary release checkout where
+`deploy run` builds. mise, for example, will not run a shim beside an
+untrusted `.mise.toml`, and the game's tracked `.mise.toml` is in that
+checkout. Set `JAVA_HOME` to the JDK that builds the game; `deploy doctor`
+checks that it contains `bin/java` and `bin/javac`. Without
+`MPGD_BUNDLETOOL_JAR`, `bundletool` still comes from `PATH`. The AAB
+inspections pass these tools an allowlisted environment of tool locations,
+home, locale and temporary directories, without signing passwords.
+
+When an inspection or preflight tool cannot start, the error names the command
+it tried, a `JAVA_HOME/bin` path or a bare name looked up on `PATH`. When the
+tool exits nonzero, the error gives the command, its exit status and the last
+lines of its output, with password-, token- and secret-named environment
+values redacted. Output past the capture limit (4 MiB) is reported as such.
+None of these errors says that the bundle is unsigned; after a nonzero exit,
+the output tail shows whether a shim, the JDK, or a broken signature stopped
+the tool. The unsigned, expired-certificate and signer errors appear only
+after the tool completed. Every one of these errors stops the release.
+
 ## Isolated iOS signing session
 
 For a signed iOS archive or App Store IPA export, the native builder can use a

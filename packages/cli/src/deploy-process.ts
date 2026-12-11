@@ -48,6 +48,22 @@ export class ReleaseProcessError extends Error {
 const defaultMaxOutputBytes = 256 * 1024;
 const sensitiveEnvironmentKey = /(?:^|_)(?:PASSWORD|TOKEN|SECRET|CREDENTIAL|PRIVATE_KEY|API_KEY)(?:_|$)|^GIT_CONFIG_VALUE_\d+$/iu;
 
+/** Values of credential-named environment variables, to redact from child output. */
+export function sensitiveEnvironmentValues(environment: NodeJS.ProcessEnv): string[] {
+  return Object.entries(environment)
+    .filter(([key]) => sensitiveEnvironmentKey.test(key))
+    .map(([, value]) => value ?? '')
+    .filter((value) => value.length > 0);
+}
+
+/** Replace each secret value with `[REDACTED]`, longest first so no tail of a longer one is left. */
+export function redactSecretValues(text: string, secrets: readonly string[]): string {
+  return [...new Set(secrets)]
+    .filter((secret) => secret.length > 0)
+    .sort((left, right) => right.length - left.length)
+    .reduce((redacted, secret) => redacted.replaceAll(secret, '[REDACTED]'), text);
+}
+
 /** Execute a release step without streaming unredacted child output to logs. */
 export async function runReleaseProcess(input: ReleaseProcessInput): Promise<ReleaseProcessResult> {
   if (!Number.isSafeInteger(input.timeoutMs) || input.timeoutMs < 1) {
@@ -64,9 +80,7 @@ export async function runReleaseProcess(input: ReleaseProcessInput): Promise<Rel
   const secrets = [
     input.stdin ?? '',
     ...(input.secretValues ?? []),
-    ...Object.entries(environment)
-      .filter(([key]) => sensitiveEnvironmentKey.test(key))
-      .map(([, value]) => value ?? ''),
+    ...sensitiveEnvironmentValues(environment),
   ].filter((value) => value.length > 0);
   const launch = resolveReleaseCommand(input.command, input.args, environment);
 
@@ -129,11 +143,7 @@ export async function runReleaseProcess(input: ReleaseProcessInput): Promise<Rel
         const safeBytes = wasTruncated
           ? captured.subarray(0, Math.max(0, captured.length - longestSecretBytes))
           : captured;
-        let output = safeBytes.toString('utf8');
-        for (const secret of [...new Set(secrets)].sort((a, b) => b.length - a.length)) {
-          output = output.replaceAll(secret, '[REDACTED]');
-        }
-        return output;
+        return redactSecretValues(safeBytes.toString('utf8'), secrets);
       };
       const output = [
         renderStream(stdoutChunks, stdoutTruncated),

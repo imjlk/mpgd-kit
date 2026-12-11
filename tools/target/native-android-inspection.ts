@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
+
+import { describeInspectionToolFailure, resolveJdkTool } from '../../packages/cli/src/jdk-tools';
 import { nativeInspectionEnvironment } from './native-inspection-environment';
 
 export interface NativeInspectionCommandResult {
@@ -27,6 +29,11 @@ export function inspectSignedAndroidBundle(input: {
   readonly expectedVersionName: string;
   readonly expectedSignerSha256: string;
   readonly bundletoolJar?: string;
+  /**
+   * Selects JAVA_HOME for jarsigner, keytool and java, and names credential
+   * values to keep out of errors. Tools receive only the allowlisted part.
+   */
+  readonly environment?: NodeJS.ProcessEnv;
   readonly runner?: NativeInspectionCommandRunner;
 }): AndroidBundleIdentity {
   if (!existsSync(input.bundle) || !statSync(input.bundle).isFile()) {
@@ -35,10 +42,20 @@ export function inspectSignedAndroidBundle(input: {
   if (input.bundletoolJar !== undefined && !existsSync(input.bundletoolJar)) {
     throw new Error('Configured bundletool JAR is missing.');
   }
-  const runner = input.runner ?? { run: runCommand };
-  const verification = runner.run('jarsigner', ['-verify', '-verbose', input.bundle]);
+  const environment = input.environment ?? process.env;
+  const runner = input.runner ?? {
+    run: (command, args) => runCommand(command, args, nativeInspectionEnvironment(environment)),
+  };
+  const jarsigner = resolveJdkTool('jarsigner', environment);
+  const verification = runner.run(jarsigner, ['-verify', '-verbose', input.bundle]);
+  if (verification.status !== 0) {
+    // Not an "unsigned" verdict: a failing shim, JDK, or a broken signature
+    // all exit nonzero, and the output tail says which it was.
+    throw new Error(`jarsigner did not verify the Android app bundle. ${
+      toolFailure(jarsigner, verification, environment, true)}`);
+  }
   const signingOutput = `${verification.stdout}\n${verification.stderr}`;
-  if (verification.status !== 0 || !/\bjar verified\./u.test(signingOutput)
+  if (!/\bjar verified\./u.test(signingOutput)
     || /jar is unsigned|contains unsigned entries|has expired/iu.test(signingOutput)) {
     throw new Error('Android app bundle is not verifiably signed for upload.');
   }
@@ -48,16 +65,21 @@ export function inspectSignedAndroidBundle(input: {
       'Expected Android upload certificate SHA-256 fingerprint is missing or invalid.',
     );
   }
-  const certificate = runner.run('keytool', [
+  const keytool = resolveJdkTool('keytool', environment);
+  const certificate = runner.run(keytool, [
     '-J-Duser.language=en',
     '-printcert',
     '-jarfile',
     input.bundle,
   ]);
+  if (certificate.status !== 0) {
+    throw new Error(`keytool did not read the Android app bundle signer. ${
+      toolFailure(keytool, certificate, environment, true)}`);
+  }
   const signer = /\bSigner #1:/u.test(certificate.stdout)
     ? /\bSHA256:\s*((?:[A-Fa-f0-9]{2}:){31}[A-Fa-f0-9]{2})/u.exec(certificate.stdout)?.[1]
     : undefined;
-  if (certificate.status !== 0 || /\bSigner #2:/u.test(certificate.stdout)
+  if (/\bSigner #2:/u.test(certificate.stdout)
     || signer?.replace(/:/gu, '').toUpperCase() !== expectedSigner) {
     throw new Error('Android app bundle signer does not match the expected upload certificate.');
   }
@@ -67,14 +89,25 @@ export function inspectSignedAndroidBundle(input: {
     ['versionCode', '/manifest/@android:versionCode', input.expectedVersionCode],
     ['versionName', '/manifest/@android:versionName', input.expectedVersionName],
   ] as const;
+  const bundletool = input.bundletoolJar === undefined
+    ? { command: 'bundletool', prefix: [], jdkTool: false }
+    : {
+        command: resolveJdkTool('java', environment),
+        prefix: ['-jar', input.bundletoolJar],
+        jdkTool: true,
+      };
   const observed = Object.fromEntries(
     attributes.map(([name, xpath, expected]) => {
       const args = ['dump', 'manifest', `--bundle=${input.bundle}`, `--xpath=${xpath}`];
-      const result = input.bundletoolJar === undefined
-        ? runner.run('bundletool', args)
-        : runner.run('java', ['-jar', input.bundletoolJar, ...args]);
+      const result = runner.run(bundletool.command, [...bundletool.prefix, ...args]);
       if (result.status !== 0) {
-        throw new Error(`Could not inspect Android bundle ${name}; install bundletool.`);
+        const remedy = input.bundletoolJar === undefined
+          ? 'install bundletool or set MPGD_BUNDLETOOL_JAR'
+          : 'check that JAVA_HOME names a JDK with a working bin/java';
+        throw new Error(
+          `Could not inspect Android bundle ${name}; ${remedy}. ${
+            toolFailure(bundletool.command, result, environment, bundletool.jdkTool)}`,
+        );
       }
       const actual = result.stdout.trim().replace(/^"|"$/gu, '');
       if (actual !== expected) {
@@ -89,7 +122,11 @@ export function inspectSignedAndroidBundle(input: {
     input.bundle,
     'base/assets/capacitor.config.json',
   ]);
-  if (runtimeConfig.status !== 0 || runtimeConfig.stdout.trim() === '') {
+  if (runtimeConfig.status !== 0) {
+    throw new Error(`Android bundle Capacitor configuration could not be inspected. ${
+      toolFailure('unzip', runtimeConfig, environment, false)}`);
+  }
+  if (runtimeConfig.stdout.trim() === '') {
     throw new Error('Android bundle Capacitor configuration could not be inspected.');
   }
   let parsed: unknown;
@@ -118,14 +155,48 @@ export function inspectSignedAndroidBundle(input: {
   return { ...observed, signed: true };
 }
 
-function runCommand(command: string, args: readonly string[]): NativeInspectionCommandResult {
+function toolFailure(
+  command: string,
+  result: NativeInspectionCommandResult,
+  environment: NodeJS.ProcessEnv,
+  jdkTool: boolean,
+): string {
+  return describeInspectionToolFailure(
+    {
+      command,
+      outcome: result.status === null
+        ? 'stopped without an exit status'
+        : `exited with status ${result.status}`,
+      output: `${result.stdout}\n${result.stderr}`,
+      jdkTool,
+    },
+    environment,
+  );
+}
+
+const inspectionOutputLimit = 4 * 1024 * 1024;
+
+function runCommand(
+  command: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+): NativeInspectionCommandResult {
   const result = spawnSync(command, [...args], {
     encoding: 'utf8',
-    env: nativeInspectionEnvironment(),
-    maxBuffer: 4 * 1024 * 1024,
+    env,
+    maxBuffer: inspectionOutputLimit,
   });
   if (result.error !== undefined) {
-    throw new Error(`Required native inspection command is unavailable: ${command}.`);
+    const code = (result.error as NodeJS.ErrnoException).code;
+    if (code === 'ENOBUFS') {
+      // It ran: its output (a large bundle's jarsigner listing) outgrew the buffer.
+      throw new Error(
+        `Native inspection command ${command} printed more than ${inspectionOutputLimit} bytes of output.`,
+      );
+    }
+    throw new Error(
+      `Required native inspection command is unavailable: ${command}${code === undefined ? '' : ` (${code})`}.`,
+    );
   }
   return {
     status: result.status,
