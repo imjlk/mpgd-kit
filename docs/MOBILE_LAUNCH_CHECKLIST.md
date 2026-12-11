@@ -147,8 +147,8 @@ production` prints what it lacks and fails on contradictions
       With AdMob, `android/app/proguard-rules.pro` keeps the constructors
       WorkManager creates by reflection, or the release build crashes at
       process start; a newly generated shell has the two rules, an older one
-      needs them by hand, and under AGP 9 `mpgd target build android
-      production` fails without them
+      needs them by hand, and under AGP 9 `mpgd target build android`
+      warns without them
       ([keep rules](./CAPACITOR_9_MIGRATION.md#keep-rules-for-the-minified-release)).
 - [ ] AdMob only: Android `com.google.android.gms.ads.APPLICATION_ID`
       meta-data, iOS `GADApplicationIdentifier` and `SKAdNetworkItems`

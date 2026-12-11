@@ -105,15 +105,19 @@ export function inspectNativeStorePolicy(input: {
     'android/app/build.gradle',
     'android/app/build.gradle.kts',
   ]);
-  const gradle = {
-    usesAds,
-    appGradle,
-    rootGradle: readFirstFile(input.shellApp, ['android/build.gradle', 'android/build.gradle.kts']),
-    gradleProperties: readFirstFile(input.shellApp, ['android/gradle.properties']),
-  };
+  const rootGradle = readFirstFile(input.shellApp, [
+    'android/build.gradle',
+    'android/build.gradle.kts',
+  ]);
+  const gradleProperties = readFirstFile(input.shellApp, ['android/gradle.properties']);
+  // A Gradle file that cannot be read leaves the release build unknown; one
+  // that does not exist sets nothing.
+  const gradle = appGradle === null || rootGradle === null || gradleProperties === null
+    ? undefined
+    : { usesAds, appGradle, rootGradle, gradleProperties };
   // The rules files are opened only for a shell the keep rules apply to.
-  const keepRules = androidWorkManagerKeepRulesAreRequired(gradle)
-    ? readAndroidAppKeepRules(input.shellApp, appGradle, gradle.rootGradle)
+  const keepRules = gradle !== undefined && androidWorkManagerKeepRulesAreRequired(gradle)
+    ? readAndroidAppKeepRules(input.shellApp, gradle.appGradle, gradle.rootGradle)
     : undefined;
   return [
     ...inspectAndroidManifestOrientation(manifestSource, orientation),
@@ -124,11 +128,13 @@ export function inspectNativeStorePolicy(input: {
     ),
     // AdMob brings WorkManager, whose reflective constructors a minified
     // release needs kept from AGP 9.
-    ...inspectAndroidWorkManagerKeepRules({
-      ...gradle,
-      proguardRules: keepRules?.rules,
-      ...(keepRules === undefined ? {} : { rulesFile: keepRules.file }),
-    }),
+    ...(gradle === undefined || keepRules === undefined
+      ? []
+      : inspectAndroidWorkManagerKeepRules({
+        ...gradle,
+        proguardRules: keepRules.rules,
+        rulesFile: keepRules.file,
+      })),
     // `--providers crash-reporting`: the Firebase config file and the Gradle plugin.
     ...inspectCrashReportingShell({
       platform: 'android',
@@ -158,28 +164,29 @@ export function shellInstallsCrashlytics(shellApp: string): boolean {
 }
 
 /**
- * The first of `candidates` that is a file under the shell, or an empty
- * source when none is, or when it cannot be read.
+ * The first of `candidates` that is a file under the shell: its text, an
+ * empty source when none is, or `null` when it cannot be read.
  */
-function readFirstFile(shellApp: string, candidates: readonly string[]): string {
+function readFirstFile(shellApp: string, candidates: readonly string[]): string | null {
   for (const candidate of candidates) {
     const source = readFileIfPresent(join(shellApp, candidate));
     if (source !== undefined) {
-      return source ?? '';
+      return source;
     }
   }
   return '';
 }
 
-/** A file's text; `undefined` when there is no such file, `null` when it cannot be read. */
+/**
+ * A file's text; `undefined` when there is no such file, `null` when it
+ * cannot be read or reached (a directory on its path that denies access).
+ */
 function readFileIfPresent(file: string): string | null | undefined {
   try {
-    if (!existsSync(file) || !statSync(file).isFile()) {
-      return undefined;
-    }
-    return readFileSync(file, 'utf8');
-  } catch {
-    return null;
+    return statSync(file).isFile() ? readFileSync(file, 'utf8') : undefined;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' || code === 'ENOTDIR' ? undefined : null;
   }
 }
 

@@ -1150,9 +1150,13 @@ export function androidGradleEnablesMinify(appGradle: string): boolean | undefin
   const masked = maskGradleStrings(clean);
   let setting: boolean | undefined = false;
   let unplaced = false;
-  for (const use of gradlePropertyUses(clean, masked, /\b(?:is|set)?[mM]inifyEnabled\b/gu)) {
-    const value = gradleWrittenValue(/^[^\n;}]*/u.exec(masked.slice(use.end))?.[0] ?? '');
+  const writes = /\b(?:(?:is|set)?[mM]inifyEnabled|initWith)\b/gu;
+  for (const use of gradlePropertyUses(clean, masked, writes)) {
     const target = androidGradleTarget(use.path);
+    // `initWith` copies another build type's settings, this one included.
+    const value = use.name === 'initWith'
+      ? 'copied'
+      : gradleWrittenValue(/^[^\n;}]*/u.exec(masked.slice(use.end))?.[0] ?? '');
     if (value === undefined || target === 'other') {
       continue;
     }
@@ -1168,9 +1172,12 @@ export function androidGradleEnablesMinify(appGradle: string): boolean | undefin
   return unplaced ? undefined : setting;
 }
 
-/** Whether a Gradle script names `minifyEnabled` or `proguardFiles` outside strings and comments. */
+/**
+ * Whether a Gradle script names `minifyEnabled`, `proguardFiles` or `initWith`
+ * (which copies both) outside strings and comments.
+ */
 export function androidGradleConfiguresShrinking(script: string): boolean {
-  return /\b(?:(?:is|set)?[mM]inifyEnabled|(?:setP|p)roguardFiles?)\b/u.test(
+  return /\b(?:(?:is|set)?[mM]inifyEnabled|(?:setP|p)roguardFiles?|initWith)\b/u.test(
     maskGradleStrings(stripGradleComments(script)),
   );
 }
@@ -1178,22 +1185,38 @@ export function androidGradleConfiguresShrinking(script: string): boolean {
 /**
  * The scripts a Gradle script applies with `apply from:`, as written
  * (relative to the project directory). `undefined` when one is named any
- * other way than a string or `file("...")`, so it cannot be found from the
+ * other way than a string or `file("...")`, or is applied to anything but
+ * this project (`rootProject.apply from:`), so it cannot be found from the
  * text. Plugins (`apply plugin:`) are not scripts.
  */
 export function androidGradleAppliedScripts(script: string): readonly string[] | undefined {
   const clean = stripGradleComments(script);
   const masked = maskGradleStrings(clean);
   const scripts: string[] = [];
-  for (const keyword of masked.matchAll(/(?<![.\w])apply\b/gu)) {
-    const statement = clean.slice(keyword.index, keyword.index + 400);
-    if (/^apply\s*(?:\(\s*plugin\s*=|plugin\s*:|<)/u.test(statement)) {
+  for (const keyword of masked.matchAll(/\bapply\b/gu)) {
+    const after = keyword.index + keyword[0].length;
+    const form = masked.slice(after, after + 40);
+    const from = /^\s*(?:\(\s*from\s*[=:]|from\s*:)/u.test(form);
+    // What stands before it in its statement: `project.` in `project.apply from:`.
+    const receiver = /[^\n;{]*$/u.exec(masked.slice(Math.max(0, keyword.index - 200), keyword.index))
+      ?.[0].trim() ?? '';
+    if (receiver.endsWith('.') && !/^(?:project|this)\s*\.$/u.test(receiver)) {
+      // A script applied to something the reader does not follow is unknown;
+      // any other call is a scope function (`defaultConfig.apply { }`).
+      if (from) {
+        return undefined;
+      }
       continue;
     }
-    // The string must be the whole argument: `'a' + name` is computed.
+    // A plugin, or the `apply false` of a plugin declaration.
+    if (/^\s*(?:\(\s*plugin\s*[=:]|plugin\s*:|<|\(?\s*(?:true|false)\b)/u.test(form)) {
+      continue;
+    }
+    // The string must be the whole argument (`'a' + name` is computed), read to
+    // the end of its statement.
     const applied =
-      /^apply\s*(?:\(\s*from\s*=|from\s*:)\s*(?:file\s*\(\s*)?["']([^"'$\n]+)["'][ \t)]*(?:[\n;}]|$)/u
-        .exec(statement)?.[1];
+      /^\s*(?:\(\s*from\s*[=:]|from\s*:)\s*(?:file\s*\(\s*)?(["'])([^"'$\n]+)\1[ \t\r)]*(?:[\n;}]|$)/u
+        .exec(clean.slice(after))?.[2];
     if (applied === undefined) {
       return undefined;
     }
@@ -1244,10 +1267,15 @@ export function androidGradleKeepRuleFiles(
   const clean = stripGradleComments(appGradle);
   const masked = maskGradleStrings(clean);
   const files = new Map<string, AndroidKeepRulesFileName>();
-  for (const use of gradlePropertyUses(clean, masked, /\b(?:setP|p)roguardFiles?\b/gu)) {
+  const writes = /\b(?:(?:setP|p)roguardFiles?|initWith)\b/gu;
+  for (const use of gradlePropertyUses(clean, masked, writes)) {
     const target = androidGradleTarget(use.path);
     if (target === 'other') {
       continue;
+    }
+    // `initWith` copies another build type's rules files.
+    if (use.name === 'initWith') {
+      return undefined;
     }
     let from = use.end;
     while (masked[from] === ' ' || masked[from] === '\t') {
@@ -1537,9 +1565,43 @@ function gradleStatementEnd(masked: string, from: number): number {
 }
 
 /**
- * Whether R8 applies full mode strictly to keep rules: the value
- * `android/gradle.properties` sets for `android.r8.strictFullModeForKeepRules`,
- * otherwise AGP's default (on from AGP 9), read from the root build script's
+ * The lines of a properties file as `java.util.Properties` reads them: a line
+ * that ends with an odd number of backslashes goes on with the next one, less
+ * its leading whitespace. A comment line does not go on.
+ */
+function propertiesLogicalLines(source: string): readonly string[] {
+  const lines: string[] = [];
+  let open: string | undefined;
+  for (const natural of source.split(/\r\n|[\n\r]/u)) {
+    const line = open === undefined ? natural : open + natural.replace(/^[ \t\f]+/u, '');
+    const backslashes = /\\*$/u.exec(line)?.[0].length ?? 0;
+    if (backslashes % 2 === 1 && !/^[ \t\f]*[#!]/u.test(line)) {
+      open = line.slice(0, -1);
+    } else {
+      open = undefined;
+      lines.push(line);
+    }
+  }
+  if (open !== undefined) {
+    lines.push(open);
+  }
+  return lines;
+}
+
+/** The last value a properties file gives a key; a key ends at `=`, `:` or whitespace. */
+function propertiesValue(lines: readonly string[], key: string): string | undefined {
+  const entry = new RegExp(
+    `^[ \\t\\f]*${key.replaceAll('.', '\\.')}(?:[ \\t\\f]*[=:][ \\t\\f]*|[ \\t\\f]+)(\\S+)[ \\t\\f]*$`,
+    'u',
+  );
+  return lines.map((line) => entry.exec(line)?.[1]).filter((value) => value !== undefined).at(-1);
+}
+
+/**
+ * Whether R8 applies full mode strictly to keep rules. `android/gradle.properties`
+ * decides when it turns full mode off (`android.enableR8.fullMode=false`) or
+ * sets `android.r8.strictFullModeForKeepRules`; otherwise AGP's default does
+ * (on from AGP 9), read from the root build script's
  * `com.android.tools.build:gradle` classpath or `com.android.application`
  * plugin declaration. `undefined` when neither names a version, or when two
  * declarations disagree.
@@ -1548,10 +1610,12 @@ export function androidR8KeepRulesAreStrict(
   rootGradle: string,
   gradleProperties: string,
 ): boolean | undefined {
-  const explicit = [...gradleProperties.matchAll(
-    // A properties key ends at `=`, `:` or whitespace.
-    /^[ \t]*android\.r8\.strictFullModeForKeepRules(?:[ \t]*[=:][ \t]*|[ \t]+)(\S+)[ \t]*$/gmu,
-  )].at(-1)?.[1];
+  const properties = propertiesLogicalLines(gradleProperties);
+  // Compatibility mode keeps the no-argument constructor of every kept class.
+  if (propertiesValue(properties, 'android.enableR8.fullMode')?.toLowerCase() === 'false') {
+    return false;
+  }
+  const explicit = propertiesValue(properties, 'android.r8.strictFullModeForKeepRules');
   if (explicit !== undefined) {
     return explicit.toLowerCase() === 'true';
   }
@@ -1590,14 +1654,15 @@ export function androidWorkManagerKeepRulesAreRequired(input: {
 }
 
 /**
- * Production-build check for a shell that installs AdMob and minifies its
+ * Native-build check for a shell that installs AdMob and minifies its
  * release with strict keep rules (`androidWorkManagerKeepRules` explains the
  * failures). `proguardRules` is the content of the rules files the release
  * build type names (`androidGradleKeepRuleFiles`) with the files they
- * include, and `rulesFile` the first of them, for the message. The check
- * fails a production build, so it only speaks when it can read the shell: a
- * shell whose AGP version or rules files cannot be read (`proguardRules`
- * undefined) is left to the game.
+ * include, and `rulesFile` the first of them, for the message. It is a
+ * warning, not an error: the shell is read as text, so a Gradle script the
+ * reader misreads must not stop a release. It still only speaks when it can
+ * read the shell: a shell whose AGP version or rules files cannot be read
+ * (`proguardRules` undefined) is left to the game.
  */
 export function inspectAndroidWorkManagerKeepRules(input: {
   readonly usesAds: boolean;
@@ -1615,7 +1680,7 @@ export function inspectAndroidWorkManagerKeepRules(input: {
     return [];
   }
   return [{
-    level: 'error',
+    level: 'warning',
     message: 'The shell installs AdMob and minifies its release build, and R8 (strict keep '
       + 'rules, the AGP 9 default) removes constructors that WorkManager, a dependency of the '
       + 'Google Mobile Ads SDK, calls by reflection: '

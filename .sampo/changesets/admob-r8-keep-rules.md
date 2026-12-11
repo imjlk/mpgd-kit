@@ -1,5 +1,5 @@
 ---
-npm/@mpgd/cli: minor (Fixed)
+npm/@mpgd/cli: patch (Fixed)
 npm/@mpgd/adapter-capacitor: patch (Fixed)
 ---
 
@@ -10,4 +10,4 @@ A newly generated Capacitor shell no longer crashes at process start in a minifi
 -keep class * extends androidx.work.InputMerger { <init>(); }
 ```
 
-An existing shell is game-owned and is not rewritten: add the two rules by hand. A production build now fails while a shell that installs `@capacitor-community/admob` and minifies its release under AGP 9 has them in no rules file that the `release` build type names in `proguardFiles`. A shell that sets `android.r8.strictFullModeForKeepRules=false` in `android/gradle.properties` is not checked, and neither is one whose AGP version, `minifyEnabled` value or rules files cannot be read from its Gradle scripts. The adapter README and `docs/CAPACITOR_9_MIGRATION.md` describe the rules and both failures.
+An existing shell is game-owned and is not rewritten: add the two rules by hand. A native Android build now prints a warning while a shell that installs `@capacitor-community/admob` and minifies its release under AGP 9 has them in no rules file that the `release` build type names in `proguardFiles`; the warning does not stop the build. A shell that sets `android.r8.strictFullModeForKeepRules=false` or `android.enableR8.fullMode=false` in `android/gradle.properties` is not checked, and neither is one whose AGP version, `minifyEnabled` value or rules files cannot be read from its Gradle scripts. The adapter README and `docs/CAPACITOR_9_MIGRATION.md` describe the rules and both failures.
