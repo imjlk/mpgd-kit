@@ -1249,6 +1249,26 @@ try {
     ['ads -release.pro', 'ads @beta.pro'],
     'a quoted name may hold what would start a directive',
   );
+  // A quote left open, or an include without a name, cannot be resolved.
+  for (const unreadable of [
+    '-include "rules.pro\n-keep class a.B\n',
+    "-include 'rules.pro\n",
+    '@"rules.pro\n-keep class a.B\n',
+    '-include\n-keep class a.B\n',
+    '-include "ads.pro" extra\n',
+  ]) {
+    assert.equal(androidKeepRulesIncludes(unreadable), undefined, unreadable);
+  }
+  // A quote left open ends with its line: the rules below it are still read.
+  assert.deepEqual(
+    missingAndroidWorkManagerKeepRules(
+      `-printmapping "out/mapping.txt\n${androidWorkManagerKeepRules.join('\n')}\n`,
+    ),
+    [],
+  );
+  assert.deepEqual(androidKeepRulesIncludes('-printmapping "out/mapping.txt\n-include ads.pro\n'), [
+    'ads.pro',
+  ]);
   assert.deepEqual(
     missingAndroidWorkManagerKeepRules(
       `-include "ads -release.pro"\n${androidWorkManagerKeepRules.join('\n')}\n`,
@@ -1648,6 +1668,12 @@ try {
     writeFileSync(path.join(adShell, 'android/app/shared-rules.pro'), adRules);
     assert.deepEqual(keepRuleIssues(), [], 'rules in a file included with @');
     rmSync(path.join(adShell, 'android/app/shared-rules.pro'));
+    // An include whose quote is left open cannot be resolved: not read.
+    writeFileSync(
+      path.join(adShell, 'android/app/proguard-rules.pro'),
+      `${stockRules}-include "shared-rules.pro\n`,
+    );
+    assert.deepEqual(keepRuleIssues(), [], 'an include that cannot be read from the text');
     // -basedirectory moves the directory includes are relative to: not read.
     writeFileSync(
       path.join(adShell, 'android/app/proguard-rules.pro'),

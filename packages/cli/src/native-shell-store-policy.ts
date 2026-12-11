@@ -1046,7 +1046,8 @@ function proguardDirectives(rules: string): readonly string[] {
   for (let index = 0; index < active.length; index += 1) {
     const character = active[index] ?? '';
     if (quote !== '') {
-      if (character === quote) {
+      // A quoted name does not span lines: a quote left open ends with its line.
+      if (character === quote || character === '\n') {
         quote = '';
       }
     } else if (character === '"' || character === "'") {
@@ -1287,20 +1288,30 @@ export function androidGradleKeepRuleFiles(
  * Rules files a ProGuard rules source pulls in (`-include name`, or the
  * `@name` / `@ name` shorthand), as written. `undefined` when they cannot be resolved
  * from the text: `-basedirectory` moves the directory they are relative to,
- * or a name carries a `<system property>`.
+ * a name carries a `<system property>`, or a name cannot be read (a quote
+ * left open).
  */
 export function androidKeepRulesIncludes(rules: string): readonly string[] | undefined {
+  const named = String.raw`(?:"([^"\n]+)"|'([^'\n]+)'|([^\s"']+))$`;
+  const includeOption = new RegExp(`^-include\\s+${named}`, 'u');
+  const includeShorthand = new RegExp(`^@\\s*${named}`, 'u');
   const names: string[] = [];
   for (const directive of proguardDirectives(rules)) {
     if (/^-basedirectory\b/u.test(directive)) {
       return undefined;
     }
-    const include = /^(?:-include\s+|@\s*)(?:"([^"\n]+)"|'([^'\n]+)'|(\S+))$/u.exec(directive);
+    const option = /^-include\b/u.test(directive);
+    const include = (option ? includeOption : includeShorthand).exec(directive);
     const name = include?.[1] ?? include?.[2] ?? include?.[3];
-    if (name?.includes('<') === true) {
+    if (name === undefined) {
+      // An include whose name cannot be read: a quote left open, or no name.
+      // Any other `@` piece is the annotation of a class specification.
+      if (option || /^@\s*["']/u.test(directive)) {
+        return undefined;
+      }
+    } else if (name.includes('<')) {
       return undefined;
-    }
-    if (name !== undefined) {
+    } else {
       names.push(name);
     }
   }
