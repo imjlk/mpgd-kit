@@ -48,6 +48,14 @@ export class ReleaseProcessError extends Error {
 const defaultMaxOutputBytes = 256 * 1024;
 const sensitiveEnvironmentKey = /(?:^|_)(?:PASSWORD|TOKEN|SECRET|CREDENTIAL|PRIVATE_KEY|API_KEY)(?:_|$)|^GIT_CONFIG_VALUE_\d+$/iu;
 
+/** Values of credential-named environment variables, to redact from child output. */
+export function sensitiveEnvironmentValues(environment: NodeJS.ProcessEnv): string[] {
+  return Object.entries(environment)
+    .filter(([key]) => sensitiveEnvironmentKey.test(key))
+    .map(([, value]) => value ?? '')
+    .filter((value) => value.length > 0);
+}
+
 /** Execute a release step without streaming unredacted child output to logs. */
 export async function runReleaseProcess(input: ReleaseProcessInput): Promise<ReleaseProcessResult> {
   if (!Number.isSafeInteger(input.timeoutMs) || input.timeoutMs < 1) {
@@ -64,9 +72,7 @@ export async function runReleaseProcess(input: ReleaseProcessInput): Promise<Rel
   const secrets = [
     input.stdin ?? '',
     ...(input.secretValues ?? []),
-    ...Object.entries(environment)
-      .filter(([key]) => sensitiveEnvironmentKey.test(key))
-      .map(([, value]) => value ?? ''),
+    ...sensitiveEnvironmentValues(environment),
   ].filter((value) => value.length > 0);
   const launch = resolveReleaseCommand(input.command, input.args, environment);
 

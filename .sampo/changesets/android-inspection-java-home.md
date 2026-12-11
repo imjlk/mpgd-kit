@@ -1,0 +1,7 @@
+---
+npm/@mpgd/cli: patch (Fixed)
+---
+
+The Android signed-bundle inspections now run `jarsigner`, `keytool` and, for `MPGD_BUNDLETOOL_JAR`, `java` from `JAVA_HOME/bin` when `JAVA_HOME` is set and the tool is there, and look the tool up on `PATH` only otherwise. Before, the post-build inspection and the signer recheck ran bare names from `PATH`. A version-manager shim there could refuse to start in the temporary release checkout of `mpgd deploy run`: mise does for the game's untrusted `.mise.toml`. A correctly signed AAB then failed with "Android app bundle is not verifiably signed for upload", even though `JAVA_HOME` named a working JDK. A `PATH=$JAVA_HOME/bin:$PATH` prefix set outside `mise exec` did not help, because mise rebuilds `PATH`. The upload-signing preflight resolves `keytool` the same way, and now also falls back to `PATH` when `JAVA_HOME` has no `bin/keytool`.
+
+When an inspection tool exits nonzero or cannot start, the error now says so, naming the command it ran and its exit status, with the last lines of its output; password-, token- and secret-named environment values are redacted. Before, the post-build inspection reported a failed `jarsigner` as an unsigned bundle, and the signer recheck reported a generic release-process failure with up to 1 MiB of output. The unsigned, expired-certificate and signer-fingerprint checks are unchanged and still stop the release.

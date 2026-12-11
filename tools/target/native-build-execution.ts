@@ -200,6 +200,7 @@ export function executeAndroidBuild(
         ),
         ...(environment.MPGD_BUNDLETOOL_JAR === undefined
           ? {} : { bundletoolJar: environment.MPGD_BUNDLETOOL_JAR }),
+        environment,
       });
     }
   } else {

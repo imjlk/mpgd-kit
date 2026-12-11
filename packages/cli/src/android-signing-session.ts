@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { runReleaseProcess } from './deploy-process.js';
+import { resolveJdkTool } from './jdk-tools.js';
 
 export interface AndroidUploadSigningInput {
   readonly keystoreFile: string;
@@ -90,11 +91,7 @@ export async function prepareAndroidUploadSigningSession(
     }
     copyFileSync(source, temporaryKeystore);
     chmodSync(temporaryKeystore, 0o600);
-    const javaHome = environment.JAVA_HOME?.trim();
-    const keytoolExecutable = process.platform === 'win32' ? 'keytool.exe' : 'keytool';
-    const keytool = javaHome === undefined || javaHome === ''
-      ? keytoolExecutable
-      : path.join(javaHome, 'bin', keytoolExecutable);
+    const keytool = resolveJdkTool('keytool', environment);
     const listed = await runReleaseProcess({
       command: keytool,
       args: [

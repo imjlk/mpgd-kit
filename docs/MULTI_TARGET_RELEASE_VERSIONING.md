@@ -212,8 +212,11 @@ release signing from the build host, select `signed-archive`, and provide
 `MPGD_ANDROID_UPLOAD_CERT_SHA256` to the expected upload certificate's SHA-256
 fingerprint (64 hex digits, optional colons). The tool verifies the emitted AAB
 signature and signer, then reads its package ID, version code, and version name
-from the bundle manifest. An unsigned, rehearsal, or staging AAB is not a
-submission candidate.
+from the bundle manifest. It runs `jarsigner`, `keytool` and, for
+`MPGD_BUNDLETOOL_JAR`, `java` from `JAVA_HOME/bin` when present, ahead of
+any version-manager shim on `PATH`; see
+[JDK tools for the Android inspections](./NATIVE_DEPLOYMENT.md#jdk-tools-for-the-android-inspections).
+An unsigned, rehearsal, or staging AAB is not a submission candidate.
 Keep the keystore and passwords out of the repository and build logs.
 
 For iOS, select `signed-archive` or `store-export` and set
