@@ -858,9 +858,12 @@ describe('Capacitor AdMob rewarded provider', () => {
     expect(fake.prepare.mock.calls[0]?.[0]).toMatchObject({ npa: true });
   });
 
-  it('fails a show whose late SDK start does not finish in time, and frees the provider', async () => {
+  it('fails a show whose late SDK start does not finish in time, and starts the SDK again for the next', async () => {
     const fake = createSdk();
-    vi.mocked(fake.sdk.initialize).mockImplementationOnce(() => new Promise<void>(() => {}));
+    let answerLate = (): void => {};
+    vi.mocked(fake.sdk.initialize).mockImplementationOnce(
+      () => new Promise<void>((resolve) => { answerLate = resolve; }),
+    );
     const provider = createCapacitorAdMobRewardedProvider({
       sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1',
       audience: () => 'general', sdkStart: 'before-load',
@@ -878,6 +881,52 @@ describe('Capacitor AdMob rewarded provider', () => {
       expect(fake.prepare).not.toHaveBeenCalled();
       expect(fake.listenerCount()).toBe(0);
       expect((await provider.getAvailability()).rewardedAds).toBe('available');
+
+      // The call that never answered has left the queue: the next show calls the SDK again and loads.
+      const next = provider.bridge.request(bridgeRequest('ads.showRewarded', {
+        placementId: 'CONTINUE', idempotencyKey: 'operation-2',
+      }));
+      await settleShow(fake.emit);
+      expect(await next).toMatchObject({ ok: true, data: { status: 'completed' } });
+      expect(fake.sdk.initialize).toHaveBeenCalledTimes(2);
+      expect(fake.prepare).toHaveBeenCalledOnce();
+
+      // An answer from the call that was given up changes nothing, and the SDK is not started a third time.
+      answerLate();
+      const third = provider.bridge.request(bridgeRequest('ads.showRewarded', {
+        placementId: 'CONTINUE', idempotencyKey: 'operation-3',
+      }));
+      await settleShow(fake.emit);
+      expect(await third).toMatchObject({ ok: true, data: { status: 'completed' } });
+      expect(fake.sdk.initialize).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('gives up a late start that never answers without failing the default order of another provider', async () => {
+    const fake = createSdk();
+    vi.mocked(fake.sdk.initialize).mockImplementationOnce(() => new Promise<void>(() => {}));
+    const late = createCapacitorAdMobRewardedProvider({
+      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1',
+      audience: () => 'general', sdkStart: 'before-load',
+    });
+    const other = createCapacitorAdMobRewardedProvider({
+      sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1', audience: () => 'child',
+    });
+    await late.requestConsent();
+    vi.useFakeTimers();
+    try {
+      const result = showOnce(late, 'stalled-start');
+      await vi.advanceTimersByTimeAsync(1_000);
+      // The other provider's consent waits behind the start that will never answer.
+      const asking = other.requestConsent();
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(await result).toMatchObject({ outcome: 'failed', presentation: 'not-started' });
+      // Once that start is given up, the other provider's own configuration runs.
+      expect(await asking).toBe(true);
+      expect(fake.sdk.initialize).toHaveBeenLastCalledWith({
+        tagForChildDirectedTreatment: true, tagForUnderAgeOfConsent: false, maxAdContentRating: 'General',
+      });
+      expect((await other.getAvailability()).rewardedAds).toBe('available');
     } finally { vi.useRealTimers(); }
   });
 

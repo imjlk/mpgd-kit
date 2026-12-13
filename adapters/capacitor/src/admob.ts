@@ -79,7 +79,7 @@ export interface CreateCapacitorAdMobRewardedProviderInput {
    * load: the privacy message is asked first, and a player who never watches
    * an ad never starts the ad SDK. A start that fails, or does not finish in
    * the time a load is given, ends that show as `failed`, and the next show
-   * tries it again.
+   * calls the SDK's start again.
    */
   readonly sdkStart?: 'with-consent' | 'before-load';
   /** Must resolve to the same authenticated player ID used by GameServicesClient. */
@@ -270,7 +270,13 @@ export function createCapacitorAdMobRewardedProvider(
   // a changed audience is applied by initializing again. The calls run one
   // after another: two native calls in flight could finish in either order and
   // leave the SDK configured for the earlier audience.
-  const initialize = (audience: AdMobAudience | undefined): Promise<void> => {
+  /**
+   * Configures the SDK for `audience`, after the configurations queued before
+   * it. With `deadlineMs`, a native call that has not answered by then is given
+   * up: the configuration fails and leaves the queue, so the next one calls the
+   * SDK again instead of waiting behind a call that may never answer.
+   */
+  const initialize = (audience: AdMobAudience | undefined, deadlineMs?: number): Promise<void> => {
     const configuration = sdkConfiguration();
     const options = initializationFor(audience);
     const key = configurationKey(audience);
@@ -278,9 +284,10 @@ export function createCapacitorAdMobRewardedProvider(
       if (configuration.applied === key) {
         return;
       }
-      // A call that fails may still have changed the configuration.
+      // A call that fails, or is given up, may still have changed the configuration.
       configuration.applied = undefined;
-      await (options === undefined ? sdk.initialize() : sdk.initialize(options));
+      const started = options === undefined ? sdk.initialize() : sdk.initialize(options);
+      await (deadlineMs === undefined ? started : withTimeout(started, deadlineMs));
       configuration.applied = key;
     });
     configuration.queue = task;
@@ -508,8 +515,11 @@ export function createCapacitorAdMobRewardedProvider(
       if (startsBeforeLoad) {
         // The privacy message has allowed this request; the SDK starts, or is
         // configured again for this ad's audience, only now. The start is given
-        // as long as a load is, before the load's own deadline begins.
-        await withTimeout(initialize(audience), loadTimeoutMs);
+        // as long as a load is, before the load's own deadline begins: the
+        // native call by its own deadline, so that a call that never answers
+        // does not hold up the next show's start, and the wait as a whole,
+        // which also covers configurations another provider queued first.
+        await withTimeout(initialize(audience, loadTimeoutMs), loadTimeoutMs);
         // The answer may have changed, or another provider over the same SDK
         // may have begun configuring it, while that ran.
         if (!consentAnswered() || consentAudience !== audience || !configuredForConsent()) {
