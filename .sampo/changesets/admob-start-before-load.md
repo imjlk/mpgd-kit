@@ -1,0 +1,5 @@
+---
+npm/@mpgd/adapter-capacitor: minor (Added)
+---
+
+`createCapacitorAdMobRewardedProvider` accepts `sdkStart: 'before-load'`. With it `requestConsent()` only asks Google's privacy message, and Google Mobile Ads is started, or configured again for a different audience, right before an ad is requested, so a player who never watches an ad never starts the ad SDK. A start that fails ends that show as `failed` with no ad presented and is tried again by the next show; `showPrivacyOptions()` opens the message without starting the SDK. The default, `'with-consent'`, is unchanged: the SDK starts inside `requestConsent()`, before the privacy message is asked.

@@ -722,6 +722,17 @@ is `action-required` after the other configured it, until its own
 `maxAdContentRating` excludes ads rated above it for every audience, and a
 `'child'` audience is held to General whatever it says.
 
+By default `requestConsent()` starts Google Mobile Ads and applies the request
+configuration before it asks the privacy message. Pass
+`sdkStart: 'before-load'` to leave Mobile Ads alone until an ad is about to
+load. `requestConsent()` then only asks the privacy message, and the SDK is
+started, or configured again for a different audience, right before that ad
+is requested: a player who never watches an ad never starts it. A start that
+fails ends that show as `failed` with no ad presented, and the next show tries
+again. `showPrivacyOptions()` opens the message without starting the SDK.
+Providers that share one SDK and all start it this way do not wait on each
+other's configuration; each applies its own before its own load.
+
 `privacyOptionsRequired()` is true when the last consent answer says the game
 must keep the privacy message reachable: show a settings entry that calls
 `showPrivacyOptions()` then, and hide it otherwise.

@@ -72,6 +72,15 @@ export interface CreateCapacitorAdMobRewardedProviderInput {
   readonly audience?: () => AdMobAudience;
   /** Ads rated above this are excluded. A `child` audience is always held to General. */
   readonly maxAdContentRating?: MaxAdContentRating;
+  /**
+   * When Google Mobile Ads itself is started. `'with-consent'`, the default,
+   * starts and configures it inside `requestConsent()`, before the privacy
+   * message is asked. `'before-load'` leaves it alone until an ad is about to
+   * load: the privacy message is asked first, and a player who never watches
+   * an ad never starts the ad SDK. A start that fails ends that show as
+   * `failed`, and the next show tries it again.
+   */
+  readonly sdkStart?: 'with-consent' | 'before-load';
   /** Must resolve to the same authenticated player ID used by GameServicesClient. */
   readonly getPlayerId: () => Promise<string> | string;
   /** Test ads do not send Google SSV callbacks; server grants remain pending. */
@@ -207,6 +216,7 @@ export function createCapacitorAdMobRewardedProvider(
     throw new Error('AdMob rewarded provider requires at least one ad unit.');
   }
 
+  const startsBeforeLoad = input.sdkStart === 'before-load';
   let consentTask: Promise<boolean> | undefined;
   let canRequestAds = false;
   /** The audience `canRequestAds` was answered for. */
@@ -281,7 +291,9 @@ export function createCapacitorAdMobRewardedProvider(
       consentTask = (async () => {
         canRequestAds = false;
         const audience = readAudience();
-        await initialize(audience);
+        if (!startsBeforeLoad) {
+          await initialize(audience);
+        }
         let info = await (audience === undefined
           ? sdk.requestConsentInfo()
           : sdk.requestConsentInfo({ tagForUnderAgeOfConsent: audience !== 'general' }));
@@ -296,13 +308,19 @@ export function createCapacitorAdMobRewardedProvider(
     }
     return consentTask;
   };
+  /** Consent was answered, and for the audience the game names now. */
+  const consentAnswered = (): boolean => canRequestAds && readAudience() === consentAudience;
+  /** The SDK carries the configuration of the audience consent was answered for. */
+  const configuredForConsent = (): boolean =>
+    sdkConfiguration().applied === configurationKey(consentAudience);
   /**
    * Consent was answered for the audience the game names now, and the SDK is
    * still configured for that same audience: another provider over the same
-   * SDK may have configured it for its own since.
+   * SDK may have configured it for its own since. A provider that starts the
+   * SDK before each load configures it there instead, so only the answer counts.
    */
-  const consentReady = (): boolean => canRequestAds && readAudience() === consentAudience
-    && sdkConfiguration().applied === configurationKey(consentAudience);
+  const consentReady = (): boolean => consentAnswered()
+    && (startsBeforeLoad || configuredForConsent());
   // A caller may join a request that began for an earlier answer, or another
   // call may have configured the SDK meanwhile; ask once more for the current one.
   const requestConsent = async (): Promise<boolean> => {
@@ -486,6 +504,16 @@ export function createCapacitorAdMobRewardedProvider(
       if (!consentReady() || consentAudience !== audience) {
         return noStart('action-required', 'unavailable');
       }
+      if (startsBeforeLoad) {
+        // The privacy message has allowed this request; the SDK starts, or is
+        // configured again for this ad's audience, only now.
+        await withTimeout(initialize(audience), loadTimeoutMs);
+        // The answer may have changed, or another provider over the same SDK
+        // may have begun configuring it, while that ran.
+        if (!consentAnswered() || consentAudience !== audience || !configuredForConsent()) {
+          return noStart('action-required', 'unavailable');
+        }
+      }
       const preparation = sdk.prepareRewardVideoAd({
         adId,
         ...(input.isTesting === undefined ? {} : { isTesting: input.isTesting }),
@@ -660,7 +688,8 @@ export function createCapacitorAdMobRewardedProvider(
       await consentTask?.catch(() => undefined);
       canRequestAds = false;
       // The message needs a started SDK, not another configuration of one.
-      if (sdkConfiguration().applied === undefined) {
+      // A provider that starts the SDK before each load opens it without one.
+      if (!startsBeforeLoad && sdkConfiguration().applied === undefined) {
         await initialize(readAudience());
       }
       try {
