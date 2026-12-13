@@ -77,8 +77,9 @@ export interface CreateCapacitorAdMobRewardedProviderInput {
    * starts and configures it inside `requestConsent()`, before the privacy
    * message is asked. `'before-load'` leaves it alone until an ad is about to
    * load: the privacy message is asked first, and a player who never watches
-   * an ad never starts the ad SDK. A start that fails ends that show as
-   * `failed`, and the next show tries it again.
+   * an ad never starts the ad SDK. A start that fails, or does not finish in
+   * the time a load is given, ends that show as `failed`, and the next show
+   * tries it again.
    */
   readonly sdkStart?: 'with-consent' | 'before-load';
   /** Must resolve to the same authenticated player ID used by GameServicesClient. */
@@ -506,7 +507,8 @@ export function createCapacitorAdMobRewardedProvider(
       }
       if (startsBeforeLoad) {
         // The privacy message has allowed this request; the SDK starts, or is
-        // configured again for this ad's audience, only now.
+        // configured again for this ad's audience, only now. The start is given
+        // as long as a load is, before the load's own deadline begins.
         await withTimeout(initialize(audience), loadTimeoutMs);
         // The answer may have changed, or another provider over the same SDK
         // may have begun configuring it, while that ran.

@@ -728,8 +728,9 @@ configuration before it asks the privacy message. Pass
 load. `requestConsent()` then only asks the privacy message, and the SDK is
 started, or configured again for a different audience, right before that ad
 is requested: a player who never watches an ad never starts it. A start that
-fails ends that show as `failed` with no ad presented, and the next show tries
-again. `showPrivacyOptions()` opens the message without starting the SDK.
+fails, or does not finish in the time a load is given, ends that show as
+`failed` with no ad presented, and the next show tries again.
+`showPrivacyOptions()` opens the message without starting the SDK.
 Providers that share one SDK and all start it this way do not wait on each
 other's configuration; each applies its own before its own load.
 
