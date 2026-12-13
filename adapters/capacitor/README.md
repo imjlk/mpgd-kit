@@ -571,7 +571,8 @@ its `proguardFiles` carries them; the warning does not stop the build
 ([details](../../docs/CAPACITOR_9_MIGRATION.md#keep-rules-for-the-minified-release)).
 
 The rewarded provider supports every 8.x release from 8.1.0, and 9.x from
-9.0.0. From 8.3.2 the plugin rejects a rewarded show that ends without a
+9.0.0, except that `sdkStart: 'before-load'` needs 8.2.0 or newer on iOS
+([Audience and personalized ads](#audience-and-personalized-ads)). From 8.3.2 the plugin rejects a rewarded show that ends without a
 reward, or fails to present, just before it reports the dismissal or the
 failure; the provider waits briefly for that report, so an early close still
 reads as a closed show and a failure to present as a show that never started.
@@ -735,6 +736,12 @@ rather than waiting behind a call that may never answer.
 Providers that share one SDK and all start it this way need no
 `requestConsent()` between each other's ads: each applies its own
 configuration, in turn, right before its own load.
+
+On iOS `'before-load'` needs `@capacitor-community/admob` 8.2.0 or newer. An
+earlier plugin connects its privacy message to the app's view only inside
+`initialize()`, so without a started SDK `requestConsent()` and
+`showPrivacyOptions()` reject there where a message is due. Keep the default
+order with such a plugin. Android has no such limit.
 
 `privacyOptionsRequired()` is true when the last consent answer says the game
 must keep the privacy message reachable: show a settings entry that calls

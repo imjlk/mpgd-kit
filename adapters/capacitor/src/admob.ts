@@ -80,6 +80,11 @@ export interface CreateCapacitorAdMobRewardedProviderInput {
    * an ad never starts the ad SDK. A start that fails, or does not finish in
    * the time a load is given, ends that show as `failed`, and the next show
    * calls the SDK's start again.
+   *
+   * On iOS `'before-load'` needs `@capacitor-community/admob` 8.2.0 or newer.
+   * An earlier plugin can present the privacy message only after the SDK was
+   * started, so until then `requestConsent()` and `showPrivacyOptions()`
+   * reject where a message is due. Android has no such limit.
    */
   readonly sdkStart?: 'with-consent' | 'before-load';
   /** Must resolve to the same authenticated player ID used by GameServicesClient. */
