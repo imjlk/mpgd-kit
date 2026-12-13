@@ -732,8 +732,9 @@ fails, or does not finish in the time a load is given, ends that show as
 `failed` with no ad presented, and the next show calls the SDK's start again
 rather than waiting behind a call that may never answer.
 `showPrivacyOptions()` opens the message without starting the SDK.
-Providers that share one SDK and all start it this way do not wait on each
-other's configuration; each applies its own before its own load.
+Providers that share one SDK and all start it this way need no
+`requestConsent()` between each other's ads: each applies its own
+configuration, in turn, right before its own load.
 
 `privacyOptionsRequired()` is true when the last consent answer says the game
 must keep the privacy message reachable: show a settings entry that calls

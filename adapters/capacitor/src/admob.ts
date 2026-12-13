@@ -129,9 +129,15 @@ interface SdkConfiguration {
   queue: Promise<void>;
   /**
    * The options of the last configuration that finished. `undefined` before
-   * the first, while one is in flight, and after one failed.
+   * the first, while one is in flight, after one failed, and after a call
+   * that was given up answered late.
    */
   applied: string | undefined;
+  /**
+   * Answers from native calls that were given up. Each may have changed the
+   * configuration after a later call did, so what the SDK carries is unknown.
+   */
+  lateAnswers: number;
 }
 const sdkConfigurations = new WeakMap<object, SdkConfiguration>();
 type AdEventBody<T = AdPresentationEvent> = T extends AdPresentationEvent
@@ -258,7 +264,7 @@ export function createCapacitorAdMobRewardedProvider(
   const sdkConfiguration = (): SdkConfiguration => {
     let configuration = sdkConfigurations.get(sdk);
     if (configuration === undefined) {
-      configuration = { queue: Promise.resolve(), applied: undefined };
+      configuration = { queue: Promise.resolve(), applied: undefined, lateAnswers: 0 };
       sdkConfigurations.set(sdk, configuration);
     }
     return configuration;
@@ -275,6 +281,11 @@ export function createCapacitorAdMobRewardedProvider(
    * it. With `deadlineMs`, a native call that has not answered by then is given
    * up: the configuration fails and leaves the queue, so the next one calls the
    * SDK again instead of waiting behind a call that may never answer.
+   *
+   * A call that was given up is still in flight beside the ones that follow.
+   * When it answers, the SDK may carry its configuration instead of a later
+   * one, so nothing is taken as applied: a configuration that was running
+   * then finishes without marking the SDK, and the next one calls it again.
    */
   const initialize = (audience: AdMobAudience | undefined, deadlineMs?: number): Promise<void> => {
     const configuration = sdkConfiguration();
@@ -286,9 +297,29 @@ export function createCapacitorAdMobRewardedProvider(
       }
       // A call that fails, or is given up, may still have changed the configuration.
       configuration.applied = undefined;
+      const lateAnswers = configuration.lateAnswers;
       const started = options === undefined ? sdk.initialize() : sdk.initialize(options);
-      await (deadlineMs === undefined ? started : withTimeout(started, deadlineMs));
-      configuration.applied = key;
+      if (deadlineMs === undefined) {
+        await started;
+      } else {
+        let givenUp = false;
+        const answered = (): void => {
+          if (givenUp) {
+            configuration.lateAnswers += 1;
+            configuration.applied = undefined;
+          }
+        };
+        void started.then(answered, answered);
+        try {
+          await withTimeout(started, deadlineMs);
+        } catch (error) {
+          givenUp = error instanceof PreflightTimeoutError;
+          throw error;
+        }
+      }
+      if (configuration.lateAnswers === lateAnswers) {
+        configuration.applied = key;
+      }
     });
     configuration.queue = task;
     return task;
