@@ -1,5 +1,11 @@
 # @mpgd/game-services
 
+## 0.37.2 — 2026-12-14
+
+### Fixed
+
+- [52cf83c5](https://github.com/imjlk/mpgd-kit/commit/52cf83c5cef0a2adaab608dd8223d7aa101ea18c) Recalculate the remaining Android FCM TTL after OAuth token acquisition and refresh. Skip expired pushes on both Android and iOS before sending to Firebase. — Thanks @imjlk!
+
 ## 0.37.1 — 2026-12-09
 
 ### Changed
