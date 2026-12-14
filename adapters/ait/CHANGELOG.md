@@ -1,5 +1,11 @@
 # @mpgd/adapter-ait
 
+## 0.23.5 — 2026-12-14
+
+### Patch changes
+
+- Updated dependencies: @mpgd/game-runtime@0.10.9
+
 ## 0.23.4 — 2026-12-09
 
 ### Changed

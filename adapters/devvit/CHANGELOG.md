@@ -1,5 +1,11 @@
 # @mpgd/adapter-devvit
 
+## 0.15.8 — 2026-12-14
+
+### Patch changes
+
+- Updated dependencies: @mpgd/game-services@0.37.2
+
 ## 0.15.7 — 2026-12-09
 
 ### Changed

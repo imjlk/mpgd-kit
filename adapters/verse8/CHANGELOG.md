@@ -1,5 +1,11 @@
 # @mpgd/adapter-verse8
 
+## 0.7.28 — 2026-12-14
+
+### Patch changes
+
+- Updated dependencies: @mpgd/game-runtime@0.10.9, @mpgd/game-services@0.37.2
+
 ## 0.7.27 — 2026-12-09
 
 ### Changed
