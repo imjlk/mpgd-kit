@@ -441,7 +441,7 @@ export function createFcmDeliveryProvider(
         // message keeps its own code, so lateness is not read as a setup error).
         return { status: 'rejected', reason: 'configuration', providerCode: built.code };
       }
-      const body = JSON.stringify({ message: built.message });
+      const now = input.now ?? Date.now;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         let token: string;
         try {
@@ -459,6 +459,17 @@ export function createFcmDeliveryProvider(
               : defaultRetryAfterSeconds,
           };
         }
+        // OAuth and a 401 refresh can consume most of a short invitation's
+        // lifetime. Recompute Android's relative TTL immediately before each
+        // attempt. Never move the absolute APNs deadline or extend on clock skew.
+        const current = request.expiresAt === undefined ? built : buildFcmMessage({
+          ...request,
+          at: new Date(Math.max(Date.parse(request.at), now())).toISOString(),
+        });
+        if (current.status === 'invalid') {
+          return { status: 'rejected', reason: 'configuration', providerCode: current.code };
+        }
+        const body = JSON.stringify({ message: current.message });
         let response: Response;
         try {
           response = await fetcher(endpoint, {

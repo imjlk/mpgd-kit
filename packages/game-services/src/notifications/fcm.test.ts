@@ -698,6 +698,37 @@ const request: NotificationRemoteDeliveryRequest = {
   );
 }
 
+// Mobile invitations expire on the same absolute deadline, even while OAuth refreshes.
+{
+  let clock = Date.parse(request.at);
+  const deadline = clock + 10_000;
+  let sends = 0;
+  const provider = createFcmDeliveryProvider({
+    serviceAccount,
+    now: () => clock,
+    tokens: {
+      async get() {
+        clock += 5_000;
+        return 'test';
+      },
+      invalidate() {},
+    },
+    async fetch(_url, init) {
+      sends += 1;
+      const { message } = JSON.parse(String(init.body));
+      assert.equal(message.android.ttl, '5s');
+      assert.equal(message.apns.headers['apns-expiration'], String(deadline / 1000));
+      return Response.json({ error: { status: 'UNAUTHENTICATED' } }, { status: 401 });
+    },
+  });
+  const expiring = { ...request, expiresAt: new Date(deadline).toISOString() };
+  const expired = { status: 'rejected', reason: 'configuration', providerCode: 'MESSAGE_EXPIRED' };
+  assert.deepEqual(await provider.send(expiring), expired);
+  assert.equal(sends, 1);
+  assert.deepEqual(await provider.send(expiring), expired);
+  assert.equal(sends, 1);
+}
+
 // Lateness keeps its own code; FCM's codes are sanitized; a token outage is not asked once per send.
 {
   const now = () => Date.parse('2026-10-19T03:00:00Z');
