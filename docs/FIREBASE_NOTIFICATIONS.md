@@ -286,3 +286,21 @@ half (`pnpm notifications:live`).
   forwarder to an iOS project it generates. An older shell gets the step
   printed, and its production build fails until the forwarder is copied
   over.
+
+## Time-sensitive invitations on both platforms
+
+Use a single service topic with both mobile mappings and the same root-relative
+route. Register only the targets configured for this environment. Keep a
+separate opt-in for each optional topic, even when the OS has already allowed
+notifications. Invalidate the installation binding on account change.
+
+Pass an absolute RFC 3339 `expiresAt` to the FCM delivery provider for a
+short-lived invitation. Preserve any earlier policy deadline. The provider
+recalculates Android's remaining TTL after acquiring a token and again on a
+401 retry. The APNs expiration stays fixed. Less than one second remaining
+returns `MESSAGE_EXPIRED` without posting the message.
+
+Subscribe to opens once, including cold starts. Match the topic and route
+against your catalog and ask the game server to resume the signed-in player's
+seat. A tap can outlive a displayed notification. Fall back to the lobby for
+an expired seat and never start another search automatically.
