@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -55,6 +55,52 @@ await test('kit-owned links are not reported', () => {
   try {
     assert.deepEqual(findForeignKitDependencyLinks(kit), []);
     assert.equal(describeForeignKitDependencyLinks(kit), undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+await test('only accept a declared global store for projects in the selected pnpm installation', () => {
+  const { root, kit, game, nodeModules } = fixture();
+  try {
+    const store = join(root, 'store', 'v11');
+    const links = join(store, 'links');
+    const modules = join(kit, 'node_modules');
+    const global = join(links, '@scope', 'dep', '1.2.3', 'hash', 'node_modules', '@scope', 'dep');
+    mkdirSync(global, { recursive: true });
+    symlinkSync(global, join(nodeModules, '@scope/dep'), 'junction');
+    const metadata = join(modules, '.modules.yaml');
+    const state = join(modules, '.pnpm-workspace-state-v1.json');
+    const project = join(kit, 'adapters/devvit');
+    const settings = { enableGlobalVirtualStore: true };
+    const projects = { [project]: { name: '@test/devvit' } };
+    writeFileSync(
+      metadata,
+      JSON.stringify({ storeDir: store, virtualStoreDir: relative(modules, links) }),
+    );
+    assert.equal(findForeignKitDependencyLinks(kit).length, 1);
+    writeFileSync(state, JSON.stringify({ settings, projects }));
+    assert.deepEqual(findForeignKitDependencyLinks(kit), []);
+    assert.equal(findForeignKitDependencyLinks(kit, game).length, 2);
+    writeFileSync(state, JSON.stringify({ settings, projects: {} }));
+    assert.equal(findForeignKitDependencyLinks(kit).length, 1);
+    writeFileSync(
+      state,
+      JSON.stringify({ settings: { enableGlobalVirtualStore: false }, projects }),
+    );
+    assert.equal(findForeignKitDependencyLinks(kit).length, 1);
+    writeFileSync(state, JSON.stringify({ settings, projects }));
+    writeFileSync(metadata, JSON.stringify({ storeDir: game, virtualStoreDir: links }));
+    assert.equal(findForeignKitDependencyLinks(kit).length, 1);
+    writeFileSync(metadata, 'invalid metadata');
+    assert.equal(findForeignKitDependencyLinks(kit).length, 1);
+    writeFileSync(metadata, JSON.stringify({ storeDir: store, virtualStoreDir: links }));
+    const other = join(store, 'links-backup', 'node_modules', 'other');
+    mkdirSync(other, { recursive: true });
+    symlinkSync(other, join(nodeModules, 'other'), 'junction');
+    assert.equal(findForeignKitDependencyLinks(kit).length, 1);
+    rmSync(global, { recursive: true, force: true });
+    assert.equal(findForeignKitDependencyLinks(kit).length, 2);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

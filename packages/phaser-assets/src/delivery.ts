@@ -549,6 +549,9 @@ const fail = (
   throw new PhaserPackDeliveryError(code, message, details);
 };
 
+const archiveFor = (pack: PhaserPackDeliveryPack) =>
+  pack.archive ?? fail('config', `Missing ZIP metadata for pack ${pack.packId}`);
+
 /** The Blob constructor copies exactly the view's span by spec, so staged
  * bytes need no extra pre-copy; the cast carries the ArrayBufferLike
  * typing of Node's DOM lib. */
@@ -903,7 +906,7 @@ const planPackPreparation = (
   const expandedPerMissingPack: number[] = [];
   for (const pack of closure) {
     if (pack.delivery === 'zip') {
-      const archive = pack.archive!;
+      const archive = archiveFor(pack);
       coldArtifacts.push({
         packId: pack.packId,
         revision: pack.revision,
@@ -980,7 +983,7 @@ const loaderAsset = (
   // The validated snapshot guarantees the role pairing per asset kind.
   const fileFor = (role: 'texture' | 'atlas' | 'audio') => asset.files.find(
     (candidate) => candidate.role === role,
-  )!;
+  ) ?? fail('config', `Missing ${role} file for ${asset.assetKey}`);
   if (asset.kind === 'audio') {
     const audio = fileFor('audio');
     return {
@@ -1005,7 +1008,7 @@ const loaderAsset = (
     };
   }
   if (asset.kind === 'spritesheet') {
-    const config = asset.frameConfig!;
+    const config = asset.frameConfig ?? fail('config', `Missing frame config for ${asset.assetKey}`);
     return {
       kind: 'spritesheet',
       key: asset.assetKey,
@@ -1033,16 +1036,16 @@ const loaderAsset = (
 
 /** Expected description handed to the #191 decoder: entries in manifest
  * order, which is the deterministic writer's archive order. */
-const expectedFor = (pack: PhaserPackDeliveryPack): ArchiveWorkerExpected => ({
+const expectedFor = (pack: PhaserPackDeliveryPack, archive: ArchiveWorkerExpected['archive']): ArchiveWorkerExpected => ({
   formatVersion: PHASER_PACK_DELIVERY_VERSION,
   archive: {
-    bytes: pack.archive!.bytes,
-    sha256: pack.archive!.sha256,
+    bytes: archive.bytes,
+    sha256: archive.sha256,
   },
   entries: pack.assets.flatMap((asset) =>
     asset.files.map((file) => ({
       path: file.path,
-      method: file.method!,
+      method: file.method ?? fail('config', `Missing ZIP method for ${file.path}`),
       bytes: file.bytes,
       sha256: file.sha256,
     })),
@@ -1217,7 +1220,12 @@ export function createPhaserPackDelivery(
   // The decoder closure is created lazily: a files-only delivery never
   // touches the ZIP machinery at all.
   let decoder: ReturnType<typeof createBoundedZipDecoder> | undefined;
-  const decoderFor = () => decoder ??= createBoundedZipDecoder({ createWorker: createWorker! });
+  const decoderFor = () => {
+    if (!createWorker) {
+      return fail('config', 'ZIP delivery requires a worker factory');
+    }
+    return decoder ??= createBoundedZipDecoder({ createWorker });
+  };
   const shutdown = new AbortController();
 
   const assertLive = (): void => {
@@ -1267,7 +1275,7 @@ export function createPhaserPackDelivery(
     signal: AbortSignal,
     tracker?: OperationTracker,
   ): Promise<StagedPack> => {
-    const archive = pack.archive!;
+    const archive = archiveFor(pack);
     const packContext = { packId: pack.packId, revision: pack.revision };
     const emit = (
       phase: 'downloading' | 'decoding-and-verifying',
@@ -1337,7 +1345,7 @@ export function createPhaserPackDelivery(
     // The archive digest is verified once, inside the #191 decoder, against
     // the same manifest value; a client-side pre-hash would only double the
     // hashing cost and the prepare-deadline budget consumption.
-    const expected = expectedFor(pack);
+    const expected = expectedFor(pack, archive);
     // The path bound is pack-local: only this job's ZIP entry names feed
     // it, so an unrelated files pack's long path cannot loosen the cutoff
     // for zip decodes. A loop keeps untrusted data out of spread limits.
@@ -1416,14 +1424,15 @@ export function createPhaserPackDelivery(
         if (signal.aborted) {
           throw abortCategory(signal.reason, `preparation for ${pack.packId}`);
         }
-        if (!mediaByPath.has(entry.path)) {
-          fail(
+        const mediaType = mediaByPath.get(entry.path);
+        if (mediaType === undefined) {
+          return fail(
             'integrity',
             `Delivery archive ${pack.packId} delivered an unlisted entry: ${entry.path}`,
             { stage: 'decoding-and-verifying', ...packContext },
           );
         }
-        files.set(entry.path, { bytes: entry.bytes, mediaType: mediaByPath.get(entry.path)! });
+        files.set(entry.path, { bytes: entry.bytes, mediaType });
         verifiedEntryBytes += entry.bytes.byteLength;
         emit('decoding-and-verifying', {
           entriesVerified: files.size,
@@ -1707,7 +1716,8 @@ export function createPhaserPackDelivery(
                     : { progress: { bodyBytes: bytes.byteLength, expectedBodyBytes: declared } }),
                 });
               }
-              const commitCache = fileRead.commit === undefined
+              const commit = fileRead.commit;
+              const commitCache = commit === undefined
                 ? undefined
                 : async (): Promise<void> => {
                   if (released || commitStarted) {
@@ -1715,7 +1725,7 @@ export function createPhaserPackDelivery(
                   }
                   commitStarted = true;
                   try {
-                    await fileRead.commit!(true, { transferOwnership: true });
+                    await commit.call(fileRead, true, { transferOwnership: true });
                   } catch (error) {
                     if (commitBridge.signal.aborted) {
                       throw abortCategory(

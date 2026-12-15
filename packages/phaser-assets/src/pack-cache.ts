@@ -156,11 +156,14 @@ const abortReason = (signal: AbortSignal): unknown => signal.reason
 const arrayBufferByteLength = Object.getOwnPropertyDescriptor(
   ArrayBuffer.prototype,
   'byteLength',
-)!.get!;
+)?.get;
 
 /** Accept ArrayBuffers supplied by another same-origin realm. */
 const isArrayBuffer = (value: unknown): value is ArrayBuffer => {
   try {
+    if (!arrayBufferByteLength) {
+      return false;
+    }
     arrayBufferByteLength.call(value);
     return true;
   } catch {
@@ -452,7 +455,10 @@ export async function readPhaserPackArtifact(
     return result.bytes;
   }
   // commit is only defined when both cache options and integrity were present.
-  const key = createPhaserPackCacheKey(options.persistentCache!.namespace, options.integrity!);
+  if (!options.persistentCache || !options.integrity) {
+    throw new Error('Asset cache commit requires a cache and file integrity');
+  }
+  const key = createPhaserPackCacheKey(options.persistentCache.namespace, options.integrity);
   await assertVerifiedArtifact(result.bytes, key, options.signal);
   await result.commit(true);
   return result.bytes;

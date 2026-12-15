@@ -57,14 +57,14 @@ const MIN_DECODE_STEP_BYTES = 64;
 const BREATHE_INPUT_BYTES = 256 * 1024;
 const CRC_CHUNK_BYTES = 1024 * 1024;
 const STORE_COPY_CHUNK_BYTES = 4 * 1024 * 1024;
-const crcTable: readonly number[] = (() => {
-  const table = new Array<number>(256);
+const crcTable = (() => {
+  const table = new DataView(new ArrayBuffer(256 * 4));
   for (let index = 0; index < 256; index++) {
     let value = index;
     for (let bit = 0; bit < 8; bit++) {
       value = (value & 1) !== 0 ? (0xedb88320 ^ (value >>> 1)) : value >>> 1;
     }
-    table[index] = value >>> 0;
+    table.setUint32(index * 4, value >>> 0);
   }
   return table;
 })();
@@ -74,12 +74,13 @@ const crc32Of = async (
   deadlineAt: number,
   control: Required<Pick<ZipDecodeControl, 'shouldStop'>>,
 ): Promise<number> => {
+  const bytes = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let crc = 0xffffffff;
   for (let offset = 0; offset < data.length; offset += CRC_CHUNK_BYTES) {
     const end = Math.min(data.length, offset + CRC_CHUNK_BYTES);
     for (let index = offset; index < end; index++) {
-      const byte = data[index]!;
-      crc = crcTable[(crc ^ byte) & 0xff]! ^ (crc >>> 8);
+      const byte = bytes.getUint8(index);
+      crc = crcTable.getUint32(((crc ^ byte) & 0xff) * 4) ^ (crc >>> 8);
     }
     assertControl(control, clock, deadlineAt);
     if (end < data.length) {
@@ -93,10 +94,13 @@ const crc32Of = async (
 const reader = (data: Uint8Array): {
   readonly u16: (offset: number) => number;
   readonly u32: (offset: number) => number;
-} => ({
-  u16: (offset) => data[offset]! | (data[offset + 1]! << 8),
-  u32: (offset) => (data[offset]! | (data[offset + 1]! << 8) | (data[offset + 2]! << 16) | (data[offset + 3]! << 24)) >>> 0,
-});
+} => {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  return {
+    u16: (offset) => view.getUint16(offset, true),
+    u32: (offset) => view.getUint32(offset, true),
+  };
+};
 const utf8 = (data: Uint8Array, start: number, end: number): string => {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(data.subarray(start, end));
@@ -283,7 +287,7 @@ function parseZipV1Structure(archive: Uint8Array, expected: ExpectedZipArchive, 
       || localNameLength !== nameLength
       || !archive
         .subarray(localOffset + 30, localOffset + 30 + localNameLength)
-        .every((byte, index) => byte === archive[cursor + 46 + index]!)
+        .every((byte, index) => byte === archive[cursor + 46 + index])
     ) {
       fail('invalid-structure', `ZIP local header contradicts the central directory: ${name}`);
     }
@@ -315,9 +319,11 @@ function parseZipV1Structure(archive: Uint8Array, expected: ExpectedZipArchive, 
   if (dataLimit !== centralDirectoryOffset) {
     fail('invalid-structure', 'ZIP entries leave unreferenced bytes before the central directory');
   }
-  for (let index = 0; index < planned.length; index++) {
-    const entry = planned[index]!;
-    const expectedEntry = expected.entries[index]!;
+  for (const [index, entry] of planned.entries()) {
+    const expectedEntry = expected.entries[index];
+    if (!expectedEntry) {
+      throw new ZipDecodeError('entry-mismatch', `Missing expected ZIP entry ${index}`);
+    }
     if (
       entry.path !== expectedEntry.path
       || entry.method !== expectedEntry.method
@@ -448,15 +454,17 @@ async function inflateBounded(
       `ZIP entry ${entry.path} carries ${trailing} bytes after its DEFLATE stream`,
     );
   }
-  return chunks.length === 1 ? chunks[0]! : (() => {
-    const joined = new Uint8Array(produced);
-    let position = 0;
-    for (const chunk of chunks) {
-      joined.set(chunk, position);
-      position += chunk.length;
-    }
-    return joined;
-  })();
+  const first = chunks[0];
+  if (chunks.length === 1 && first) {
+    return first;
+  }
+  const joined = new Uint8Array(produced);
+  let position = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, position);
+    position += chunk.length;
+  }
+  return joined;
 }
 
 /** Copy one STORE entry in bounded chunks. A single typed-array copy of a
@@ -561,7 +569,11 @@ export async function* decodeZipV1Entries(
   for (let index = 0; index < entryTotal; index++) {
     // Copy each entry so callers cannot mutate the verification basis
     // across the asynchronous digest.
-    manifestEntries.push({ ...sourceEntries[index]! });
+    const source = sourceEntries[index];
+    if (!source) {
+      throw new ZipDecodeError('entry-mismatch', `Missing expected ZIP entry ${index}`);
+    }
+    manifestEntries.push({ ...source });
     assertControl(wrappedControl, clock, deadlineAt);
   }
   const manifest = {
@@ -676,8 +688,8 @@ export async function* decodeZipV1Entries(
     assertControl(wrappedControl, clock, deadlineAt);
     const entryDigest = await digestOf(bytes);
     assertControl(wrappedControl, clock, deadlineAt);
-    const expectedEntry = manifest.entries[delivered - 1]!;
-    if (entryDigest !== expectedEntry.sha256) {
+    const expectedEntry = manifest.entries[delivered - 1];
+    if (entryDigest !== expectedEntry?.sha256) {
       throw new ZipDecodeError(
         'integrity',
         `ZIP entry ${entry.path} digest does not match the manifest`,

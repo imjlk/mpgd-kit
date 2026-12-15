@@ -12,8 +12,8 @@ export function createPackBudget(limit: number): {
   }[] = [];
   const drain = (): void => {
     while (queue.length) {
-      const next = queue[0]!;
-      if (used + next.weight > limit) {
+      const next = queue[0];
+      if (!next || used + next.weight > limit) {
         return;
       }
       queue.shift();

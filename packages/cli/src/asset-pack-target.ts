@@ -154,11 +154,17 @@ export async function stageAssetPackTarget(options: {
   const policyBytes = Buffer.from(JSON.stringify(runtimePolicy, null, 2) + '\n');
   const objects = new Map<string, AssetPackTargetReport['objects'][number]>();
   for (const pack of manifest.packs) {
-    const files: readonly Pick<PhaserPackDeliveryFile, 'path' | 'bytes' | 'sha256'>[] = pack.delivery === 'zip'
-      ? [pack.archive!]
+    const location = locations[pack.packId];
+    if (location === undefined) {
+      throw new Error(`Missing location for asset pack ${pack.packId}`);
+    }
+    if ((pack.delivery === 'zip') !== (pack.archive !== undefined)) {
+      throw new Error(`Invalid archive for asset pack ${pack.packId}`);
+    }
+    const files: readonly Pick<PhaserPackDeliveryFile, 'path' | 'bytes' | 'sha256'>[] = pack.archive
+      ? [pack.archive]
       : pack.assets.flatMap((asset) => asset.files);
     for (const file of files) {
-      const location = locations[pack.packId]!;
       objects.set(`${location}:${file.path}`, {
         path: file.path,
         bytes: file.bytes,
@@ -286,7 +292,10 @@ export async function assertAssetPackTargetArtifact(
   let namespaceBytes = 0;
   const pending = [root];
   while (pending.length) {
-    const directory = pending.pop()!;
+    const directory = pending.pop();
+    if (directory === undefined) {
+      break;
+    }
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
       if (++count > 100_000 || entry.isSymbolicLink()) {

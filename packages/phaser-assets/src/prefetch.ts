@@ -102,7 +102,10 @@ export function createPhaserPackPrefetcher(loader: PhaserAssetPackLoader, option
     if (disposed || !idle || foreground > 0 || running || queue.length === 0) {
       return;
     }
-    const job = ordered()[0]!;
+    const [job] = ordered();
+    if (!job) {
+      return;
+    }
     queue.splice(queue.indexOf(job), 1);
     running = job;
     void (async () => {
@@ -127,7 +130,11 @@ export function createPhaserPackPrefetcher(loader: PhaserAssetPackLoader, option
             warm.set(job.id, { lease, resources });
             lease = undefined;
             while (warm.size > maxWarm || retainedBytes() > maxBytes) {
-              evict(warm.keys().next().value!);
+              const oldest = warm.keys().next();
+              if (oldest.done) {
+                break;
+              }
+              evict(oldest.value);
             }
             outcome = { status: 'warmed' };
           }
@@ -149,9 +156,10 @@ export function createPhaserPackPrefetcher(loader: PhaserAssetPackLoader, option
     }
     const index = queue.findIndex((job) => job.id === id);
     if (index !== -1) {
-      const [job] = queue.splice(index, 1);
-      job!.controller.abort();
-      job!.resolve({ status: 'cancelled' });
+      for (const job of queue.splice(index, 1)) {
+        job.controller.abort();
+        job.resolve({ status: 'cancelled' });
+      }
     }
     evict(id);
   };

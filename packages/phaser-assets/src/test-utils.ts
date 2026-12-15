@@ -24,21 +24,21 @@ export interface ZipV1Fixture {
     readonly data: Uint8Array;
   }[];
 }
-const crcTable: readonly number[] = (() => {
-  const table = new Array<number>(256);
+const crcTable = (() => {
+  const table = new DataView(new ArrayBuffer(256 * 4));
   for (let index = 0; index < 256; index++) {
     let value = index;
     for (let bit = 0; bit < 8; bit++) {
       value = (value & 1) !== 0 ? (0xedb88320 ^ (value >>> 1)) : value >>> 1;
     }
-    table[index] = value >>> 0;
+    table.setUint32(index * 4, value >>> 0);
   }
   return table;
 })();
 const crc32Of = (data: Uint8Array): number => {
   let crc = 0xffffffff;
   for (const byte of data) {
-    crc = crcTable[(crc ^ byte) & 0xff]! ^ (crc >>> 8);
+    crc = crcTable.getUint32(((crc ^ byte) & 0xff) * 4) ^ (crc >>> 8);
   }
   return (crc ^ 0xffffffff) >>> 0;
 };

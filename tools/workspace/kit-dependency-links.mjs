@@ -1,6 +1,6 @@
 // @ts-check
-import { existsSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /** @typedef {{ link: string; target: string; installRoot: string; broken?: boolean }} KitDependencyLink */
 
@@ -22,6 +22,29 @@ export const kitRelinkCommand = 'pnpm workspace:relink';
 function isInside(root, path) {
   const rel = relative(root, path);
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+// pnpm 11 writes JSON in .modules.yaml. The repair bootstrap cannot rely on
+// installed parsers or the calling game's environment. Only accept a GVS for
+// projects recorded by the chosen installation and its exact store/links root.
+/** @param {string} owner */
+function installedGlobalStore(owner) {
+  const modules = join(owner, 'node_modules');
+  try {
+    const state = JSON.parse(readFileSync(join(modules, '.pnpm-workspace-state-v1.json'), 'utf8'));
+    if (state?.settings?.enableGlobalVirtualStore !== true || !state.projects) {
+      return;
+    }
+    const metadata = JSON.parse(readFileSync(join(modules, '.modules.yaml'), 'utf8'));
+    const links = resolve(modules, metadata.virtualStoreDir);
+    if (relative(join(metadata.storeDir, 'links'), links) !== '') {
+      return;
+    }
+    return { links: realpathSync.native(links), projects: new Set(Object.keys(state.projects)) };
+  } catch {
+    // Missing or incomplete pnpm state must not suppress a foreign-link warning.
+    return;
+  }
 }
 
 // Only the install root itself owns its store. A nested game can have a
@@ -78,8 +101,10 @@ function linkEntries(nodeModules) {
  * @param {string} kitRoot
  * @returns {KitDependencyLink[]}
  */
-export function findKitDependencyLinks(kitRoot) {
+export function findKitDependencyLinks(kitRoot, owner = kitRoot) {
   const root = realpathSync.native(kitRoot);
+  const selected = realpathSync.native(owner);
+  const global = installedGlobalStore(selected);
   /** @type {KitDependencyLink[]} */
   const links = [];
   for (const group of kitPackageGlobs) {
@@ -92,6 +117,7 @@ export function findKitDependencyLinks(kitRoot) {
       if (!pkg.isDirectory() || !existsSync(nodeModules)) {
         continue;
       }
+      const shared = global?.projects.has(dirname(nodeModules)) ? global.links : undefined;
       for (const link of linkEntries(nodeModules)) {
         let target;
         try {
@@ -110,9 +136,13 @@ export function findKitDependencyLinks(kitRoot) {
         // whether it sits under the kit: a game nested in the kit (for example
         // examples/my-game) has its own node_modules inside the checkout.
         const marker = `${sep}node_modules${sep}`;
-        const installRoot = target.includes(marker)
-          ? target.slice(0, target.indexOf(marker))
-          : target;
+        const fromGlobalStore = shared && isInside(shared, target)
+          && target.endsWith(marker + relative(nodeModules, link));
+        const installRoot = fromGlobalStore
+          ? selected
+          : target.includes(marker)
+            ? target.slice(0, target.indexOf(marker))
+            : target;
         if (!target.includes(marker) && isInside(root, target)) {
           continue;
         }
@@ -126,9 +156,9 @@ export function findKitDependencyLinks(kitRoot) {
 /** Kit-only checks compare all dependency stores against the Kit install.
  * @param {string} kitRoot
  */
-export function findForeignKitDependencyLinks(kitRoot) {
-  const owner = realpathSync.native(kitRoot);
-  return findKitDependencyLinks(kitRoot).filter(
+export function findForeignKitDependencyLinks(kitRoot, installRoot = kitRoot) {
+  const owner = realpathSync.native(installRoot);
+  return findKitDependencyLinks(kitRoot, owner).filter(
     (entry) => !isKitDependencyLinkOwnedBy(entry, owner),
   );
 }
