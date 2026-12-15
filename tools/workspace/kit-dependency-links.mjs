@@ -1,5 +1,6 @@
 // @ts-check
 import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /** @typedef {{ link: string; target: string; installRoot: string; broken?: boolean }} KitDependencyLink */
@@ -24,9 +25,9 @@ function isInside(root, path) {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
-// pnpm 11 writes JSON in .modules.yaml. The repair bootstrap cannot rely on
-// installed parsers or the calling game's environment. Only accept a GVS for
-// projects recorded by the chosen installation and its exact store/links root.
+// pnpm 11 writes JSON in .modules.yaml. The store is shared across workspaces:
+// only the installed lockfile identifies each importer's version and peer graph.
+// Load pnpm's hash implementation lazily so repair still starts without deps.
 /** @param {string} owner */
 function installedGlobalStore(owner) {
   const modules = join(owner, 'node_modules');
@@ -40,7 +41,58 @@ function installedGlobalStore(owner) {
     if (relative(join(metadata.storeDir, 'links'), links) !== '') {
       return;
     }
-    return { links: realpathSync.native(links), projects: new Set(Object.keys(state.projects)) };
+    const require = createRequire(import.meta.url);
+    /** @type {typeof import('@pnpm/deps.graph-hasher')} */
+    const hasher = require('@pnpm/deps.graph-hasher');
+    /** @type {typeof import('@pnpm/building.policy')} */
+    const { createAllowBuildFunction } = require('@pnpm/building.policy');
+    /** @type {typeof import('@pnpm/deps.path')} */
+    const { refToRelative } = require('@pnpm/deps.path');
+    /** @type {typeof import('@pnpm/lockfile.fs')} */
+    const { convertToLockfileObject, getLockfileImporterId } = require('@pnpm/lockfile.fs');
+    /** @type {typeof import('yaml')} */
+    const { parse } = require('yaml');
+    const lock = convertToLockfileObject(
+      parse(readFileSync(join(modules, '.pnpm/lock.yaml'), 'utf8')),
+    );
+    const architectures = state.settings.supportedArchitectures;
+    const graph = hasher.lockfileToDepGraph(lock, architectures, owner);
+    const store = realpathSync.native(links);
+    /** @type {Map<string, string>} */
+    const targets = new Map();
+    const allowBuild = createAllowBuildFunction({ allowBuilds: metadata.allowBuilds ?? {} });
+    for (const { hash, pkgMeta } of hasher.iterateHashedGraphNodes(
+      graph,
+      hasher.iteratePkgMeta(lock, graph),
+      {
+        ...(allowBuild && { allowBuild }),
+        supportedArchitectures: architectures,
+        lockfileDir: owner,
+      },
+    )) {
+      targets.set(pkgMeta.depPath, join(store, hash, 'node_modules', pkgMeta.name));
+    }
+    /** @type {Map<string, string>} */
+    const expected = new Map();
+    for (const project of Object.keys(state.projects)) {
+      const importer = lock.importers[getLockfileImporterId(owner, project)];
+      if (!importer) {
+        continue;
+      }
+      const deps = {
+        ...importer.devDependencies,
+        ...importer.dependencies,
+        ...importer.optionalDependencies,
+      };
+      for (const [alias, ref] of Object.entries(deps)) {
+        const depPath = refToRelative(ref, alias);
+        const target = depPath && targets.get(depPath);
+        if (target && isInside(store, target)) {
+          expected.set(join(project, 'node_modules', alias), target);
+        }
+      }
+    }
+    return expected;
   } catch {
     // Missing or incomplete pnpm state must not suppress a foreign-link warning.
     return;
@@ -104,7 +156,7 @@ function linkEntries(nodeModules) {
 export function findKitDependencyLinks(kitRoot, owner = kitRoot) {
   const root = realpathSync.native(kitRoot);
   const selected = realpathSync.native(owner);
-  const global = installedGlobalStore(selected);
+  const globalTargets = installedGlobalStore(selected);
   /** @type {KitDependencyLink[]} */
   const links = [];
   for (const group of kitPackageGlobs) {
@@ -117,7 +169,6 @@ export function findKitDependencyLinks(kitRoot, owner = kitRoot) {
       if (!pkg.isDirectory() || !existsSync(nodeModules)) {
         continue;
       }
-      const shared = global?.projects.has(dirname(nodeModules)) ? global.links : undefined;
       for (const link of linkEntries(nodeModules)) {
         let target;
         try {
@@ -136,8 +187,8 @@ export function findKitDependencyLinks(kitRoot, owner = kitRoot) {
         // whether it sits under the kit: a game nested in the kit (for example
         // examples/my-game) has its own node_modules inside the checkout.
         const marker = `${sep}node_modules${sep}`;
-        const fromGlobalStore = shared && isInside(shared, target)
-          && target.endsWith(marker + relative(nodeModules, link));
+        const expected = globalTargets?.get(link);
+        const fromGlobalStore = expected !== undefined && relative(expected, target) === '';
         const installRoot = fromGlobalStore
           ? selected
           : target.includes(marker)

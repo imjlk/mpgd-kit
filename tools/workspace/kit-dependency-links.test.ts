@@ -18,6 +18,8 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import test from 'node:test';
 
+import { calcGlobalVirtualStorePathWithSubdeps } from '@pnpm/deps.graph-hasher';
+
 import {
   describeForeignKitDependencyLinks,
   findForeignKitDependencyLinks,
@@ -66,7 +68,18 @@ await test('only accept a declared global store for projects in the selected pnp
     const store = join(root, 'store', 'v11');
     const links = join(store, 'links');
     const modules = join(kit, 'node_modules');
-    const global = join(links, '@scope', 'dep', '1.2.3', 'hash', 'node_modules', '@scope', 'dep');
+    const storeTarget = (version: string, peer: string) =>
+      join(
+        links,
+        calcGlobalVirtualStorePathWithSubdeps(
+          `@scope/dep@${version}:sha512-dGVzdA==`,
+          '@scope/dep',
+          version,
+          { peer: `peer@${peer}:sha512-cGVlcg==` },
+        ),
+        'node_modules/@scope/dep',
+      );
+    const global = storeTarget('1.2.3', '1.0.0');
     mkdirSync(global, { recursive: true });
     symlinkSync(global, join(nodeModules, '@scope/dep'), 'junction');
     const metadata = join(modules, '.modules.yaml');
@@ -80,8 +93,42 @@ await test('only accept a declared global store for projects in the selected pnp
     );
     assert.equal(findForeignKitDependencyLinks(kit).length, 1);
     writeFileSync(state, JSON.stringify({ settings, projects }));
+    assert.equal(findForeignKitDependencyLinks(kit).length, 1, 'no installed graph');
+    function installGraph(owner: string, peer: string) {
+      const importer = relative(owner, project).replaceAll('\\', '/');
+      const version = `1.2.3(peer@${peer})`;
+      const lock = {
+        lockfileVersion: '9.0',
+        importers: { [importer]: { dependencies: { '@scope/dep': { specifier: '1.2.3', version } } } },
+        packages: {
+          '@scope/dep@1.2.3': { resolution: { integrity: 'sha512-dGVzdA==' } },
+          [`peer@${peer}`]: { resolution: { integrity: 'sha512-cGVlcg==' } },
+        },
+        snapshots: {
+          [`@scope/dep@${version}`]: { dependencies: { peer } },
+          [`peer@${peer}`]: {},
+        },
+      };
+      writeFileSync(join(owner, 'node_modules/.pnpm/lock.yaml'), JSON.stringify(lock));
+    }
+    installGraph(kit, '1.0.0');
     assert.deepEqual(findForeignKitDependencyLinks(kit), []);
     assert.equal(findForeignKitDependencyLinks(kit, game).length, 2);
+    copyFileSync(state, join(game, 'node_modules/.pnpm-workspace-state-v1.json'));
+    copyFileSync(metadata, join(game, 'node_modules/.modules.yaml'));
+    installGraph(game, '1.0.0');
+    assert.equal(findForeignKitDependencyLinks(kit, game).length, 1, 'identical graphs share a target');
+    installGraph(game, '2.0.0');
+    for (const version of ['1.2.4', '1.2.3']) {
+      const foreign = storeTarget(version, '2.0.0');
+      mkdirSync(foreign, { recursive: true });
+      unlinkSync(join(nodeModules, '@scope/dep'));
+      symlinkSync(foreign, join(nodeModules, '@scope/dep'), 'junction');
+      assert.equal(findForeignKitDependencyLinks(kit).length, 1, 'wrong version or peer graph');
+      assert.equal(findForeignKitDependencyLinks(kit, game).length, version === '1.2.3' ? 1 : 2);
+    }
+    unlinkSync(join(nodeModules, '@scope/dep'));
+    symlinkSync(global, join(nodeModules, '@scope/dep'), 'junction');
     writeFileSync(state, JSON.stringify({ settings, projects: {} }));
     assert.equal(findForeignKitDependencyLinks(kit).length, 1);
     writeFileSync(
