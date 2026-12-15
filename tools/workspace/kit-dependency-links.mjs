@@ -50,11 +50,20 @@ function installedGlobalStore(owner) {
     const { refToRelative } = require('@pnpm/deps.path');
     /** @type {typeof import('@pnpm/lockfile.fs')} */
     const { convertToLockfileObject, getLockfileImporterId } = require('@pnpm/lockfile.fs');
+    /** @type {typeof import('@pnpm/lockfile.utils')} */
+    const { findLockedRootNodeRuntime } = require('@pnpm/lockfile.utils');
     /** @type {typeof import('yaml')} */
     const { parse } = require('yaml');
     const lock = convertToLockfileObject(
       parse(readFileSync(join(modules, '.pnpm/lock.yaml'), 'utf8')),
     );
+    // Native build hashes include Node's major. A game may invoke this check
+    // under a different runtime from the one pinned for the Kit installation.
+    const mise = join(owner, '.mise.toml');
+    /** @type {typeof import('../validate-toolchain.mjs')} */
+    const { readMiseNodePin } = require('../validate-toolchain.mjs');
+    const nodeVersion = findLockedRootNodeRuntime(lock)?.version
+      ?? (existsSync(mise) ? readMiseNodePin(readFileSync(mise, 'utf8')) : undefined);
     const architectures = state.settings.supportedArchitectures;
     const graph = hasher.lockfileToDepGraph(lock, architectures, owner);
     const store = realpathSync.native(links);
@@ -66,6 +75,7 @@ function installedGlobalStore(owner) {
       hasher.iteratePkgMeta(lock, graph),
       {
         ...(allowBuild && { allowBuild }),
+        ...(nodeVersion && { nodeVersion }),
         supportedArchitectures: architectures,
         lockfileDir: owner,
       },

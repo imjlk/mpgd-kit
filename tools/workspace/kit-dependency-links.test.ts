@@ -18,7 +18,14 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import test from 'node:test';
 
-import { calcGlobalVirtualStorePathWithSubdeps } from '@pnpm/deps.graph-hasher';
+import {
+  calcGlobalVirtualStorePathWithSubdeps,
+  iterateHashedGraphNodes,
+  iteratePkgMeta,
+  lockfileToDepGraph,
+} from '@pnpm/deps.graph-hasher';
+import { convertToLockfileObject } from '@pnpm/lockfile.fs';
+import { parse } from 'yaml';
 
 import {
   describeForeignKitDependencyLinks,
@@ -148,6 +155,54 @@ await test('only accept a declared global store for projects in the selected pnp
     assert.equal(findForeignKitDependencyLinks(kit).length, 1);
     rmSync(global, { recursive: true, force: true });
     assert.equal(findForeignKitDependencyLinks(kit).length, 2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+await test('buildable packages use the install owner’s Node pin across caller runtimes', () => {
+  const { root, kit, nodeModules } = fixture();
+  try {
+    const storeDir = join(root, 'store');
+    const modules = join(kit, 'node_modules');
+    const source = JSON.stringify({
+      lockfileVersion: '9.0',
+      importers: {
+        'adapters/devvit': { dependencies: { native: { specifier: '1.0.0', version: '1.0.0' } } },
+      },
+      packages: { 'native@1.0.0': { resolution: { integrity: 'sha512-dGVzdA==' } } },
+      snapshots: { 'native@1.0.0': {} },
+    });
+    writeFileSync(join(modules, '.pnpm/lock.yaml'), source);
+    writeFileSync(
+      join(modules, '.modules.yaml'),
+      JSON.stringify({
+        storeDir,
+        virtualStoreDir: join(storeDir, 'links'),
+        allowBuilds: { native: true },
+      }),
+    );
+    writeFileSync(
+      join(modules, '.pnpm-workspace-state-v1.json'),
+      JSON.stringify({
+        settings: { enableGlobalVirtualStore: true },
+        projects: { [join(kit, 'adapters/devvit')]: {} },
+      }),
+    );
+    const lock = convertToLockfileObject(parse(source));
+    const graph = lockfileToDepGraph(lock);
+    const [built] = iterateHashedGraphNodes(graph, iteratePkgMeta(lock, graph), {
+      nodeVersion: '22.5.0',
+      allowBuild: () => true,
+    });
+    assert.ok(built);
+    const target = join(storeDir, 'links', built.hash, 'node_modules/native');
+    mkdirSync(target, { recursive: true });
+    symlinkSync(target, join(nodeModules, 'native'), 'junction');
+    writeFileSync(join(kit, '.mise.toml'), '[tools]\nnode = "22.5.0"\n');
+    assert.deepEqual(findForeignKitDependencyLinks(kit), []);
+    writeFileSync(join(kit, '.mise.toml'), '[tools]\nnode = "24.23.0"\n');
+    assert.equal(findForeignKitDependencyLinks(kit).length, 1);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

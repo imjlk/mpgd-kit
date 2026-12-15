@@ -223,6 +223,7 @@
     "@pnpm/deps.graph-hasher": "1100.3.14",
     "@pnpm/deps.path": "1101.0.11",
     "@pnpm/lockfile.fs": "1100.2.20",
+    "@pnpm/lockfile.utils": "1102.1.13",
     "@rspress/core": "2.1.6",
     "@ttsc/evidence": "0.39.3",
     "@ttsc/graph": "0.39.3",
