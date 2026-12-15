@@ -1,5 +1,11 @@
 # @mpgd/target-config
 
+## 0.24.16 — 2026-12-15
+
+### Patch changes
+
+- [4ea2fbf6](https://github.com/imjlk/mpgd-kit/commit/4ea2fbf6cbd6960ac9c0bf26c16e9450cf2ae1ad) Recognize dependency links in pnpm's global virtual store for registered workspace packages. Validate asset pack inputs, ZIP entries and optional platform capabilities before use. — Thanks @imjlk!
+
 ## 0.24.15 — 2026-12-09
 
 ### Changed

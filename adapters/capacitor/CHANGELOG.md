@@ -1,5 +1,11 @@
 # @mpgd/adapter-capacitor
 
+## 0.21.2 — 2026-12-15
+
+### Patch changes
+
+- Updated dependencies: @mpgd/target-config@0.24.16
+
 ## 0.21.1 — 2026-12-14
 
 ### Fixed
