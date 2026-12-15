@@ -333,10 +333,13 @@ export function buildAssetPacks(options: {
     deliveryPacks.push({
       packId: pack.id,
       revision: pack.revision,
-      dependencies: (pack.dependsOn ?? []).map((dependency) => ({
-        packId: dependency,
-        revision: revisions.get(dependency)!,
-      })),
+      dependencies: (pack.dependsOn ?? []).map((dependency) => {
+        const revision = revisions.get(dependency);
+        if (revision === undefined) {
+          throw new Error(`Unknown asset pack dependency: ${dependency}`);
+        }
+        return { packId: dependency, revision };
+      }),
       delivery: pack.delivery,
       assets: planned.map(({ asset, files }) => deliveryAsset(asset, files, pack)),
       ...(archive === undefined ? {} : { archive }),

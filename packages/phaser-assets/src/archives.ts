@@ -356,7 +356,11 @@ const copyExpectedFrom = (
   // verification basis.
   const entries: ArchiveWorkerExpectedEntry[] = [];
   for (let index = 0; index < entryTotal; index++) {
-    entries.push({ ...sourceEntries[index]! });
+    const entry = sourceEntries[index];
+    if (!entry) {
+      throw new ZipDecodeError('entry-mismatch', `Missing expected ZIP entry ${index}`);
+    }
+    entries.push({ ...entry });
   }
   return {
     formatVersion,
@@ -486,7 +490,12 @@ export function createBoundedZipDecoder(options: BoundedZipDecoderOptions): Boun
       // preflight rejection; an already-rejected request skips the scan.
       if (preflight === undefined) {
         for (let index = 0; index < sourceEntryTotal; index++) {
-          const entryPath = expected.entries[index]!.path;
+          const entryPath = expected.entries[index]?.path;
+          if (typeof entryPath !== 'string') {
+            preflight = { code: 'entry-mismatch', detail: `Missing ZIP path at entry ${index}` };
+            expected = rejectedManifest();
+            break;
+          }
           if (entryPath.length > limits.maxPathLength) {
             preflight = {
               code: 'limit',

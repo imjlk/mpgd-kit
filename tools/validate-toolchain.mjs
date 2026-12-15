@@ -187,10 +187,13 @@ function parseOneComparator(token) {
   return expandInequality(operator, parsed);
 }
 
+/** @typedef {{ major: number | undefined, minor: number | undefined, patch: number | undefined, wildMajor: boolean, wildMinor: boolean, wildPatch: boolean, prerelease: string | undefined }} VersionToken */
+
 /** @param {string} raw */
 function parseVersionToken(raw) {
   const match = /^v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-([0-9A-Za-z][0-9A-Za-z.-]*))?(?:\+[0-9A-Za-z.-]+)?$/.exec(raw);
   if (match === null) return null;
+  /** @param {string | undefined} value */
   const part = (value) => {
     if (value === undefined) return undefined;
     return /^[xX*]$/.test(value) ? 'x' : Number(value);
@@ -212,7 +215,7 @@ function parseVersionToken(raw) {
   };
 }
 
-/** @param {{ major?: number, minor?: number, patch?: number, wildMajor: boolean, wildMinor: boolean, wildPatch: boolean, prerelease?: string }} ver */
+/** @param {VersionToken} ver */
 function expandBare(ver) {
   if (ver.wildMajor) return [];
   const major = ver.major ?? 0;
@@ -221,7 +224,7 @@ function expandBare(ver) {
   return [{ op: '=', v: [major, ver.minor, ver.patch], pre: ver.prerelease }];
 }
 
-/** @param {{ major?: number, minor?: number, patch?: number, wildMajor: boolean, wildMinor: boolean, wildPatch: boolean, prerelease?: string }} ver */
+/** @param {VersionToken} ver */
 function expandCaret(ver) {
   if (ver.wildMajor) return [];
   const major = ver.major ?? 0;
@@ -240,7 +243,7 @@ function expandCaret(ver) {
   return [lower, below(major + 1, 0, 0)];
 }
 
-/** @param {{ major?: number, minor?: number, patch?: number, wildMajor: boolean, wildMinor: boolean, wildPatch: boolean, prerelease?: string }} ver */
+/** @param {VersionToken} ver */
 function expandTilde(ver) {
   if (ver.wildMajor) return [];
   const major = ver.major ?? 0;
@@ -249,7 +252,7 @@ function expandTilde(ver) {
   return [{ op: '>=', v: [major, ver.minor, patch], pre: ver.prerelease }, below(major, ver.minor + 1, 0)];
 }
 
-/** @param {string} operator @param {{ major?: number, minor?: number, patch?: number, wildMajor: boolean, wildMinor: boolean, wildPatch: boolean, prerelease?: string }} ver */
+/** @param {string} operator @param {VersionToken} ver */
 function expandInequality(operator, ver) {
   if (ver.wildMajor) return operator === '>' || operator === '<' ? [below(0, 0, 0)] : [];
   const major = ver.major ?? 0;
@@ -321,7 +324,7 @@ function inspectWorkflowNodePins(entry, text, version, failures) {
   });
 }
 
-/** @param {import('yaml').Node | null | undefined} node @param {(map: import('yaml').YAMLMap) => void} visitMap */
+/** @param {unknown} node @param {(map: import('yaml').YAMLMap) => void} visitMap */
 function visitWorkflow(node, visitMap) {
   if (isMap(node)) {
     visitMap(node);
@@ -369,7 +372,7 @@ function sourceLine(lineCounter, node) {
 /** Read `node` from the mise `[tools]` table. A matching assignment under `[env]`
  * or inside another value does not count.
  * @param {string} source @returns {string | undefined} */
-function readMiseNodePin(source) {
+export function readMiseNodePin(source) {
   const reader = createTomlReader(source);
   let table = '';
   /** @type {string | undefined} */
@@ -410,7 +413,7 @@ function exactNodePin(value) {
   return typeof value === 'string' && exactRelease.test(value) ? value : null;
 }
 
-/** @param {unknown} value */
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
 function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -424,6 +427,7 @@ function createTomlReader(source) {
   const next = () => {
     index += 1;
   };
+  /** @param {string} text */
   const startsWith = (text) => source.startsWith(text, index);
 
   function skipSpaces() {
@@ -475,6 +479,7 @@ function createTomlReader(source) {
           while (peek() === ' ' || peek() === '\t' || peek() === '\n' || peek() === '\r') index += 1;
           continue;
         }
+        /** @type {Record<string, string>} */
         const mapped = { b: '\b', t: '\t', n: '\n', f: '\f', r: '\r', '"': '"', '\\': '\\' };
         if (Object.hasOwn(mapped, escaped)) {
           value += mapped[escaped];
@@ -651,6 +656,7 @@ function createTomlReader(source) {
   };
 }
 
+/** @param {string} directory @param {string[]} files */
 function collectManifests(directory, files) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);

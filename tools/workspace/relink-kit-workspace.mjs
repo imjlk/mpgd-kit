@@ -7,9 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 import {
   describeForeignKitDependencyLinks,
+  findForeignKitDependencyLinks,
   findKitBuildInstallRoot,
-  findKitDependencyLinks,
-  isKitDependencyLinkOwnedBy,
   kitPackageGlobs,
 } from './kit-dependency-links.mjs';
 
@@ -35,8 +34,7 @@ if (warnIndex !== -1) {
   const owner = candidate === realpathSync.native(kitRoot) || includesKitPackages(workspacePackagePaths(candidate))
     ? candidate
     : realpathSync.native(kitRoot);
-  const foreign = findKitDependencyLinks(kitRoot)
-    .filter((entry) => !isKitDependencyLinkOwnedBy(entry, owner));
+  const foreign = findForeignKitDependencyLinks(kitRoot, owner);
   const message = describeForeignKitDependencyLinks(kitRoot, foreign, owner);
   if (message !== undefined) {
     console.warn(`warning: ${message}`);
@@ -46,7 +44,7 @@ if (warnIndex !== -1) {
 
 const warning = describeForeignKitDependencyLinks(
   kitRoot,
-  findKitDependencyLinks(kitRoot).filter((entry) => !isKitDependencyLinkOwnedBy(entry, installRoot)),
+  findForeignKitDependencyLinks(kitRoot, installRoot),
   installRoot,
 );
 

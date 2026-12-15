@@ -544,12 +544,17 @@ export function createPhaserAssetPackLoader(scene: Phaser.Scene, catalog: readon
       returnBytes = await buffered.acquire(reservation, signal);
       // Keep the byte reservation until BOTH files settle, even when one fails.
       // Promise.all would release it early while its sibling still holds payloads.
+      const readAt = async (index: number) => {
+        const file = files[index], opened = readyFiles[index];
+        if (!file || !opened) {
+          throw new Error(`Missing file ${index} for asset ${assetLabel}`);
+        }
+        return readFileBody(file, opened);
+      };
       const results = await Promise.allSettled([
-        readFileBody(files[0]!, readyFiles[0]!),
+        readAt(0),
         asset.kind === 'atlas'
-          ? readFileBody(files[1]!, readyFiles[1]!).then(
-              async (body) => JSON.parse(await body.bytes.text()) as unknown,
-            )
+          ? readAt(1).then(async (body) => JSON.parse(await body.bytes.text()) as unknown)
           : undefined,
       ]);
       for (const result of results) {
@@ -802,7 +807,13 @@ export function createPhaserAssetPackLoader(scene: Phaser.Scene, catalog: readon
         if (disposed || settings.signal?.aborted) {
           throw abortError();
         }
-        const keys = new Map(planned.map((item, i) => [JSON.stringify([item.pack.id, item.asset.key]), resources[i]!.key]));
+        const keys = new Map(planned.map((item, i) => {
+          const resource = resources[i];
+          if (!resource) {
+            throw new Error(`Missing acquired asset ${item.asset.key}`);
+          }
+          return [JSON.stringify([item.pack.id, item.asset.key]), resource.key] as const;
+        }));
         return {
           release: releaseAll, key(packId, assetKey) {
             if (released || disposed) {

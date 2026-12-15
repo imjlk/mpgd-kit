@@ -48,7 +48,10 @@ export async function assertAssetPackNativeArtifact(report: AssetPackTargetRepor
     const pending = [path];
     let entries = 0;
     while (pending.length) {
-      const directory = pending.pop()!;
+      const directory = pending.pop();
+      if (directory === undefined) {
+        break;
+      }
       for (const entry of await readdir(directory, { withFileTypes: true })) {
         if (++entries > 100_000 || entry.isSymbolicLink()) {
           throw new Error(
@@ -63,13 +66,14 @@ export async function assertAssetPackNativeArtifact(report: AssetPackTargetRepor
         }
       }
     }
-    if (candidates.length !== 1) {
+    const [candidate] = candidates;
+    if (candidate === undefined || candidates.length !== 1) {
       throw new Error('Native asset artifact requires exactly one packaged pack namespace');
     }
-    if (!expectedNamespace(path, candidates[0]!.replaceAll('\\', '/') + '/')) {
+    if (!expectedNamespace(path, candidate.replaceAll('\\', '/') + '/')) {
       throw new Error('Native asset namespace is outside the platform web bundle');
     }
-    await assertAssetPackTargetArtifact(report, path, candidates[0]!);
+    await assertAssetPackTargetArtifact(report, path, candidate);
     return;
   }
   if (!stat.isFile() || stat.size > 2 * 1024 ** 3) {
@@ -135,10 +139,10 @@ export async function assertAssetPackNativeArtifact(report: AssetPackTargetRepor
   const namespaces = [...files.keys()].filter((name) => name.endsWith(manifestSuffix)).map((name) =>
     name.slice(0, -assetPackTargetManifestName.length),
   );
-  if (namespaces.length !== 1) {
+  const [namespace] = namespaces;
+  if (namespace === undefined || namespaces.length !== 1) {
     throw new Error('Native asset package requires exactly one packaged pack namespace');
   }
-  const namespace = namespaces[0]!;
   if (!expectedNamespace(path, namespace)) {
     throw new Error('Native asset namespace is outside the platform web bundle');
   }

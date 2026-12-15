@@ -927,6 +927,9 @@ export function withTargetAvailability(
   };
 
   const commerceSource = gateway.commerce;
+  const finishTransaction = commerceSource?.finishTransaction?.bind(commerceSource);
+  const restoreFromStore = commerceSource?.restorePurchases?.bind(commerceSource);
+  const listSubscriptions = commerceSource?.getActiveSubscriptions?.bind(commerceSource);
   // A source with purchase presentation facts answers every purchase call
   // with one; a purchase refused here never reaches it, so this wrapper
   // reports that call's `not-started` itself (`createPurchasePresentationRelay`).
@@ -978,25 +981,25 @@ export function withTargetAvailability(
           );
         },
         getAvailablePurchases: (input) => commerceSource.getAvailablePurchases(input),
-        ...(commerceSource.finishTransaction === undefined
+        ...(finishTransaction === undefined
           ? {}
-          : { finishTransaction: (input) => commerceSource.finishTransaction!(input) }),
-        ...(commerceSource.restorePurchases === undefined
+          : { finishTransaction }),
+        ...(restoreFromStore === undefined
           ? {}
           : {
               async restorePurchases() {
                 const available = await getIapAvailability();
                 if (available.oneTime || available.subscriptions) {
-                  await commerceSource.restorePurchases!();
+                  await restoreFromStore();
                 }
               },
             }),
-        ...(commerceSource.getActiveSubscriptions === undefined
+        ...(listSubscriptions === undefined
           ? {}
           : {
               async getActiveSubscriptions() {
                 return (await getIapAvailability()).subscriptions
-                  ? commerceSource.getActiveSubscriptions!()
+                  ? listSubscriptions()
                   : [];
               },
             }),

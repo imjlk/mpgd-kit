@@ -100,8 +100,10 @@ export function resolveAssetPackLocations(
     null,
   ) as Record<string, AssetPackLocation>;
   for (const pack of packs) {
-    locations[pack.packId] = policy.packs && Object.hasOwn(policy.packs, pack.packId)
-      ? policy.packs[pack.packId]! : policy.defaultLocation;
+    const override = policy.packs && Object.hasOwn(policy.packs, pack.packId)
+      ? policy.packs[pack.packId]
+      : undefined;
+    locations[pack.packId] = override ?? policy.defaultLocation;
     for (const dependency of pack.dependencies) {
       if (byId.get(dependency.packId)?.revision !== dependency.revision) {
         throw new Error(`Unknown dependency revision in pack ${pack.packId}`);
@@ -116,7 +118,10 @@ export function resolveAssetPackLocations(
   const pending = [...(policy.offlineRequired ?? [])];
   const visited = new Set<string>();
   while (pending.length) {
-    const id = pending.pop()!;
+    const id = pending.pop();
+    if (id === undefined) {
+      break;
+    }
     if (visited.has(id)) {
       continue;
     }
@@ -159,6 +164,10 @@ export function createAssetPackTargetURLResolver(
         || /[/\\]/.test(decodeURIComponent(part)))) {
       throw new Error('Asset URL requires an encoded relative artifact path');
     }
-    return new URL(encodedPath, locations[context.packId] === 'remote' ? remote! : local).href;
+    const base = locations[context.packId] === 'remote' ? remote : local;
+    if (base === undefined) {
+      throw new Error('Remote asset packs require assetPacks.remoteBaseUrl');
+    }
+    return new URL(encodedPath, base).href;
   };
 }

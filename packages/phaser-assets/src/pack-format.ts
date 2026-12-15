@@ -419,7 +419,11 @@ export function validatePhaserPackBuildConfig(input: unknown): PhaserPackBuildCo
       return;
     }
     visiting.add(id);
-    for (const dependency of byId.get(id)!.dependsOn) {
+    const pack = byId.get(id);
+    if (!pack) {
+      throw new Error(`Invalid asset pack build config: unknown dependency ${id}`);
+    }
+    for (const dependency of pack.dependsOn) {
       if (!byId.has(dependency)) {
         throw new Error(
           `Invalid asset pack build config: unknown dependency ${id} -> ${dependency}`,

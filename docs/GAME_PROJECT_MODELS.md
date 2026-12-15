@@ -144,6 +144,11 @@ The last game installed owns those links.
   fail `build:devvit` or `build:ait`.
 - `build:target` prints a warning when the links belong to a different install
   than the game being built, or are broken because that game moved.
+- With pnpm 11's global virtual store, shared package links can point outside
+  the workspace. The check reads the selected installation's pnpm metadata,
+  verifies that the importer belongs to that workspace, and matches the package
+  name and the configured store's `links` directory. Missing or unreadable
+  metadata leaves the ordinary local ownership check in effect.
 - Before kit-only work, or after switching games, restore kit-owned links from
   the kit root with `pnpm workspace:relink`. `pnpm install --force` alone is not
   enough: it reports "Already up to date" and keeps the game's links.

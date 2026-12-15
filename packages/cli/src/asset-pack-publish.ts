@@ -209,7 +209,12 @@ export async function publishAssetPacks(options: AssetPackPublicationOptions): P
         continue;
       }
       const files = pack.delivery === 'zip'
-        ? [{ ...pack.archive!, mediaType: 'application/zip' }]
+        ? [
+            {
+              ...(pack.archive ?? fail('source', 'Missing ZIP archive')),
+              mediaType: 'application/zip',
+            },
+          ]
         : pack.assets.flatMap((asset) => asset.files);
       for (const file of files) {
         const key = `${prefix}/${file.path}`;
@@ -264,28 +269,38 @@ export async function publishAssetPacks(options: AssetPackPublicationOptions): P
         });
       }
     } else {
-      const value = (name: string, required: boolean): string | undefined => {
+      const value = (name: string): string | undefined => {
         if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name)) {
           fail('config', 'Credential options must name environment variables');
         }
         const result = process.env[name];
-        if ((required && !result) || (result !== undefined && (result.length > 16_384 || /[\s\x00-\x1f\x7f]/.test(result)))) {
+        if (result !== undefined && (result.length > 16_384 || /[\s\x00-\x1f\x7f]/.test(result))) {
           fail('config', 'Publication credential environment is missing or invalid');
         }
         return result;
       };
-      const accessKeyId = value(options.accessKeyEnv ?? 'MPGD_ASSETS_S3_ACCESS_KEY_ID', true)!;
-      const secretAccessKey = value(
-        options.secretKeyEnv ?? 'MPGD_ASSETS_S3_SECRET_ACCESS_KEY',
-        true,
-      )!;
-      const sessionToken = value(options.sessionTokenEnv ?? 'MPGD_ASSETS_S3_SESSION_TOKEN', false);
-      client = new S3Client({
-        endpoint: endpoint.href, region, forcePathStyle: true, followRegionRedirects: false, maxAttempts: 1,
-        requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
+      const accessKeyId = value(options.accessKeyEnv ?? 'MPGD_ASSETS_S3_ACCESS_KEY_ID');
+      const secretAccessKey = value(options.secretKeyEnv ?? 'MPGD_ASSETS_S3_SECRET_ACCESS_KEY');
+      if (!accessKeyId || !secretAccessKey) {
+        return fail('config', 'Publication credential environment is missing or invalid');
+      }
+      const sessionToken = value(options.sessionTokenEnv ?? 'MPGD_ASSETS_S3_SESSION_TOKEN');
+      const s3 = new S3Client({
+        endpoint: endpoint.href,
+        region,
+        forcePathStyle: true,
+        followRegionRedirects: false,
+        maxAttempts: 1,
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
         credentials: { accessKeyId, secretAccessKey, ...(sessionToken ? { sessionToken } : {}) },
-        requestHandler: new NodeHttpHandler({ connectionTimeout: requestTimeoutMs, socketTimeout: requestTimeoutMs, requestTimeout: requestTimeoutMs }),
+        requestHandler: new NodeHttpHandler({
+          connectionTimeout: requestTimeoutMs,
+          socketTimeout: requestTimeoutMs,
+          requestTimeout: requestTimeoutMs,
+        }),
       });
+      client = s3;
       const request = async <T>(action: (attemptSignal: AbortSignal) => Promise<T>): Promise<T> => {
         for (let attempt = 0; attempt < 2; attempt++) {
           const attemptSignal = AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)]);
@@ -310,7 +325,7 @@ export async function publishAssetPacks(options: AssetPackPublicationOptions): P
       const head = async (key: string): Promise<HeadObjectCommandOutput | undefined> => {
         try {
           return await request((attemptSignal) =>
-            client!.send(
+            s3.send(
               new HeadObjectCommand({ Bucket: options.bucket, Key: key, ChecksumMode: 'ENABLED' }),
               { abortSignal: attemptSignal },
             ),
@@ -343,7 +358,7 @@ export async function publishAssetPacks(options: AssetPackPublicationOptions): P
           action = 'uploaded';
           try {
             await request((attemptSignal) =>
-              client!.send(
+              s3.send(
                 new PutObjectCommand({
                   Bucket: options.bucket,
                   Key: object.key,
