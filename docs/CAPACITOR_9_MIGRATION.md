@@ -31,6 +31,11 @@ refuses a mismatch.
   AGP 9 also removes the no-argument constructor of a class that a keep rule
   names without members; with AdMob the shell needs two keep rules of its own
   (see [AdMob](#admob)).
+- **Android bar icons.** The generated `MainActivity` calls
+  `EdgeToEdge.enable(this)`, whose default icon colour follows the system theme.
+  AndroidX applies it again on every rotation and theme change, over the
+  `SystemBars` style. A game that sets `SystemBars.style` needs the same fixed
+  style there (see [System bar icons](#system-bar-icons)).
 - **Swift packages.** `cap sync` builds Capacitor from the app's own
   `@capacitor/ios` through `ios/App/CapApp-SPM/symlinks/`. It also rewrites
   each plugin's `Package.swift` inside `node_modules`.
@@ -159,6 +164,34 @@ cannot read the shell:
 Test the release build of such a shell on a device.
 A shell that resolves a WorkManager or Room version whose own rules keep these
 constructors is still asked for the two rules; they change nothing there.
+
+## System bar icons
+
+Skip this section if the game leaves `SystemBars.style` at its default: both
+sides then follow the system theme.
+
+A game with a fixed background usually sets a fixed style in
+`capacitor.config`, for example `plugins: { SystemBars: { style: 'DARK' } }`
+for light icons over a dark scene. Capacitor applies it at start and on each
+configuration change. AndroidX then applies the style given to
+`EdgeToEdge.enable` as well, so with the default call the icons turn dark on a
+device in light mode after the first rotation or theme change, until the app
+starts again. Pass the same style in the shell's `MainActivity`:
+
+```java
+import android.graphics.Color;
+import androidx.activity.EdgeToEdge;
+import androidx.activity.SystemBarStyle;
+
+// In onCreate, after super.onCreate(savedInstanceState):
+SystemBarStyle bars = SystemBarStyle.dark(Color.TRANSPARENT);
+EdgeToEdge.enable(this, bars, bars);
+```
+
+For `style: 'LIGHT'` (dark icons over a light scene) use
+`SystemBarStyle.light(scrim, darkScrim)`. `MainActivity` belongs to the game, so
+port this edit when you regenerate the Android project. To check it, put the
+device in light mode, start the app, then rotate it and switch the theme.
 
 ## Regenerate the native projects (recommended)
 
