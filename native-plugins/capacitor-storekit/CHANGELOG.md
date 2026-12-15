@@ -1,5 +1,11 @@
 # @mpgd/capacitor-storekit
 
+## 0.8.3 — 2026-12-15
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-capacitor@0.21.2
+
 ## 0.8.2 — 2026-12-14
 
 ### Patch changes

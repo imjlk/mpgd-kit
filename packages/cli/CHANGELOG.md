@@ -1,5 +1,12 @@
 # @mpgd/cli
 
+## 0.77.2 — 2026-12-15
+
+### Patch changes
+
+- [4ea2fbf6](https://github.com/imjlk/mpgd-kit/commit/4ea2fbf6cbd6960ac9c0bf26c16e9450cf2ae1ad) Recognize dependency links in pnpm's global virtual store for registered workspace packages. Validate asset pack inputs, ZIP entries and optional platform capabilities before use. — Thanks @imjlk!
+- Updated dependencies: @mpgd/adapter-capacitor@0.21.2, @mpgd/capacitor-play-billing@0.7.3, @mpgd/capacitor-storekit@0.8.3, @mpgd/phaser-assets@0.10.1, @mpgd/target-config@0.24.16
+
 ## 0.77.1 — 2026-12-14
 
 ### Fixed
