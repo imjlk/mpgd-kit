@@ -201,15 +201,22 @@ pnpm exec mpgd deploy rollout --plan /tmp/release-plan.json --track production \
 The plan supplies the package ID and the Android submission credential. The
 command opens an edit, reads only the named track, changes one release and
 sends every other release back unchanged (including fields such as
-`countryTargeting`), then validates and commits. Play's tracks guide describes
-each step:
+`countryTargeting`), then validates and commits. Only `complete` also takes
+releases off the track (see below). Play's tracks guide describes each step:
 
 | Action | Release | Result |
 | --- | --- | --- |
 | `update` | `inProgress` | new `userFraction` (`--user-fraction` required) |
 | `halt` | `inProgress`, or a `completed` release named with `--version-code` | `halted` (the fraction is kept). Halting a completed release serves the previous completed one; Play allows it only if one exists. |
 | `resume` | `halted` | `inProgress` with `--user-fraction`, or the fraction it had |
-| `complete` | `inProgress` or `halted` | `completed`, `userFraction` removed |
+| `complete` | `inProgress` or `halted` | `completed`, `userFraction` removed. It replaces the previous `completed` release and any older rollout. |
+
+Play answers "Only one completed release is allowed." to a track with two, so
+`complete` sends the track without the releases it replaces and lists them in
+`superseded`; a `draft` stays. It follows the rule for a new `completed`
+release and is refused if one of those releases is newer. `update`, `halt` and
+`resume` keep the previous `completed` release, which serves the users outside
+the rollout. `--dry-run` shows both the planned body and `superseded`.
 
 Without `--version-code`, the track must have exactly one release the action
 applies to. A release already in the requested state reports `unchanged` and
@@ -331,11 +338,14 @@ a real Play account (the D-12 live run) and correct the kit if Play disagrees:
       switch the default to `qa`.
 - [ ] **Track update body.** Play refused a body with two `completed` releases
       on the internal track ("Only one completed release is allowed.",
-      2026-11-06). The kit now sends the new `completed` release without the
-      previous one, as gradle-play-publisher does. Confirm Play accepts it on
-      internal, a closed track and production, that the previous completed
-      release stops serving, and that halting the new release still falls back
-      to it.
+      2026-11-06), and on production when `deploy rollout --action complete`
+      still sent one (2026-12-16). It accepted a staged production release on
+      top of the `completed` one (2026-12-15). The kit now sends the new
+      `completed` release without the previous one, as gradle-play-publisher
+      does. Confirm Play accepts it on internal, a closed track and production
+      (from a submission, a promotion and `rollout --action complete`), that the
+      previous completed release stops serving, and that halting the new release
+      still falls back to it.
 - [ ] **Draft app.** On a never-published app, confirm that a `completed`
       submission is rejected with "Only releases with status draft may be
       created on draft app.", on `edits.commit` (or `edits.validate`), that the

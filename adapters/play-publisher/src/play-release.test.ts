@@ -72,6 +72,7 @@ const record: ImmutableNativeBuildRecord = {
 };
 const baseInput = { record, aabFile, packageName, serviceAccountFile: 'not-used-in-mock' };
 const draftAppMessage = 'Only releases with status draft may be created on draft app.';
+const oneCompletedMessage = 'Only one completed release is allowed.';
 
 interface LiveState {
   bundles: PlayBundle[];
@@ -159,6 +160,11 @@ async function withPlay(
       } else if (method === 'PUT' && trackMatch !== null) {
         const body = JSON.parse((await readBody(request)).toString('utf8')) as PlayTrack;
         updates.push({ track: trackMatch[1] ?? '', body });
+        // Play refuses the update itself, as seen on internal and production tracks.
+        if ((body.releases ?? []).filter((release) => release.status === 'completed').length > 1) {
+          reply(response, 400, { error: { code: 400, message: oneCompletedMessage } });
+          return;
+        }
         edit.tracks[trackMatch[1] ?? ''] = [...(body.releases ?? [])];
         reply(response, 200, body);
       } else if (method === 'POST' && pathname.endsWith(':validate')) {
@@ -700,6 +706,7 @@ try {
     assert.equal(updated.status, 'committed');
     assert.deepEqual(updated.before, { status: 'inProgress', userFraction: 0.05 });
     assert.deepEqual(updated.after, { status: 'inProgress', userFraction: 0.2 });
+    assert.deepEqual(updated.superseded, []);
     assert.deepEqual(observed.live().tracks.production, [{ ...rolling, userFraction: 0.2 }, completed44]);
     assert.deepEqual(observed.live().tracks.beta, [completed44]);
 
@@ -708,6 +715,12 @@ try {
 
     const halted = await changePlayRolloutWithPublisher(rollout({ action: 'halt' }), publisher);
     assert.deepEqual(halted.after, { status: 'halted', userFraction: 0.2 });
+    // The completed release goes on serving everyone outside a halted or resumed rollout.
+    assert.deepEqual(halted.superseded, []);
+    assert.deepEqual(observed.live().tracks.production, [
+      { ...rolling, status: 'halted', userFraction: 0.2 },
+      completed44,
+    ]);
     assert.equal(
       (await changePlayRolloutWithPublisher(rollout({ action: 'halt' }), publisher)).status,
       'unchanged',
@@ -718,21 +731,28 @@ try {
     );
     const resumed = await changePlayRolloutWithPublisher(rollout({ action: 'resume' }), publisher);
     assert.deepEqual(resumed.after, { status: 'inProgress', userFraction: 0.2 });
+    assert.deepEqual(resumed.superseded, []);
+    assert.deepEqual(observed.live().tracks.production, [{ ...rolling, userFraction: 0.2 }, completed44]);
     await assert.rejects(
       changePlayRolloutWithPublisher(rollout({ action: 'resume', userFraction: 0.5 }), publisher),
       /use --action update/u,
     );
+    const { userFraction: _unused, ...completedRolling } = rolling;
+    const plannedDone = await changePlayRolloutWithPublisher(
+      rollout({ action: 'complete', dryRun: true }), publisher,
+    );
+    assert.deepEqual(plannedDone.superseded, [completed44]);
+    assert.deepEqual(plannedDone.plannedTrack?.releases, [{ ...completedRolling, status: 'completed' }]);
     const done = await changePlayRolloutWithPublisher(rollout({ action: 'complete' }), publisher);
     assert.deepEqual(done.after, { status: 'completed' });
-    const { userFraction: _unused, ...completedRolling } = rolling;
-    assert.deepEqual(observed.live().tracks.production, [
-      { ...completedRolling, status: 'completed' },
-      completed44,
-    ]);
-    assert.equal(
-      (await changePlayRolloutWithPublisher(rollout({ action: 'complete', versionCode: 45 }), publisher)).status,
-      'unchanged',
+    // Play allows one completed release, so the previous one leaves the track.
+    assert.deepEqual(done.superseded, [completed44]);
+    assert.deepEqual(observed.live().tracks.production, [{ ...completedRolling, status: 'completed' }]);
+    const doneAgain = await changePlayRolloutWithPublisher(
+      rollout({ action: 'complete', versionCode: 45 }), publisher,
     );
+    assert.equal(doneAgain.status, 'unchanged');
+    assert.deepEqual(doneAgain.superseded, []);
     await assert.rejects(
       changePlayRolloutWithPublisher(rollout({ action: 'complete' }), publisher),
       /exactly one inProgress or halted release/u,
@@ -752,9 +772,53 @@ try {
     );
     const resumedFull = await changePlayRolloutWithPublisher(rollout({ action: 'complete' }), publisher);
     assert.deepEqual(resumedFull.after, { status: 'completed' });
+    assert.deepEqual(resumedFull.superseded, []); // No other release was left to replace.
     assert.equal(observed.updates.every((update) => update.track === 'production'), true);
     assert.equal(observed.operations.some((item) => item.includes('/upload/')), false);
   });
+
+  // Completing a rollout keeps a draft and refuses to replace a newer release.
+  const draft46 = { name: 'next', status: 'draft', versionCodes: ['46'] };
+  await withPlay(
+    {
+      bundles: [],
+      tracks: { production: [draft46, rolling, completed44] },
+    },
+    {},
+    async (publisher, observed) => {
+      const done = await changePlayRolloutWithPublisher(rollout({ action: 'complete' }), publisher);
+      assert.deepEqual(done.superseded, [completed44]);
+      assert.deepEqual(
+        observed.live().tracks.production?.map((item) => [item.status, item.versionCodes]),
+        [
+          ['draft', ['46']],
+          ['completed', ['45']],
+        ],
+      );
+    },
+  );
+  const halted45 = { ...rolling, status: 'halted' };
+  for (const newer of [
+    { name: 'newer', status: 'completed', versionCodes: ['46'] },
+    { name: 'newer', status: 'inProgress', versionCodes: ['46'], userFraction: 0.1 },
+  ]) {
+    await withPlay({
+      bundles: [],
+      tracks: { production: [newer, halted45] },
+    }, {}, async (publisher, observed) => {
+      for (const dryRun of [true, false]) {
+        await assert.rejects(
+          changePlayRolloutWithPublisher(
+            rollout({ action: 'complete', versionCode: 45, dryRun }), publisher,
+          ),
+          /newer version 46/u,
+        );
+      }
+      assert.equal(observed.updates.length, 0);
+      assert.ok(observed.operations.at(-1)?.startsWith('DELETE '), 'a refusal discards its edit');
+      assert.deepEqual(observed.live().tracks.production, [newer, halted45]);
+    });
+  }
 
   // A lost complete names the release, so the re-run can find it once completed.
   await withPlay(productionRollout(), { loseFirstCommit: true }, async (publisher) => {
