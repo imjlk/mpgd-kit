@@ -1043,6 +1043,32 @@ export function materializeCapacitorShellStarter(
     plan.gameRoot,
   );
   detachSharedPluginManifests(path.join(plan.gameRoot, shellPath));
+  // A collection default the initializer could not turn off is reported after
+  // every other step: one platform's layout does not cost the other its
+  // project, and a later failure does not hide the line to add. A later run
+  // finds the project already there and can only warn.
+  const analyticsFailures: string[] = [];
+  try {
+    materializeNativeProjects(plan, runner, analyticsFailures);
+  } catch (error) {
+    if (analyticsFailures.length === 0) {
+      throw error;
+    }
+    throw new Error(
+      [...analyticsFailures, error instanceof Error ? error.message : String(error)].join(' '),
+      { cause: error },
+    );
+  }
+  if (analyticsFailures.length > 0) {
+    throw new Error(`${analyticsFailures.join(' ')} The rest of the shell is in place.`);
+  }
+}
+
+function materializeNativeProjects(
+  plan: CapacitorShellStarterPlan,
+  runner: CapacitorShellCommandRunner,
+  analyticsFailures: string[],
+): void {
   for (const platform of plan.nativePlatformsToAdd) {
     const generatedNow = !existsSync(path.join(plan.gameRoot, shellPath, platform));
     if (generatedNow) {
@@ -1085,7 +1111,11 @@ export function materializeCapacitorShellStarter(
     }
     // Last, so a project with an unexpected layout still gets every other step.
     if (generatedNow && plan.analyticsPlugins.length > 0) {
-      materializeNativeAnalyticsCollectionOff(path.join(plan.gameRoot, shellPath), platform);
+      try {
+        materializeNativeAnalyticsCollectionOff(path.join(plan.gameRoot, shellPath), platform);
+      } catch (error) {
+        analyticsFailures.push(error instanceof Error ? error.message : String(error));
+      }
     }
     assertNativePlatformComplete(
       plan.gameRoot,

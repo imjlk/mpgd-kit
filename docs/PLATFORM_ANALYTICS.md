@@ -157,9 +157,11 @@ before that, the native project sets Firebase's own default to off:
   `<meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />`
 - iOS, `Info.plist`: `<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>`
 
-The initializer writes both into a native project it generates. An existing
-project is game-owned and is not rewritten: the initializer and the build
-preflight print the line to add. Firebase documents these keys, and the ones
+The initializer writes both into a native project it generates. When a
+generated project has a layout it cannot edit, it finishes the rest of the
+shell and ends with the line to add. An existing project is game-owned and is
+not rewritten: the initializer and the build preflight print the line to add.
+Firebase documents these keys, and the ones
 that stop it from reading the advertising ID, under
 [configure data collection](https://firebase.google.com/docs/analytics/configure-data-collection).
 

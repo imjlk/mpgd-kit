@@ -36,6 +36,7 @@ import {
   materializeCapacitorShellStarter,
   planCapacitorShellStarter,
 } from '../src/capacitor-shell-starter.js';
+import { runMpgdCli } from '../src/index.js';
 import { addIosAppResource } from '../src/native-shell-store-policy.js';
 
 // `mpgd target init capacitor --providers analytics`.
@@ -113,6 +114,8 @@ assert.equal(kitAdapter.devDependencies[analyticsPlugin], analyticsPluginVersion
   assert.equal(applyAndroidManifestAnalyticsCollectionOff(on), on);
   // A manifest without an application element is left alone.
   assert.equal(applyAndroidManifestAnalyticsCollectionOff('<manifest />'), '<manifest />');
+  const unclosed = '<manifest><application></manifest>';
+  assert.equal(applyAndroidManifestAnalyticsCollectionOff(unclosed), unclosed);
 
   assert.equal(iosInfoPlistKeepsAnalyticsOff(referencePlist), false);
   const plist = applyIosInfoPlistAnalyticsCollectionOff(referencePlist);
@@ -266,6 +269,40 @@ function writeGeneratedNativeProject(shellRoot: string, platform: string): void 
   }
 }
 
+/** A runner whose `cap add` leaves the generated project, then lets a case alter it. */
+function createRunner(
+  root: string,
+  shellRoot: string,
+  afterAdd: (platform: string) => void = () => undefined,
+): {
+  readonly commands: string[];
+  run(command: string, args: readonly string[], cwd: string): void;
+} {
+  const commands: string[] = [];
+  return {
+    commands,
+    run(command: string, args: readonly string[], cwd: string): void {
+      assert.equal(cwd, realpathSync(root));
+      commands.push(`${command} ${args.join(' ')}`);
+      if (args[0] === 'install') {
+        const cli = path.join(shellRoot, 'node_modules/.bin/cap');
+        mkdirSync(path.dirname(cli), { recursive: true });
+        writeFileSync(cli, 'pinned-capacitor-cli');
+      }
+      if (args.at(-2) === 'add') {
+        const platform = String(args.at(-1));
+        writeGeneratedNativeProject(shellRoot, platform);
+        afterAdd(platform);
+      }
+    },
+  };
+}
+
+const collectionOn = collectionOff.replace('"false"', '"true"');
+const syncedPlatforms = (commands: readonly string[]): (string | undefined)[] =>
+  commands.filter((command) => / cap sync (?:android|ios)$/u.test(command))
+    .map((command) => command.split(' ').at(-1));
+
 const roots: string[] = [];
 try {
   // The initializer turns collection off in the native projects it generates,
@@ -276,21 +313,8 @@ try {
     const shellRoot = path.join(root, 'apps/mobile-capacitor');
     const manifestFile = path.join(shellRoot, 'android/app/src/main/AndroidManifest.xml');
     const plistFile = path.join(shellRoot, 'ios/App/App/Info.plist');
-    const commands: string[] = [];
-    const runner = {
-      run(command: string, args: readonly string[], cwd: string): void {
-        assert.equal(cwd, realpathSync(root));
-        commands.push(`${command} ${args.join(' ')}`);
-        if (args[0] === 'install') {
-          const cli = path.join(shellRoot, 'node_modules/.bin/cap');
-          mkdirSync(path.dirname(cli), { recursive: true });
-          writeFileSync(cli, 'pinned-capacitor-cli');
-        }
-        if (args.at(-2) === 'add') {
-          writeGeneratedNativeProject(shellRoot, String(args.at(-1)));
-        }
-      },
-    };
+    const runner = createRunner(root, shellRoot);
+    const { commands } = runner;
     const plan = planCapacitorShellStarter(input(root, ['analytics']));
     assert.deepEqual(plan.nativePlatformsToAdd, ['android', 'ios']);
     materializeCapacitorShellStarter(plan, runner);
@@ -334,6 +358,188 @@ try {
     assert.throws(
       () => materializeNativeAnalyticsCollectionOff(shellRoot, 'ios'),
       /FIREBASE_ANALYTICS_COLLECTION_ENABLED/u,
+    );
+  }
+
+  // One platform the step cannot switch off does not cost the other its
+  // project: the run finishes, ends with the line to add, and a later run warns.
+  {
+    const root = createGame();
+    roots.push(root);
+    const shellRoot = path.join(root, 'apps/mobile-capacitor');
+    const manifestFile = path.join(shellRoot, 'android/app/src/main/AndroidManifest.xml');
+    const plistFile = path.join(shellRoot, 'ios/App/App/Info.plist');
+    const runner = createRunner(root, shellRoot, (platform) => {
+      if (platform === 'android') {
+        writeFileSync(
+          manifestFile,
+          readFileSync(manifestFile, 'utf8').replace(
+            '</application>',
+            `${collectionOn}</application>`,
+          ),
+        );
+      }
+    });
+    assert.throws(
+      () => materializeCapacitorShellStarter(
+        planCapacitorShellStarter(input(root, ['analytics'])),
+        runner,
+      ),
+      (error: unknown) => error instanceof Error
+        && error.message.startsWith('The generated Android project has an unexpected layout')
+        && error.message.includes(collectionOff)
+        && !error.message.includes('iOS')
+        && error.message.endsWith('The rest of the shell is in place.'),
+    );
+    assert.equal(
+      runner.commands.filter((command) => / cap add (?:android|ios)$/u.test(command)).length,
+      2,
+    );
+    assert.equal(iosInfoPlistKeepsAnalyticsOff(readFileSync(plistFile, 'utf8')), true);
+    assert.equal(
+      readAndroidManifestAnalyticsCollection(readFileSync(manifestFile, 'utf8')),
+      'true',
+    );
+
+    const later = planCapacitorShellStarter(input(root, ['analytics']));
+    assert.deepEqual(later.nativePlatformsToAdd, []);
+    assert.deepEqual(later.changedFiles, []);
+    const reported = later.warnings
+      .filter((warning) => warning.includes('collecting from the first launch'));
+    assert.equal(reported.length, 1);
+    assert.ok(
+      reported[0]?.includes('existing Android project') && reported[0].includes(collectionOff),
+    );
+    const before = runner.commands.length;
+    materializeCapacitorShellStarter(later, runner);
+    assert.deepEqual(syncedPlatforms(runner.commands.slice(before)), ['android', 'ios']);
+    assert.equal(
+      readAndroidManifestAnalyticsCollection(readFileSync(manifestFile, 'utf8')),
+      'true',
+    );
+  }
+
+  // Both platforms: one error names both lines.
+  {
+    const root = createGame();
+    roots.push(root);
+    const shellRoot = path.join(root, 'apps/mobile-capacitor');
+    const manifestFile = path.join(shellRoot, 'android/app/src/main/AndroidManifest.xml');
+    const plistFile = path.join(shellRoot, 'ios/App/App/Info.plist');
+    const runner = createRunner(root, shellRoot, (platform) => {
+      const [file, close, entry] = platform === 'android'
+        ? [manifestFile, '</application>', collectionOn]
+        : [plistFile, '</dict></plist>', '<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><true/>'];
+      writeFileSync(file, readFileSync(file, 'utf8').replace(close, `${entry}${close}`));
+    });
+    assert.throws(
+      () => materializeCapacitorShellStarter(
+        planCapacitorShellStarter(input(root, ['analytics'])),
+        runner,
+      ),
+      (error: unknown) => error instanceof Error
+        && error.message.includes('The generated Android project')
+        && error.message.includes(collectionOff)
+        && error.message.includes('The generated iOS project')
+        && error.message.includes('<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>')
+        && error.message.endsWith('The rest of the shell is in place.'),
+    );
+  }
+
+  // A later failure does not hide the line to add.
+  {
+    const root = createGame();
+    roots.push(root);
+    const shellRoot = path.join(root, 'apps/mobile-capacitor');
+    const manifestFile = path.join(shellRoot, 'android/app/src/main/AndroidManifest.xml');
+    const runner = createRunner(root, shellRoot, (platform) => {
+      if (platform === 'android') {
+        writeFileSync(
+          manifestFile,
+          readFileSync(manifestFile, 'utf8').replace(
+            '</application>',
+            `${collectionOn}</application>`,
+          ),
+        );
+      } else {
+        rmSync(path.join(shellRoot, 'ios/App/App/AppDelegate.swift'));
+      }
+    });
+    assert.throws(
+      () => materializeCapacitorShellStarter(
+        planCapacitorShellStarter(input(root, ['analytics'])),
+        runner,
+      ),
+      (error: unknown) => error instanceof Error
+        && error.message.startsWith('The generated Android project has an unexpected layout')
+        && error.message.includes(collectionOff)
+        && error.cause instanceof Error
+        && error.message.endsWith(error.cause.message),
+    );
+  }
+
+  // A shell whose native projects already exist gets the plugin through cap
+  // sync; its projects are reported, not rewritten.
+  {
+    const root = createGame();
+    roots.push(root);
+    const shellRoot = path.join(root, 'apps/mobile-capacitor');
+    const manifestFile = path.join(shellRoot, 'android/app/src/main/AndroidManifest.xml');
+    const plistFile = path.join(shellRoot, 'ios/App/App/Info.plist');
+    const runner = createRunner(root, shellRoot);
+    materializeCapacitorShellStarter(planCapacitorShellStarter(input(root)), runner);
+    const manifestBefore = readFileSync(manifestFile, 'utf8');
+    const plistBefore = readFileSync(plistFile, 'utf8');
+    assert.equal(readAndroidManifestAnalyticsCollection(manifestBefore), undefined);
+    assert.equal(iosInfoPlistKeepsAnalyticsOff(plistBefore), false);
+    const plan = planCapacitorShellStarter(input(root, ['analytics']));
+    assert.deepEqual(plan.nativePlatformsToAdd, []);
+    assert.equal(
+      plan.warnings.filter((warning) => warning.includes('collecting from the first launch')).length,
+      2,
+    );
+    const before = runner.commands.length;
+    materializeCapacitorShellStarter(plan, runner);
+    assert.deepEqual(syncedPlatforms(runner.commands.slice(before)), ['android', 'ios']);
+    assert.equal(readFileSync(manifestFile, 'utf8'), manifestBefore);
+    assert.equal(readFileSync(plistFile, 'utf8'), plistBefore);
+  }
+
+  // The command says which plugin it installs.
+  {
+    const root = createGame();
+    roots.push(root);
+    const lines: string[] = [];
+    const { info, warn } = console;
+    console.info = (...values: unknown[]): void => {
+      lines.push(values.join(' '));
+    };
+    console.warn = (): void => undefined;
+    try {
+      await runMpgdCli([
+        'target',
+        'init',
+        'capacitor',
+        '--game',
+        root,
+        '--app-id',
+        appId,
+        '--display-name',
+        'Analytics Game',
+        '--providers',
+        'analytics',
+        '--dry-run',
+      ]);
+    } finally {
+      console.info = info;
+      console.warn = warn;
+    }
+    assert.ok(
+      lines.includes(
+        `Would install analytics plugin ${analyticsPlugin}@${analyticsPluginVersion} into the shell `
+          + 'for android and ios; cap add or cap sync registers it.',
+      ),
+      lines.join('\n'),
     );
   }
 

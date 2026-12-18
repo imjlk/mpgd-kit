@@ -3133,6 +3133,13 @@ const targetCommand = defineI18n({
                 + ` into the shell for android and ios${dryRun ? '; cap add or cap sync registers it' : ''}.`,
             );
           }
+          if (plan.analyticsPlugins.length > 0) {
+            console.info(
+              `${dryRun ? 'Would install' : 'Installed'} analytics plugin `
+                + plan.analyticsPlugins.map((plugin) => `${plugin.packageName}@${plugin.version}`).join(', ')
+                + ` into the shell for android and ios${dryRun ? '; cap add or cap sync registers it' : ''}.`,
+            );
+          }
           for (const warning of plan.warnings) {
             console.warn(`Warning: ${warning}`);
           }
