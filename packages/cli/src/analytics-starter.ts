@@ -160,18 +160,27 @@ export function materializeNativeAnalyticsCollectionOff(
   const [files, apply] = platform === 'android'
     ? [[androidManifestFile], applyAndroidManifestAnalyticsCollectionOff] as const
     : [[iosInfoPlistFile, iosSmokeInfoPlistFile], applyIosInfoPlistAnalyticsCollectionOff] as const;
-  for (const relative of files) {
-    const file = path.join(shellRoot, relative);
-    const source = readFile(file);
-    const next = source === undefined ? undefined : apply(source);
-    if (next !== undefined && next !== source) {
-      writeFileSync(file, next);
+  let off = false;
+  let cause: unknown;
+  try {
+    for (const relative of files) {
+      const file = path.join(shellRoot, relative);
+      const source = readFile(file);
+      const next = source === undefined ? undefined : apply(source);
+      if (next !== undefined && next !== source) {
+        writeFileSync(file, next);
+      }
     }
+    off = nativeShellKeepsAnalyticsOff(shellRoot, platform) === true;
+  } catch (error) {
+    // A file the edit cannot read ends in the same error, so the line to add is never lost.
+    cause = error;
   }
-  if (nativeShellKeepsAnalyticsOff(shellRoot, platform) !== true) {
+  if (!off) {
     throw new Error(
       `The generated ${platform === 'android' ? 'Android' : 'iOS'} project has an unexpected layout; `
         + `turn Firebase's collection default off yourself. ${analyticsNativeSteps[platform]}`,
+      cause === undefined ? undefined : { cause },
     );
   }
 }

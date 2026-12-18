@@ -63,10 +63,12 @@ export interface PlatformAnalyticsStatus {
    */
   readonly logTypes: readonly PlatformAnalyticsLogType[];
   /**
-   * Whether the host analytics collects now, on a host where the game
-   * switches collection with `setCollectionEnabled` (Firebase on Android and
-   * iOS). While it is `false` every log is dropped. Left out where the host
-   * decides collection itself, as Apps in Toss does, and when `unsupported`.
+   * The game's collection choice, on a host where the game switches
+   * collection with `setCollectionEnabled` (Firebase on Android and iOS).
+   * While it is `false` every log is dropped. `true` is the choice, not a
+   * delivery report: until the host SDK has taken it, logs are still dropped
+   * and `log` resolves `false`. Left out where the host decides collection
+   * itself, as Apps in Toss does, and when `unsupported`.
    */
   readonly collectionEnabled?: boolean;
 }

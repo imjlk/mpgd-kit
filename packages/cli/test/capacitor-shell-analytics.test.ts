@@ -415,6 +415,16 @@ try {
       () => materializeNativeAnalyticsCollectionOff(shellRoot, 'ios'),
       /FIREBASE_ANALYTICS_COLLECTION_ENABLED/u,
     );
+    // A plist the edit cannot read ends in the same error, with the reason attached.
+    writeFileSync(plistFile, '<plist><dict></dict></plist><!-- trailing -->');
+    assert.throws(
+      () => materializeNativeAnalyticsCollectionOff(shellRoot, 'ios'),
+      (error: unknown) => error instanceof Error
+        && /unexpected layout/u.test(error.message)
+        && error.message.includes('<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>')
+        && error.cause instanceof Error
+        && /must end with its root/u.test(error.cause.message),
+    );
   }
 
   // One platform the step cannot switch off does not cost the other its

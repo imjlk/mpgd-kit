@@ -119,7 +119,7 @@ uninstalls are already in the store consoles. Turn it on in the game-owned
 shell:
 
 ```sh
-mpgd target init capacitor --providers analytics
+mpgd target init capacitor --app-id <id> --display-name <name> --providers analytics
 ```
 
 That installs `@capacitor-firebase/analytics` into the shell and records the
