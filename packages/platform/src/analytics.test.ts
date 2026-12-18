@@ -151,6 +151,15 @@ describe('readPlatformAnalyticsStatus', () => {
       .toEqual({ provider: 'apps-in-toss', state: 'unsupported', logTypes: [] });
   });
 
+  it('keeps the collection switch of an available status only as a boolean', () => {
+    const status = { provider: 'firebase-analytics', state: 'available', logTypes: ['event'] };
+    expect(readPlatformAnalyticsStatus({ ...status, collectionEnabled: false }))
+      .toEqual({ ...status, collectionEnabled: false });
+    expect(readPlatformAnalyticsStatus({ ...status, collectionEnabled: 'no' })).toEqual(status);
+    expect(readPlatformAnalyticsStatus({ ...status, state: 'unsupported', collectionEnabled: true }))
+      .toEqual({ provider: 'firebase-analytics', state: 'unsupported', logTypes: [] });
+  });
+
   it('refuses answers that are not a status', () => {
     for (const value of [
       undefined,
@@ -172,5 +181,7 @@ describe('createUnsupportedPlatformAnalyticsSink', () => {
     const sink = createUnsupportedPlatformAnalyticsSink();
     await expect(sink.getStatus()).resolves.toEqual({ provider: 'none', state: 'unsupported', logTypes: [] });
     await expect(sink.log({ logName: 'nem_play', logType: 'event' })).resolves.toBe(false);
+    // No switch: there is nothing to turn on.
+    expect(sink.setCollectionEnabled).toBeUndefined();
   });
 });

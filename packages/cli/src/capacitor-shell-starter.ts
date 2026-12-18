@@ -35,6 +35,13 @@ import {
   wireCapacitorGatewayNotifications,
 } from './notifications-starter.js';
 import {
+  analyticsPlugin,
+  analyticsProviderId,
+  analyticsRemovalWarning,
+  materializeNativeAnalyticsCollectionOff,
+  planAnalyticsProvider,
+} from './analytics-starter.js';
+import {
   crashReportingPlugin,
   crashReportingProviderId,
   crashReportingRemovalWarning,
@@ -244,6 +251,11 @@ export interface CapacitorShellStarterPlan {
    * installs into the shell; empty when crash reporting is not requested.
    */
   readonly crashReportingPlugins: readonly { readonly packageName: string; readonly version: string }[];
+  /**
+   * The Firebase Analytics plugin (`--providers analytics`) the plan installs
+   * into the shell; empty when analytics is not requested.
+   */
+  readonly analyticsPlugins: readonly { readonly packageName: string; readonly version: string }[];
   /**
    * Store wiring the plan could not write or confirm: a missing or game-owned
    * gateway that does not register the plugin, or a store plugin the shell
@@ -508,6 +520,16 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
   if (crashReportingWarning !== undefined) {
     warnings.push(crashReportingWarning);
   }
+  const analytics = requestedProviderIds.includes(analyticsProviderId)
+    ? planAnalyticsProvider({ gameRoot, shellPath, existingShellDependencies, warnings })
+    : undefined;
+  const analyticsPlugins = analytics?.shellPlugins ?? [];
+  const analyticsWarning = analytics === undefined && existingShellDependencies !== undefined
+    ? analyticsRemovalWarning(existingShellDependencies)
+    : undefined;
+  if (analyticsWarning !== undefined) {
+    warnings.push(analyticsWarning);
+  }
   if (packageContent !== undefined) {
     const existingShellDependencies = requireObject(
       parseJsonObject(packageContent, 'existing shell package').dependencies,
@@ -573,6 +595,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     ...Object.fromEntries(providerPlugins.map((plugin) => [plugin.packageName, plugin.version])),
     ...Object.fromEntries(notificationPlugins.map((plugin) => [plugin.packageName, plugin.version])),
     ...Object.fromEntries(crashReportingPlugins.map((plugin) => [plugin.packageName, plugin.version])),
+    ...Object.fromEntries(analyticsPlugins.map((plugin) => [plugin.packageName, plugin.version])),
   };
   if (packageContent !== undefined) {
     assertCompatibleExistingPackage(
@@ -626,7 +649,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
           })
         : withPackageDependencies(
             packageContent,
-            [...providerPlugins, ...notificationPlugins, ...crashReportingPlugins],
+            [...providerPlugins, ...notificationPlugins, ...crashReportingPlugins, ...analyticsPlugins],
           ),
     },
     {
@@ -655,7 +678,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
         displayName: input.displayName,
         requestedProviderIds,
         ...(providerPlugins.length === 0 && notificationPlugins.length === 0
-          && crashReporting === undefined
+          && crashReporting === undefined && analytics === undefined
           ? {}
           : {
               providers: {
@@ -680,6 +703,9 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
                 ...(crashReporting === undefined
                   ? {}
                   : { [crashReportingProviderId]: crashReporting.manifestEntry }),
+                ...(analytics === undefined
+                  ? {}
+                  : { [analyticsProviderId]: analytics.manifestEntry }),
               },
             }),
         ...(requestedBackendUrl === undefined ? {} : { backendUrl: requestedBackendUrl }),
@@ -837,6 +863,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     providerPlugins,
     notificationPlugins,
     crashReportingPlugins,
+    analyticsPlugins,
     warnings,
   };
 }
@@ -1056,6 +1083,10 @@ export function materializeCapacitorShellStarter(
         writeFileSync(destination, planned.content, { flag: 'wx' });
       }
     }
+    // Last, so a project with an unexpected layout still gets every other step.
+    if (generatedNow && plan.analyticsPlugins.length > 0) {
+      materializeNativeAnalyticsCollectionOff(path.join(plan.gameRoot, shellPath), platform);
+    }
     assertNativePlatformComplete(
       plan.gameRoot,
       platform,
@@ -1068,7 +1099,8 @@ export function materializeCapacitorShellStarter(
   for (const platform of ['android', 'ios'] as const) {
     if (
       (plan.providerPlugins.some((plugin) => plugin.platform === platform)
-        || plan.notificationPlugins.length > 0 || plan.crashReportingPlugins.length > 0)
+        || plan.notificationPlugins.length > 0 || plan.crashReportingPlugins.length > 0
+        || plan.analyticsPlugins.length > 0)
       && !plan.nativePlatformsToAdd.includes(platform)
       && existsSync(path.join(plan.gameRoot, shellPath, platform))
     ) {
@@ -3003,6 +3035,7 @@ function assertCompatibleExistingPackage(
     ...capacitorShellProviderPlugins.map((plugin) => plugin.packageName),
     ...notificationsShellPlugins,
     crashReportingPlugin,
+    analyticsPlugin,
   ]);
   for (const [name, version] of Object.entries(shellDependencies)) {
     // A store plugin the shell does not list yet is added by the plan. One it

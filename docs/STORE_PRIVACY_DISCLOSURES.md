@@ -35,7 +35,8 @@ on Play, which marks it ephemeral. Every kit network call uses HTTPS, so
 | Game server logs (Cloudflare Worker) | IP address, user agent, request metadata | App info and performance › Diagnostics; mark it ephemeral if it is only processed in memory and not stored | Diagnostics › Other Diagnostic Data if stored | Security, fraud prevention | Usually no |
 | Crash reporting (Firebase Crashlytics, opt-in `--providers crash-reporting`) | Stack traces and app state at a crash, device and OS metadata, the Crashlytics installation UUID, the Firebase installation ID (from the Firebase installations SDK that Crashlytics depends on), non-fatal JavaScript error reports, and the custom keys and breadcrumbs the game adds (the kit adds target, build id, app version and adapter; never the player ID) | App info and performance › **Crash logs**, **Diagnostics** for non-fatal reports; **Device or other IDs** for the Firebase installation ID and the Crashlytics installation UUID, in every shell with Crashlytics | Diagnostics › **Crash Data**, **Other Diagnostic Data** for non-fatal reports; Identifiers › Device ID for the Firebase installation ID, as for push | Play: Analytics; App Store: App Functionality (Apple lists "minimize app crashes" there) | No, while no user ID is set; see below |
 | Analytics (`@mpgd/analytics`) | **Nothing by default**: the package defines events and sinks but sends nothing until the game adds a transport. | Depends on the transport | Depends on the transport | Analytics | Depends |
-| Platform analytics (`gateway.analytics`) | **Nothing outside Apps in Toss**: every other target drops the logs. On Apps in Toss, the log names and the bounded parameters the game sends (never a player, account or room id, or a score; see [platform analytics](PLATFORM_ANALYTICS.md)); the Toss SDK adds the player's anonymous key | Not a Play or App Store target | Not a Play or App Store target | Analytics | Apps in Toss: through the anonymous key the SDK adds, not a kit player ID |
+| Platform analytics (`gateway.analytics`) | **Nothing by default**: a target without host analytics drops the logs. On Apps in Toss, the log names and the bounded parameters the game sends (never a player, account or room id, or a score; see [platform analytics](PLATFORM_ANALYTICS.md)); the Toss SDK adds the player's anonymous key | Not a Play or App Store target | Not a Play or App Store target | Analytics | Apps in Toss: through the anonymous key the SDK adds, not a kit player ID |
+| Platform analytics on Android and iOS (Google Analytics for Firebase, opt-in `--providers analytics`) | **Nothing until the game turns collection on.** Then the game's log names and bounded parameters, the events Firebase logs on its own (first open, sessions, screens, engagement), device and app information, Firebase's app instance ID and installation ID, and the advertising ID unless the shell turns that off | Device or other IDs; App activity › **App interactions**; check Firebase's list for the rest | Identifiers › **Device ID**; Usage Data › **Product Interaction**; check Firebase's list for the rest | Analytics; Advertising or marketing when the property is linked to Google Ads or AdMob | Not to a kit player ID: the kit never sets a user ID. Firebase's own identifiers apply |
 
 Notes:
 
@@ -90,6 +91,18 @@ Notes:
   the game turns collection off until the player agrees
   ([consent](./CRASH_REPORTING.md#the-players-choice)), the Play form may
   mark crash data as optional.
+- **Platform analytics on Android and iOS.** Firebase lists what Google
+  Analytics collects for
+  [Play](https://firebase.google.com/docs/android/play-data-disclosure) and
+  [App Store](https://firebase.google.com/docs/ios/app-store-data-collection)
+  answers; the row above is the kit's reading and names only the types every
+  such app has, so read Firebase's list for the SDK version the shell ships.
+  The gateway keeps collection off until the game calls
+  `setCollectionEnabled(true)`
+  ([platform analytics](PLATFORM_ANALYTICS.md#android-and-ios)), so a game
+  that asks first may mark the data optional on Play. Linking the Firebase
+  property to Google Ads or AdMob adds an advertising purpose, and the
+  advertising ID answer then follows the shell's manifest, not the kit.
 - **App Store tracking.** The kit does no tracking and never shows the App
   Tracking Transparency prompt, so "Used to track you" is **no** for kit
   features. A game that turns on personalized AdMob ads using the IDFA, or any

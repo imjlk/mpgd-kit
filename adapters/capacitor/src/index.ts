@@ -25,6 +25,7 @@ import {
 } from '@mpgd/platform';
 import { createUnsupportedPlatformAnalyticsSink } from '@mpgd/platform/analytics';
 import { withShareIntentCheck } from '@mpgd/platform/routes';
+import { createCapacitorAnalyticsSink, type CapacitorAnalyticsOptions } from './analytics.js';
 import {
   createCapacitorAppEvents,
   type CapacitorAppEventsApi,
@@ -49,6 +50,18 @@ import {
 import { assertNotificationsV2Served, externalActivityMethods } from './request-policy.js';
 import { createCapacitorViewport } from './viewport.js';
 
+export {
+  capacitorAnalyticsProvider,
+  capacitorFirebaseAnalyticsPluginName,
+  createCapacitorAnalyticsSink,
+  createLocalAnalyticsCollectionPreferenceStore,
+  toFirebaseAnalyticsEvent,
+  type AnalyticsCollectionPreferenceStore,
+  type CapacitorAnalyticsOptions,
+  type CapacitorFirebaseAnalyticsEvent,
+  type CapacitorFirebaseAnalyticsParams,
+  type CapacitorFirebaseAnalyticsPlugin,
+} from './analytics.js';
 export {
   capacitorCrashlyticsPluginName,
   capacitorCrashReportingProvider,
@@ -225,6 +238,15 @@ export function createCapacitorPlatformGateway(input: {
    * leaves `crashReporter` out.
    */
   readonly crashReporting?: CapacitorCrashReportingOptions | false;
+  /**
+   * Platform analytics (`gateway.analytics`). By default the gateway uses
+   * Google Analytics for Firebase when the shell has the native plugin
+   * (`--providers analytics`), with collection off until the game calls
+   * `setCollectionEnabled(true)`; without the plugin every log is dropped.
+   * `false` drops every log and leaves the plugin alone, for a game that runs
+   * Firebase itself.
+   */
+  readonly analytics?: CapacitorAnalyticsOptions | false;
 }): PlatformGateway {
   const bridge = input.bridge ?? CapacitorGameServices;
   const providers = createCapacitorProviderRegistry(input.providers ?? []);
@@ -296,6 +318,9 @@ export function createCapacitorPlatformGateway(input: {
         buildId: input.buildId,
         options: input.crashReporting ?? {},
       });
+  const analytics = input.analytics === false
+    ? createUnsupportedPlatformAnalyticsSink()
+    : createCapacitorAnalyticsSink(input.analytics ?? {});
   const launchedPurchaseHolds = new Set<() => void>();
   const gatewayLifecycle = {
     ...lifecycle,
@@ -585,7 +610,7 @@ export function createCapacitorPlatformGateway(input: {
 
   return {
     target: input.target,
-    analytics: createUnsupportedPlatformAnalyticsSink(),
+    analytics,
     async getCapabilities() {
       const base = await request<PlatformCapabilities>('runtime.getCapabilities', {});
       // A native shell built before the commerce v2 removals may still send the

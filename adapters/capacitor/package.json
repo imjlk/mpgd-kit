@@ -33,6 +33,10 @@
       "types": "./dist/admob.d.ts",
       "default": "./dist/admob.js"
     },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "default": "./dist/analytics.js"
+    },
     "./crash-reporting": {
       "types": "./dist/crash-reporting.d.ts",
       "default": "./dist/crash-reporting.js"
@@ -63,6 +67,7 @@
   },
   "peerDependencies": {
     "@capacitor-community/admob": "^8.1.0 || ^9.0.0",
+    "@capacitor-firebase/analytics": "^8.5.2 || ^9.0.0",
     "@capacitor-firebase/crashlytics": "^8.5.2",
     "@capacitor-firebase/messaging": "^8.5.2",
     "@capacitor/app": "^8.1.2 || ^9.0.0",
@@ -72,6 +77,9 @@
   },
   "peerDependenciesMeta": {
     "@capacitor-community/admob": {
+      "optional": true
+    },
+    "@capacitor-firebase/analytics": {
       "optional": true
     },
     "@capacitor-firebase/crashlytics": {
@@ -89,6 +97,7 @@
   },
   "devDependencies": {
     "@capacitor-community/admob": "9.0.0",
+    "@capacitor-firebase/analytics": "8.7.0",
     "@capacitor-firebase/crashlytics": "8.7.0",
     "@capacitor-firebase/messaging": "8.7.0",
     "@capacitor/app": "9.0.2",

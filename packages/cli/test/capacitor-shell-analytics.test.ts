@@ -1,0 +1,585 @@
+import assert from 'node:assert/strict';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { satisfies } from 'semver';
+
+import {
+  inspectNativeStorePolicy,
+  reportNativeStorePolicy,
+} from '../../../tools/target/native-store-policy.js';
+import {
+  analyticsPlugin,
+  analyticsPluginVersion,
+  applyAndroidManifestAnalyticsCollectionOff,
+  applyIosInfoPlistAnalyticsCollectionOff,
+  iosInfoPlistKeepsAnalyticsOff,
+  materializeNativeAnalyticsCollectionOff,
+  nativeShellKeepsAnalyticsOff,
+  planAnalyticsProvider,
+  readAndroidManifestAnalyticsCollection,
+  shellUsesFirebaseAnalytics,
+} from '../src/analytics-starter.js';
+import {
+  applyCapacitorShellStarter,
+  materializeCapacitorShellStarter,
+  planCapacitorShellStarter,
+} from '../src/capacitor-shell-starter.js';
+import { addIosAppResource } from '../src/native-shell-store-policy.js';
+
+// `mpgd target init capacitor --providers analytics`.
+
+/**
+ * The reference shell lives in the checkout, not next to the compiled test:
+ * the prepared CI lane runs this entry from its emit root.
+ */
+function resolveKitRoot(): string {
+  const candidates = [
+    process.env.MPGD_TOOLS_EMIT_SOURCE_ROOT,
+    process.cwd(),
+    fileURLToPath(new URL('../../..', import.meta.url)),
+  ];
+  for (const root of candidates) {
+    if (root !== undefined && root.length > 0
+      && existsSync(path.join(root, 'apps/mobile-capacitor/android/app/build.gradle'))) {
+      return root;
+    }
+  }
+  throw new Error(`Cannot locate the kit checkout from ${candidates.join(', ')}.`);
+}
+
+const kitRoot = resolveKitRoot();
+const referenceShell = path.join(kitRoot, 'apps/mobile-capacitor');
+const referenceManifest = readFileSync(
+  path.join(referenceShell, 'android/app/src/main/AndroidManifest.xml'),
+  'utf8',
+);
+const referencePlist = readFileSync(path.join(referenceShell, 'ios/App/App/Info.plist'), 'utf8');
+const kitAdapter = JSON.parse(
+  readFileSync(path.join(kitRoot, 'adapters/capacitor/package.json'), 'utf8'),
+) as {
+  readonly version: string;
+  readonly exports: Record<string, unknown>;
+  readonly peerDependencies: Record<string, string>;
+  readonly devDependencies: Record<string, string>;
+};
+const collectionOff = '<meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />';
+
+// The adapter accepts the plugin version the CLI installs, and is tested with it.
+assert.ok(kitAdapter.exports['./analytics'] !== undefined);
+assert.ok(
+  satisfies(analyticsPluginVersion, kitAdapter.peerDependencies[analyticsPlugin] ?? ''),
+  `the adapter's ${analyticsPlugin} peer must accept ${analyticsPluginVersion}`,
+);
+assert.equal(kitAdapter.devDependencies[analyticsPlugin], analyticsPluginVersion);
+
+// The collection default on the Capacitor template files the reference shell keeps.
+{
+  assert.equal(readAndroidManifestAnalyticsCollection(referenceManifest), undefined);
+  const manifest = applyAndroidManifestAnalyticsCollectionOff(referenceManifest);
+  assert.match(
+    manifest,
+    new RegExp(`\\n {8}${collectionOff.replaceAll('.', '\\.')}\\n {4}</application>`, 'u'),
+  );
+  assert.equal(readAndroidManifestAnalyticsCollection(manifest), 'false');
+  assert.equal(
+    applyAndroidManifestAnalyticsCollectionOff(manifest),
+    manifest,
+    'the manifest patch is idempotent',
+  );
+  // CRLF files keep their line endings.
+  assert.ok(
+    applyAndroidManifestAnalyticsCollectionOff(referenceManifest.replaceAll('\n', '\r\n'))
+      .includes(`\r\n        ${collectionOff}\r\n    </application>`),
+  );
+  // A commented-out entry does not count, and a default the game set stays.
+  assert.equal(readAndroidManifestAnalyticsCollection(`<!-- ${collectionOff} -->`), undefined);
+  const on = referenceManifest.replace(
+    '</application>',
+    "<meta-data android:value='true' android:name='firebase_analytics_collection_enabled'/>\n    </application>",
+  );
+  assert.equal(readAndroidManifestAnalyticsCollection(on), 'true');
+  assert.equal(applyAndroidManifestAnalyticsCollectionOff(on), on);
+  // A manifest without an application element is left alone.
+  assert.equal(applyAndroidManifestAnalyticsCollectionOff('<manifest />'), '<manifest />');
+
+  assert.equal(iosInfoPlistKeepsAnalyticsOff(referencePlist), false);
+  const plist = applyIosInfoPlistAnalyticsCollectionOff(referencePlist);
+  assert.match(
+    plist,
+    /\t<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED<\/key>\n\t<false\/>\n<\/dict>\n<\/plist>\s*$/u,
+  );
+  assert.equal(iosInfoPlistKeepsAnalyticsOff(plist), true);
+  assert.equal(
+    applyIosInfoPlistAnalyticsCollectionOff(plist),
+    plist,
+    'the plist patch is idempotent',
+  );
+  const plistOn = plist.replace('<false/>\n</dict>', '<true/>\n</dict>');
+  assert.equal(iosInfoPlistKeepsAnalyticsOff(plistOn), false);
+  assert.equal(
+    applyIosInfoPlistAnalyticsCollectionOff(plistOn),
+    plistOn,
+    'a default the game set stays',
+  );
+}
+
+function createGame(): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'mpgd-capacitor-analytics-'));
+  const writeJson = (relative: string, value: unknown): void => {
+    const file = path.join(root, relative);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+  };
+  writeJson('package.json', {
+    name: '@game/analytics',
+    private: true,
+    dependencies: { '@capacitor/core': '8.6.3', '@capacitor/app': '8.1.2' },
+  });
+  writeJson('node_modules/@mpgd/adapter-capacitor/package.json', {
+    name: '@mpgd/adapter-capacitor',
+    version: kitAdapter.version,
+    exports: kitAdapter.exports,
+    peerDependencies: kitAdapter.peerDependencies,
+    dependencies: { '@mpgd/capacitor-game-services': 'workspace:*' },
+  });
+  writeJson(
+    'node_modules/@mpgd/adapter-capacitor/node_modules/@mpgd/capacitor-game-services/package.json',
+    { name: '@mpgd/capacitor-game-services', version: '0.7.1' },
+  );
+  writeJson('mpgd.targets.json', {
+    targets: {
+      android: {
+        kind: 'capacitor-android',
+        adapter: 'capacitor',
+        gameApp: '.',
+        shellApp: '${MPGD_KIT_PATH}/apps/mobile-capacitor',
+      },
+      ios: {
+        kind: 'capacitor-ios',
+        adapter: 'capacitor',
+        gameApp: '.',
+        shellApp: '${MPGD_KIT_PATH}/apps/mobile-capacitor',
+      },
+    },
+  });
+  return root;
+}
+
+const appId = 'dev.example.analytics';
+const input = (root: string, providerIds?: readonly string[]) => ({
+  gameRoot: root,
+  appId,
+  displayName: 'Analytics Game',
+  ...(providerIds === undefined ? {} : { providerIds }),
+});
+const readJson = (root: string, relative: string): Record<string, unknown> =>
+  JSON.parse(readFileSync(path.join(root, relative), 'utf8')) as Record<string, unknown>;
+
+/** What `cap add` leaves behind, as far as the initializer checks it. */
+function writeGeneratedNativeProject(shellRoot: string, platform: string): void {
+  const files: Record<string, string> = platform === 'android'
+    ? {
+        'android/gradlew': 'generated-native-project',
+        'android/build.gradle': 'apply from: "variables.gradle"',
+        'android/variables.gradle': 'generated-native-project',
+        'android/gradle/wrapper/gradle-wrapper.jar': 'generated-native-project',
+        'android/gradle/wrapper/gradle-wrapper.properties': 'generated-native-project',
+        'android/settings.gradle': "include ':app'\napply from: 'capacitor.settings.gradle'",
+        'android/capacitor.settings.gradle': 'generated-native-project',
+        'android/app/build.gradle': [
+          `namespace "${appId}"`,
+          `applicationId "${appId}"`,
+          "apply from: 'capacitor.build.gradle'",
+        ].join('\n'),
+        'android/app/capacitor.build.gradle':
+          'apply from: "../capacitor-cordova-android-plugins/cordova.variables.gradle"',
+        'android/app/proguard-rules.pro': '# Add project specific ProGuard rules here.\n',
+        'android/capacitor-cordova-android-plugins/cordova.variables.gradle': 'generated-native-project',
+        'android/app/src/main/AndroidManifest.xml': [
+          `<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="${appId}">`,
+          '<application android:label="@string/app_name" android:theme="@style/AppTheme">',
+          '<activity android:name=".MainActivity" android:exported="true"><intent-filter>',
+          '<action android:name="android.intent.action.MAIN"/>',
+          '<category android:name="android.intent.category.LAUNCHER"/>',
+          '</intent-filter></activity></application></manifest>',
+        ].join(''),
+        'android/app/src/main/res/values/strings.xml':
+          '<resources><string name="app_name">Analytics Game</string></resources>',
+        'android/app/src/main/res/values/styles.xml':
+          '<resources><style name="AppTheme" /></resources>',
+        'android/app/src/main/java/dev/example/analytics/MainActivity.java':
+          `package ${appId}; import com.getcapacitor.BridgeActivity; public class MainActivity extends BridgeActivity {}`,
+      }
+    : {
+        'ios/App/App.xcodeproj/project.pbxproj': [
+          'AAAAAAAA /* App */ = { isa = PBXNativeTarget; name = App; buildConfigurationList = BBBBBBBB; buildPhases = (11111111 /* Sources */); productReference = 77777777 /* App.app */; productType = "com.apple.product-type.application"; };',
+          '77777777 /* App.app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };',
+          '11111111 /* Sources */ = { isa = PBXSourcesBuildPhase; files = (22222222 /* SceneDelegate.swift in Sources */); };',
+          '22222222 /* SceneDelegate.swift in Sources */ = { isa = PBXBuildFile; fileRef = 33333333 /* SceneDelegate.swift */; };',
+          '33333333 /* SceneDelegate.swift */ = { isa = PBXFileReference; path = SceneDelegate.swift; sourceTree = "<group>"; };',
+          'BBBBBBBB /* App configurations */ = { isa = XCConfigurationList; buildConfigurations = (',
+          '  CCCCCCCC /* Debug */, DDDDDDDD /* Release */,); };',
+          `CCCCCCCC /* Debug */ = { isa = XCBuildConfiguration; buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = ${appId}; }; };`,
+          `DDDDDDDD /* Release */ = { isa = XCBuildConfiguration; buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = ${appId}; INFOPLIST_FILE = App/Info.plist; }; };`,
+          '/* SceneDelegate.swift in Sources */',
+          '/* Main.storyboard in Resources */',
+          '/* LaunchScreen.storyboard in Resources */',
+          '/* Assets.xcassets in Resources */',
+        ].join('\n'),
+        'ios/App/App/AppDelegate.swift': 'generated-native-project',
+        'ios/App/App/SceneDelegate.swift': 'class SceneDelegate: UIResponder, UIWindowSceneDelegate {}',
+        'ios/App/App/Info.plist': [
+          '<plist><dict>',
+          '<key>CFBundleDisplayName</key><string>Analytics Game</string>',
+          '<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>',
+          '<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>',
+          '<key>CFBundleName</key><string>$(PRODUCT_NAME)</string>',
+          '<key>CFBundlePackageType</key><string>APPL</string>',
+          '<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>',
+          '<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>',
+          '</dict></plist>',
+        ].join(''),
+        'ios/App/App/Base.lproj/Main.storyboard': 'generated-native-project',
+        'ios/App/App/Base.lproj/LaunchScreen.storyboard': 'generated-native-project',
+        'ios/App/App/Assets.xcassets/Contents.json': 'generated-native-project',
+        'ios/App/CapApp-SPM/Package.swift': 'generated-native-project',
+      };
+  for (const [relative, content] of Object.entries(files)) {
+    const file = path.join(shellRoot, relative);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content);
+  }
+  if (platform === 'android') {
+    chmodSync(path.join(shellRoot, 'android/gradlew'), 0o755);
+  }
+}
+
+const roots: string[] = [];
+try {
+  // The initializer turns collection off in the native projects it generates,
+  // and leaves a project that already exists as the game has it.
+  {
+    const root = createGame();
+    roots.push(root);
+    const shellRoot = path.join(root, 'apps/mobile-capacitor');
+    const manifestFile = path.join(shellRoot, 'android/app/src/main/AndroidManifest.xml');
+    const plistFile = path.join(shellRoot, 'ios/App/App/Info.plist');
+    const commands: string[] = [];
+    const runner = {
+      run(command: string, args: readonly string[], cwd: string): void {
+        assert.equal(cwd, realpathSync(root));
+        commands.push(`${command} ${args.join(' ')}`);
+        if (args[0] === 'install') {
+          const cli = path.join(shellRoot, 'node_modules/.bin/cap');
+          mkdirSync(path.dirname(cli), { recursive: true });
+          writeFileSync(cli, 'pinned-capacitor-cli');
+        }
+        if (args.at(-2) === 'add') {
+          writeGeneratedNativeProject(shellRoot, String(args.at(-1)));
+        }
+      },
+    };
+    const plan = planCapacitorShellStarter(input(root, ['analytics']));
+    assert.deepEqual(plan.nativePlatformsToAdd, ['android', 'ios']);
+    materializeCapacitorShellStarter(plan, runner);
+    assert.equal(
+      commands.filter((command) => / cap add (?:android|ios)$/u.test(command)).length,
+      2,
+    );
+    assert.equal(
+      readAndroidManifestAnalyticsCollection(readFileSync(manifestFile, 'utf8')),
+      'false',
+    );
+    assert.equal(iosInfoPlistKeepsAnalyticsOff(readFileSync(plistFile, 'utf8')), true);
+
+    // The game removes both lines: a later run reports them and rewrites nothing.
+    const manifestWithout = readFileSync(manifestFile, 'utf8').replace(collectionOff, '');
+    const plistWithout = readFileSync(plistFile, 'utf8')
+      .replace(/<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED<\/key>\s*<false\/>/u, '');
+    assert.equal(readAndroidManifestAnalyticsCollection(manifestWithout), undefined);
+    assert.equal(iosInfoPlistKeepsAnalyticsOff(plistWithout), false);
+    writeFileSync(manifestFile, manifestWithout);
+    writeFileSync(plistFile, plistWithout);
+    const later = planCapacitorShellStarter(input(root));
+    assert.deepEqual(later.nativePlatformsToAdd, []);
+    assert.equal(
+      later.warnings.filter((warning) => warning.includes('collecting from the first launch')).length,
+      2,
+    );
+    materializeCapacitorShellStarter(later, runner);
+    assert.equal(readFileSync(manifestFile, 'utf8'), manifestWithout);
+    assert.equal(readFileSync(plistFile, 'utf8'), plistWithout);
+
+    // A generated project the step cannot switch off stops the run with the line to add.
+    writeFileSync(manifestFile, '<manifest><application /></manifest>');
+    assert.throws(
+      () => materializeNativeAnalyticsCollectionOff(shellRoot, 'android'),
+      (error: unknown) => error instanceof Error
+        && /unexpected layout/u.test(error.message) && error.message.includes(collectionOff),
+    );
+    assert.equal(readFileSync(manifestFile, 'utf8'), '<manifest><application /></manifest>');
+    rmSync(plistFile);
+    assert.throws(
+      () => materializeNativeAnalyticsCollectionOff(shellRoot, 'ios'),
+      /FIREBASE_ANALYTICS_COLLECTION_ENABLED/u,
+    );
+  }
+
+  // A fresh shell gets the plugin and a manifest entry; the game does not change.
+  {
+    const root = createGame();
+    roots.push(root);
+    const gameBefore = readFileSync(path.join(root, 'package.json'), 'utf8');
+    const plan = planCapacitorShellStarter(input(root, ['analytics']));
+    assert.deepEqual(plan.analyticsPlugins, [
+      { packageName: analyticsPlugin, version: analyticsPluginVersion },
+    ]);
+    assert.deepEqual(plan.crashReportingPlugins, []);
+    assert.deepEqual(plan.notificationPlugins, []);
+    assert.deepEqual(plan.providerPlugins, []);
+    assert.equal(
+      plan.changedFiles.includes('package.json'),
+      false,
+      'the game package is unchanged',
+    );
+    for (const file of [
+      'android/app/google-services.json',
+      'ios/App/App/GoogleService-Info.plist',
+    ]) {
+      assert.ok(
+        plan.warnings.some((warning) => warning.startsWith('analytics:') && warning.includes(file)),
+        `the missing ${file} is reported`,
+      );
+    }
+    assert.equal(
+      plan.warnings.some((warning) => warning.includes('collecting from the first launch')),
+      false,
+      'a project that does not exist yet is not reported',
+    );
+    applyCapacitorShellStarter(plan);
+    assert.equal(readFileSync(path.join(root, 'package.json'), 'utf8'), gameBefore);
+    const shell = readJson(root, 'apps/mobile-capacitor/package.json') as {
+      readonly dependencies: Record<string, string>;
+    };
+    assert.equal(shell.dependencies[analyticsPlugin], analyticsPluginVersion);
+    const manifest = readJson(root, 'apps/mobile-capacitor/mpgd.native-shell.json') as {
+      readonly requestedProviderIds: readonly string[];
+      readonly providers: Record<string, unknown>;
+    };
+    assert.deepEqual(manifest.requestedProviderIds, ['analytics']);
+    assert.deepEqual(manifest.providers.analytics, {
+      packages: { [analyticsPlugin]: analyticsPluginVersion },
+      platforms: ['android', 'ios'],
+    });
+
+    // A rerun reads the selection from the manifest and keeps the shell's version.
+    const rerun = planCapacitorShellStarter(input(root));
+    assert.deepEqual(rerun.analyticsPlugins, plan.analyticsPlugins);
+    assert.equal(
+      rerun.changedFiles.some((file) => file.startsWith('apps/mobile-capacitor/package.json')),
+      false,
+    );
+
+    // An existing native project is not rewritten: one that leaves Firebase
+    // collecting by default is reported with the line to add.
+    const shellRoot = path.join(root, 'apps/mobile-capacitor');
+    const manifestFile = path.join(shellRoot, 'android/app/src/main/AndroidManifest.xml');
+    const plistFile = path.join(shellRoot, 'ios/App/App/Info.plist');
+    mkdirSync(path.dirname(manifestFile), { recursive: true });
+    mkdirSync(path.dirname(plistFile), { recursive: true });
+    writeFileSync(manifestFile, referenceManifest);
+    writeFileSync(plistFile, referencePlist);
+    assert.equal(nativeShellKeepsAnalyticsOff(shellRoot, 'android'), false);
+    const defaultWarnings = (): string[] => {
+      const warnings: string[] = [];
+      planAnalyticsProvider({
+        gameRoot: root,
+        shellPath: 'apps/mobile-capacitor',
+        existingShellDependencies: undefined,
+        warnings,
+      });
+      return warnings.filter((warning) => warning.includes('collecting from the first launch'));
+    };
+    const existing = defaultWarnings();
+    assert.equal(existing.length, 2);
+    assert.ok(existing[0]?.includes(collectionOff));
+    assert.ok(existing[1]?.includes('<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>'));
+    assert.equal(readFileSync(manifestFile, 'utf8'), referenceManifest);
+
+    // What a freshly generated project gets.
+    for (const platform of ['android', 'ios'] as const) {
+      materializeNativeAnalyticsCollectionOff(shellRoot, platform);
+      assert.equal(nativeShellKeepsAnalyticsOff(shellRoot, platform), true);
+    }
+    const patched = readFileSync(manifestFile, 'utf8');
+    materializeNativeAnalyticsCollectionOff(shellRoot, 'android');
+    assert.equal(
+      readFileSync(manifestFile, 'utf8'),
+      patched,
+      'materializing twice changes nothing',
+    );
+    assert.deepEqual(defaultWarnings(), []);
+    rmSync(path.join(shellRoot, 'android'), { recursive: true });
+    rmSync(path.join(shellRoot, 'ios'), { recursive: true });
+    assert.equal(nativeShellKeepsAnalyticsOff(shellRoot, 'android'), undefined);
+
+    // Dropping the provider warns about the plugin the shell still lists.
+    const dropped = planCapacitorShellStarter(input(root, []));
+    assert.deepEqual(dropped.analyticsPlugins, []);
+    assert.ok(
+      dropped.warnings.some((warning) => warning.includes(`still lists ${analyticsPlugin}`)),
+    );
+  }
+
+  // The build preflight: a production build fails while a shell with the
+  // plugin lacks its platform's Firebase file; a project that collects by
+  // default is printed.
+  {
+    const shell = mkdtempSync(path.join(tmpdir(), 'mpgd-analytics-preflight-'));
+    roots.push(shell);
+    for (const relative of [
+      'ios/App/App.xcodeproj/project.pbxproj',
+      'ios/App/App/Info.plist',
+      'android/app/src/main/AndroidManifest.xml',
+      'android/build.gradle',
+      'android/app/build.gradle',
+    ]) {
+      mkdirSync(path.dirname(path.join(shell, relative)), { recursive: true });
+      writeFileSync(path.join(shell, relative), readFileSync(path.join(referenceShell, relative)));
+    }
+    const analyticsMessages = (platform: 'android' | 'ios'): string[] =>
+      inspectNativeStorePolicy({ platform, shellApp: shell })
+        .filter((issue) => issue.message.includes(analyticsPlugin))
+        .map((issue) => `${issue.level}: ${issue.message}`);
+    // Without the plugin nothing about analytics is reported.
+    const shellPackage = {
+      name: 'shell',
+      private: true,
+      dependencies: { '@capacitor/core': '8.6.3' },
+    };
+    writeFileSync(path.join(shell, 'package.json'), JSON.stringify(shellPackage));
+    assert.equal(shellUsesFirebaseAnalytics(shellPackage), false);
+    assert.deepEqual(analyticsMessages('ios'), []);
+    assert.deepEqual(analyticsMessages('android'), []);
+
+    const withPlugin = {
+      ...shellPackage,
+      dependencies: { ...shellPackage.dependencies, [analyticsPlugin]: analyticsPluginVersion },
+    };
+    writeFileSync(path.join(shell, 'package.json'), JSON.stringify(withPlugin));
+    assert.equal(shellUsesFirebaseAnalytics(withPlugin), true);
+    const ios = analyticsMessages('ios');
+    assert.equal(ios.length, 2);
+    assert.match(ios[0] ?? '', /^error: .*does not bundle GoogleService-Info\.plist/u);
+    assert.match(
+      ios[1] ?? '',
+      /^warning: .*collecting from the first launch.*FIREBASE_ANALYTICS_COLLECTION_ENABLED/u,
+    );
+    const android = analyticsMessages('android');
+    assert.equal(android.length, 2);
+    assert.match(android[0] ?? '', /^error: .*google-services\.json is missing/u);
+    assert.match(
+      android[1] ?? '',
+      /^warning: .*collecting from the first launch.*firebase_analytics_collection_enabled/u,
+    );
+    for (const platform of ['android', 'ios'] as const) {
+      const issues = inspectNativeStorePolicy({ platform, shellApp: shell });
+      assert.throws(
+        () => reportNativeStorePolicy(issues, true, () => undefined),
+        /not ready for store release[\s\S]*@capacitor-firebase\/analytics/u,
+      );
+    }
+
+    // The Firebase files clear the errors; the collection default clears the warnings.
+    const project = path.join(shell, 'ios/App/App.xcodeproj/project.pbxproj');
+    const bundled = addIosAppResource(readFileSync(project, 'utf8'), 'GoogleService-Info.plist');
+    assert.ok(bundled !== undefined);
+    writeFileSync(project, bundled);
+    writeFileSync(path.join(shell, 'android/app/google-services.json'), '{}\n');
+    for (const platform of ['android', 'ios'] as const) {
+      const left = analyticsMessages(platform);
+      assert.equal(left.length, 1);
+      assert.match(left[0] ?? '', /^warning: /u);
+      // A warning alone does not stop a production build.
+      const printed: string[] = [];
+      assert.doesNotThrow(() => reportNativeStorePolicy(
+        inspectNativeStorePolicy({ platform, shellApp: shell })
+          .filter((issue) => issue.message.includes(analyticsPlugin)),
+        true,
+        (message) => printed.push(message),
+      ));
+      assert.ok(printed.some((message) => message.includes(analyticsPlugin)));
+      materializeNativeAnalyticsCollectionOff(shell, platform);
+      assert.deepEqual(analyticsMessages(platform), []);
+    }
+    // An empty file is what the template's own check treats as missing.
+    writeFileSync(path.join(shell, 'android/app/google-services.json'), '  \n');
+    assert.equal(analyticsMessages('android').length, 1);
+  }
+
+  // An adapter without the Firebase sink, or a shell pinned outside the
+  // adapter's range, is refused.
+  {
+    const root = createGame();
+    roots.push(root);
+    const adapterFile = path.join(root, 'node_modules/@mpgd/adapter-capacitor/package.json');
+    const adapter = readJson(root, 'node_modules/@mpgd/adapter-capacitor/package.json');
+    const { './analytics': _analytics, ...olderExports } = kitAdapter.exports;
+    writeFileSync(adapterFile, JSON.stringify({ ...adapter, exports: olderExports }));
+    assert.throws(
+      () => planCapacitorShellStarter(input(root, ['analytics'])),
+      /upgrade the game's kit packages/u,
+    );
+    writeFileSync(adapterFile, JSON.stringify(adapter));
+    const shellPackage = path.join(root, 'apps/mobile-capacitor/package.json');
+    mkdirSync(path.dirname(shellPackage), { recursive: true });
+    const dependencies = {
+      '@capacitor/android': '8.6.3',
+      '@capacitor/app': '8.1.2',
+      '@capacitor/core': '8.6.3',
+      '@capacitor/ios': '8.6.3',
+      '@mpgd/capacitor-game-services': '0.7.1',
+    };
+    const writeShell = (version: string): void => writeFileSync(
+      shellPackage,
+      JSON.stringify({
+        name: '@game/analytics-native-shell',
+        private: true,
+        dependencies: { ...dependencies, [analyticsPlugin]: version },
+      }),
+    );
+    writeShell('7.0.0');
+    assert.throws(
+      () => planCapacitorShellStarter(input(root, ['analytics'])),
+      /needs @capacitor-firebase\/analytics \^8\.5\.2 \|\| \^9\.0\.0, but the shell would get 7\.0\.0/u,
+    );
+    // A shell on the plugin's Capacitor 9 line keeps its version.
+    assert.deepEqual(
+      planAnalyticsProvider({
+        gameRoot: root,
+        shellPath: 'apps/mobile-capacitor',
+        existingShellDependencies: { [analyticsPlugin]: '9.0.0' },
+        warnings: [],
+      }).shellPlugins,
+      [{ packageName: analyticsPlugin, version: '9.0.0' }],
+    );
+  }
+} finally {
+  for (const root of roots) {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+console.info('capacitor shell analytics provider passed');

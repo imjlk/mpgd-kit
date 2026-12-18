@@ -124,7 +124,7 @@ export function setPlistTopLevelValue(plist: string, key: string, valueXml: stri
   return insertPlistTopLevelEntry(plist, key, valueXml);
 }
 
-function insertPlistTopLevelEntry(plist: string, key: string, valueXml: string): string {
+export function insertPlistTopLevelEntry(plist: string, key: string, valueXml: string): string {
   const close = /<\/dict>\s*<\/plist>\s*$/u.exec(plist);
   if (close === null) {
     throw new Error('Info.plist must end with its root </dict></plist>.');

@@ -62,6 +62,13 @@ export interface PlatformAnalyticsStatus {
    * sends `screen`, `click`, and `impression` but no `event`.
    */
   readonly logTypes: readonly PlatformAnalyticsLogType[];
+  /**
+   * Whether the host analytics collects now, on a host where the game
+   * switches collection with `setCollectionEnabled` (Firebase on Android and
+   * iOS). While it is `false` every log is dropped. Left out where the host
+   * decides collection itself, as Apps in Toss does, and when `unsupported`.
+   */
+  readonly collectionEnabled?: boolean;
 }
 
 /**
@@ -76,9 +83,19 @@ export interface PlatformAnalyticsSink {
    * Hand one log to the host analytics. Resolves `true` when the host handed
    * it to its SDK, and `false` when it was dropped: an invalid log (see
    * `readPlatformAnalyticsLog`), a log type the host does not send, no host
-   * analytics, or an SDK failure. `true` does not mean the platform stored it.
+   * analytics, collection switched off, or an SDK failure. `true` does not
+   * mean the platform stored it.
    */
   log(entry: PlatformAnalyticsLog): Promise<boolean>;
+  /**
+   * Turn the host's collection on or off, and keep the choice for later
+   * launches. Present only on a host whose analytics waits for the game:
+   * there collection stays off until the first `setCollectionEnabled(true)`,
+   * so a game can ask the player first, and `false` also deletes what the
+   * host analytics kept on the device. Call it as
+   * `gateway.analytics?.setCollectionEnabled?.(agreed)`; it never throws.
+   */
+  setCollectionEnabled?(enabled: boolean): Promise<void>;
 }
 
 export const platformAnalyticsParamLimit = 8;
@@ -148,14 +165,15 @@ export function readPlatformAnalyticsLog(value: unknown): Required<PlatformAnaly
 /**
  * A status read from an untrusted answer (a host bridge response), or
  * `undefined` when it is not one. `logTypes` keeps only known, distinct types,
- * and an `unsupported` status always lists none.
+ * and an `unsupported` status always lists none. `collectionEnabled` is kept
+ * only as a boolean of an `available` status.
  */
 export function readPlatformAnalyticsStatus(value: unknown): PlatformAnalyticsStatus | undefined {
   try {
     if (!isPlainRecord(value)) {
       return undefined;
     }
-    const { provider, state, logTypes } = value;
+    const { provider, state, logTypes, collectionEnabled } = value;
     if (typeof provider !== 'string' || !providerPattern.test(provider)
       || (state !== 'available' && state !== 'unsupported') || !Array.isArray(logTypes)) {
       return undefined;
@@ -163,7 +181,12 @@ export function readPlatformAnalyticsStatus(value: unknown): PlatformAnalyticsSt
     const types = state === 'available'
       ? platformAnalyticsLogTypes.filter((type) => logTypes.includes(type))
       : [];
-    return Object.freeze({ provider, state, logTypes: Object.freeze(types) });
+    return Object.freeze({
+      provider,
+      state,
+      logTypes: Object.freeze(types),
+      ...(state === 'available' && typeof collectionEnabled === 'boolean' ? { collectionEnabled } : {}),
+    });
   } catch {
     return undefined;
   }

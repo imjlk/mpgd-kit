@@ -13,6 +13,8 @@ import {
   type CrashStackFrame,
 } from '@mpgd/platform/crash-reporting';
 
+import { createLocalCollectionPreferenceStore } from './collection-preference.js';
+
 // Firebase Crashlytics through the native plugin `@capacitor-firebase/crashlytics`
 // 8.x, installed into the shell by `mpgd target init capacitor --providers
 // crash-reporting`. The game bundle never imports the npm package: the
@@ -87,30 +89,7 @@ const collectionPreferenceKey = 'mpgd.crashReporting.collectionEnabled';
 
 /** The default store: the WebView's `localStorage`, ignored when it is unavailable. */
 export function createLocalCrashCollectionPreferenceStore(): CrashCollectionPreferenceStore {
-  const storage = (): Pick<Storage, 'getItem' | 'setItem'> | undefined => {
-    try {
-      return (globalThis as { readonly localStorage?: Storage }).localStorage;
-    } catch {
-      return undefined;
-    }
-  };
-  return {
-    read() {
-      try {
-        const value = storage()?.getItem(collectionPreferenceKey);
-        return value === 'true' ? true : value === 'false' ? false : undefined;
-      } catch {
-        return undefined;
-      }
-    },
-    write(enabled) {
-      try {
-        storage()?.setItem(collectionPreferenceKey, String(enabled));
-      } catch {
-        // The SDK keeps the native choice; only the JavaScript gate forgets it.
-      }
-    },
-  };
+  return createLocalCollectionPreferenceStore(collectionPreferenceKey);
 }
 
 const int32Min = -(2 ** 31);
