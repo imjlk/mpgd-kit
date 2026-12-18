@@ -28,15 +28,27 @@ const log: PlatformAnalyticsLog = {
 // Never throws; resolves true when the host handed the log to its SDK.
 void gateway.analytics?.log(log);
 
-// { provider: 'apps-in-toss' | 'none', state: 'available' | 'unsupported', logTypes }
+// { provider: 'apps-in-toss' | 'firebase-analytics' | 'none',
+//   state: 'available' | 'unsupported', logTypes, collectionEnabled? }
 const status = await gateway.analytics?.getStatus();
+
+// Only on a host that waits for the game (Firebase on Android and iOS).
+await gateway.analytics?.setCollectionEnabled?.(playerAgreed);
 ```
 
 `analytics` is optional on `PlatformGateway`, so a gateway from outside the
 kit may leave it out; every kit adapter provides it. Branch on
 `getStatus()`, not on the target name. `log` resolves `false` when it drops a
 log: the log is invalid, the host does not send that `logType`, the target has
-no host analytics, or the SDK failed. A game does not need to wait for it.
+no host analytics, collection is switched off, or the SDK failed. A game does
+not need to wait for it.
+
+Some hosts decide collection themselves, as Apps in Toss does. Others wait for
+the game: there the sink has `setCollectionEnabled`, the status carries
+`collectionEnabled`, and nothing is collected until the game calls
+`setCollectionEnabled(true)`. The choice is kept for later launches, and
+`false` also deletes what the host analytics kept on the device. Where the
+method is missing there is nothing to switch.
 
 ## What a log may carry
 
@@ -64,7 +76,7 @@ categories such as a mode, a theme, a stage number or an outcome.
 | --- | --- | --- |
 | Apps in Toss | `apps-in-toss`, `available` | See below. |
 | Browser, Microsoft Store, CrazyGames, OnePlay | `none`, `unsupported` | Every log is dropped. |
-| Android, iOS (Capacitor) | `none`, `unsupported` | Every log is dropped. Crash reports use [crash reporting](CRASH_REPORTING.md). |
+| Android, iOS (Capacitor) | `firebase-analytics`, `available` with the Firebase plugin in the shell; otherwise `none`, `unsupported` | See [below](#android-and-ios). Crash reports use [crash reporting](CRASH_REPORTING.md). |
 | Reddit (Devvit) | `none`, `unsupported` | Every log is dropped. |
 | Verse8 | `none`, `unsupported` | Every log is dropped. |
 | WeChat (private adapter) | `none`, `unsupported` | Every log is dropped. |
@@ -98,6 +110,95 @@ Update the game and the wrapper together.
 
 Register the log names and parameters you send in the Apps in Toss console
 before you build metrics on them.
+
+### Android and iOS
+
+Google Analytics for Firebase is optional. It is what Google Ads and AdMob read
+to attribute installs and report revenue per user; counts of installs and
+uninstalls are already in the store consoles. Turn it on in the game-owned
+shell:
+
+```sh
+mpgd target init capacitor --app-id <id> --display-name <name> --providers analytics
+```
+
+That installs `@capacitor-firebase/analytics` into the shell and records the
+provider in `mpgd.native-shell.json`. The game is not changed: the gateway
+(`createCapacitorPlatformGateway`) reaches the native plugin by its registered
+name, so the game does not depend on the npm package, and a shell without the
+plugin answers `none`, `unsupported` as before. Firebase needs the same files
+as notifications: `android/app/google-services.json` and
+`GoogleService-Info.plist` in the iOS App target. A production build fails
+without the file of its platform.
+
+**Collection waits for the game.** With the plugin installed the gateway keeps
+Firebase off until the game calls `setCollectionEnabled(true)`:
+
+```ts
+// After the player agreed, or at start where no consent is needed.
+await gateway.analytics?.setCollectionEnabled?.(true);
+// The player withdrew: stops collection and deletes Firebase's data on the device.
+await gateway.analytics?.setCollectionEnabled?.(false);
+```
+
+The choice is kept in the WebView's `localStorage`
+(`mpgd.analytics.collectionEnabled`; pass `analytics: { collectionPreference }`
+to keep it elsewhere) and applied to the SDK at every start. With no choice or a
+refusal the gateway turns Firebase's collection off and resets its data, so the
+events Firebase logs on its own, such as `first_open`, `session_start` and
+`user_engagement`, wait for the game too. When the SDK does not take a choice
+(Firebase is not configured, the bridge failed), the gateway tries again with
+the next log and at the next start, and drops logs meanwhile.
+
+The gateway runs after the app has started. So that Firebase collects nothing
+before that, the native project sets Firebase's own default to off:
+
+- Android, `AndroidManifest.xml` inside `<application>`:
+  `<meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />`.
+  An entry in `src/release/AndroidManifest.xml` overrides the main one, so
+  the checks read the value the release build ends up with.
+- iOS, `Info.plist`: `<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>`,
+  and the same key in `Info-Smoke.plist`, which a simulator build reads in
+  place of the release plist.
+
+The initializer writes both into a native project it generates. When a
+generated project has a layout it cannot edit, it finishes the rest of the
+shell and ends with the line to add. An existing project is game-owned and is
+not rewritten: the initializer and the build preflight print the line to add.
+Firebase documents these keys, and the ones
+that stop it from reading the advertising ID, under
+[configure data collection](https://firebase.google.com/docs/analytics/configure-data-collection).
+
+A game that runs Firebase itself passes `analytics: false` to
+`createCapacitorPlatformGateway`: the gateway then drops every log and never
+calls the plugin.
+
+How a log reaches Firebase (`toFirebaseAnalyticsEvent`):
+
+| `logType` | Firebase event |
+| --- | --- |
+| `screen` | `screen_view` with `screen_name` set to the log name, plus the parameters |
+| `event` | The log name, with the parameters |
+| `click`, `impression` | The log name, with the parameters and `log_type` |
+
+Booleans go as the text `true` or `false`. Firebase is stricter than the port
+in three places, and the gateway drops such a log instead of sending it cut or
+renamed:
+
+- An event name is at most 40 characters. A `screen` log name is a parameter
+  value, so it may be longer.
+- Event and parameter names must not start with `firebase_`, `google_` or `ga_`.
+- A `screen` log must not carry its own `screen_name` or `screen_class`.
+
+Firebase also reserves whole event names such as `first_open` and
+`session_start` and drops them itself, and it counts at most 500 distinct event
+names per app, so prefix log names with the game and keep the list short. To
+watch logs arrive, turn on DebugView for the device
+(`adb shell setprop debug.firebase.analytics.app <application id>`).
+
+Once collection is on, Firebase sends its own identifiers and automatic events
+with the game's logs. See the
+[store privacy disclosures](STORE_PRIVACY_DISCLOSURES.md) before a release.
 
 ## Adding a target
 

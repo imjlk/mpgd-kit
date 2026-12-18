@@ -478,6 +478,32 @@ uses another `CrashReporter`; `crashReporting: { requireConsent: true }` holds
 JavaScript reports until `setCollectionEnabled(true)`. Setup, symbols, consent and the store privacy
 answers are in the [crash reporting guide](../../docs/CRASH_REPORTING.md).
 
+## Analytics
+
+`gateway.analytics` (`@mpgd/platform/analytics`) hands a game's bounded logs to
+Google Analytics for Firebase when the shell has
+`@capacitor-firebase/analytics` 8.x or 9.x
+(`mpgd target init capacitor --providers analytics`). The adapter reaches the
+native plugin by its registered name, so the game does not depend on the npm
+package; without the plugin the sink answers `none`, `unsupported` and drops
+every log.
+
+Collection is off until the game turns it on. The gateway applies that to the
+SDK at every start, so Firebase's automatic events wait for the game as well:
+
+```ts
+const gateway = createCapacitorPlatformGateway({ target: 'android', appVersion, buildId });
+await gateway.analytics?.setCollectionEnabled?.(playerAgreed);
+void gateway.analytics?.log({ logName: 'mygame_play_clear', logType: 'event', params: { stage: 3 } });
+```
+
+`setCollectionEnabled(false)` stops collection and deletes Firebase's data on
+the device. Pass `analytics: false` to leave the plugin alone, or
+`analytics: { collectionPreference }` to keep the choice outside the WebView's
+`localStorage`. The Firebase files, the shell keys that keep Firebase off
+before the game starts, and the event mapping are in
+[platform analytics](../../docs/PLATFORM_ANALYTICS.md#android-and-ios).
+
 ## App Store server-side transaction signatures
 
 The server-side verifier lives in `@mpgd/game-services/app-store-server`

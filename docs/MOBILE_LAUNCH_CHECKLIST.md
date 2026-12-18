@@ -138,6 +138,12 @@ production` prints what it lacks and fails on contradictions
       each App Store build; check `symbolUploads` in `mpgd deploy status` and
       retry a failure with `mpgd deploy symbols`
       ([crash reporting](./CRASH_REPORTING.md#symbols)).
+- [ ] Analytics (optional; add `analytics` to `--providers`): the Firebase
+      Analytics plugin in the shell, Firebase's collection default off in both
+      native projects (an existing project gets the line by hand), a consent
+      step that calls `setCollectionEnabled`, and the analytics rows of the
+      privacy answers
+      ([platform analytics](./PLATFORM_ANALYTICS.md#android-and-ios)).
 - [ ] R8 (Capacitor 9 shells, or a Capacitor 8 game that turns
       `minifyEnabled` on): test the release build on a device, since R8 can
       strip what a plugin reaches by reflection; `mpgd deploy run`

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
+import { inspectAnalyticsShell } from '../../packages/cli/src/analytics-starter.js';
 import {
   inspectCrashReportingShell,
   shellUsesCrashlytics,
@@ -82,8 +83,20 @@ export function inspectNativeStorePolicy(input: {
       iosProject: projectSource,
     }));
     const plist = join(dirname(dirname(project)), readIosReleaseInfoPlist(projectSource));
-    if (existsSync(plist)) {
-      const plistSource = readFileSync(plist, 'utf8');
+    const plistSource = existsSync(plist) ? readFileSync(plist, 'utf8') : undefined;
+    // A simulator build reads this plist in place of the release one.
+    const smokePlist = join(dirname(dirname(project)), 'App/Info-Smoke.plist');
+    const smokePlistSource = existsSync(smokePlist) ? readFileSync(smokePlist, 'utf8') : undefined;
+    // `--providers analytics`: the Firebase config and the collection default.
+    issues.push(...inspectAnalyticsShell({
+      platform: 'ios',
+      shellApp: input.shellApp,
+      shellPackage: shellPackageJson,
+      iosProject: projectSource,
+      ...(plistSource === undefined ? {} : { iosInfoPlist: plistSource }),
+      ...(smokePlistSource === undefined ? {} : { iosSmokeInfoPlist: smokePlistSource }),
+    }));
+    if (plistSource !== undefined) {
       issues.push(
         ...inspectIosInfoPlistStorePolicy(plistSource),
         ...inspectIosInfoPlistOrientation(plistSource, orientation, deviceFamily ?? 'universal'),
@@ -140,6 +153,14 @@ export function inspectNativeStorePolicy(input: {
       platform: 'android',
       shellApp: input.shellApp,
       shellPackage: shellPackageJson,
+    }),
+    // `--providers analytics`: the Firebase config file and the collection default.
+    ...inspectAnalyticsShell({
+      platform: 'android',
+      shellApp: input.shellApp,
+      shellPackage: shellPackageJson,
+      androidManifest: manifestSource,
+      androidReleaseManifest: releaseSource,
     }),
   ];
 }

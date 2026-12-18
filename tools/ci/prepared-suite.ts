@@ -66,6 +66,7 @@ export const preparedGroups = Object.freeze({
     'smoke:cli-microsoft-store-starter-onboarding',
     'smoke:cli-capacitor-shell-starter',
     'smoke:cli-crash-reporting-starter',
+    'smoke:cli-analytics-starter',
     'smoke:cli-notifications-starter',
     'smoke:cli-notifications-game',
     'smoke:cli-deploy-planning',

@@ -206,6 +206,9 @@ importers:
       '@capacitor-community/admob':
         specifier: 9.0.0
         version: 9.0.0(@capacitor/core@9.1.1)
+      '@capacitor-firebase/analytics':
+        specifier: 8.7.0
+        version: 8.7.0(@capacitor/core@9.1.1)
       '@capacitor-firebase/crashlytics':
         specifier: 8.7.0
         version: 8.7.0(@capacitor/core@9.1.1)
@@ -2186,6 +2189,15 @@ packages:
     engines: {node: '>=24.0.0'}
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
+
+  '@capacitor-firebase/analytics@8.7.0':
+    resolution: {integrity: sha512-vphReYJ82n21anOhwtw8nraUh0PuZgpLJS9mtlNS8X7vJSifvsdL/M//w3dNSd2kRfy+3qe0GMx2bAepS9hTvw==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
+      firebase: ^12.6.0
+    peerDependenciesMeta:
+      firebase:
+        optional: true
 
   '@capacitor-firebase/crashlytics@8.7.0':
     resolution: {integrity: sha512-QWSYdgYKs1xzey5tBdKHBjerU8RmaqHiIZe34Ud7VILbd5avuH7V+RxBzZnbbEw1owhpi3322vy9WIjukqE+IQ==}
@@ -9593,6 +9605,10 @@ snapshots:
       '@webview-native-ui/engine': 1.2.0(@capacitor/core@9.1.1)
     transitivePeerDependencies:
       - '@ionic/core'
+
+  '@capacitor-firebase/analytics@8.7.0(@capacitor/core@9.1.1)':
+    dependencies:
+      '@capacitor/core': 9.1.1
 
   '@capacitor-firebase/crashlytics@8.7.0(@capacitor/core@9.1.1)':
     dependencies:
