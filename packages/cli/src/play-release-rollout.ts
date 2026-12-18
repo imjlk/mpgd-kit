@@ -6,6 +6,7 @@ import {
   assertPlayReleaseConfirmed,
   assertPlayTrackName,
   assertPlayUserFraction,
+  mergeNewPlayRelease,
   type PlayReleaseStatus,
 } from './play-release-options.js';
 
@@ -14,7 +15,7 @@ import {
  * the staged-rollout steps of https://developers.google.com/android-publisher/tracks:
  * `update` changes an inProgress release's userFraction, `halt` sets it
  * `halted`, `resume` sets a halted release back to `inProgress`, and
- * `complete` sets it `completed` (100%).
+ * `complete` sets it `completed` (100%) in place of the previous completed release.
  */
 export type PlayRolloutAction = 'update' | 'halt' | 'resume' | 'complete';
 
@@ -54,6 +55,8 @@ export interface PlayRolloutResult {
   readonly versionCodes: readonly string[];
   readonly before: PlayRolloutReleaseState;
   readonly after: PlayRolloutReleaseState;
+  /** Releases `complete` takes off the track; empty for the other actions. */
+  readonly superseded: readonly PlayTrackRelease[];
   readonly editId?: string;
   /** The `edits.tracks.update` body (dry run only). */
   readonly plannedTrack?: PlayTrack;
@@ -166,13 +169,22 @@ export async function changePlayRolloutWithPublisher(
         versionCodes,
         before,
         after: before,
+        superseded: [],
       };
     }
-    // Only the selected release changes; every other release goes back as Play returned it.
-    const desired: PlayTrack = {
-      track: trackName,
-      releases: releases.map((release) => release === target ? changed : release),
-    };
+    // Play allows one completed release, so `complete` takes the place of the previous one (and of
+    // any older rollout), as a new release does. The other actions change only the selected
+    // release: the completed one still serves everyone outside the rollout.
+    const { releases: desiredReleases, superseded } = input.action === 'complete'
+      ? mergeNewPlayRelease(
+          releases.filter((release) => release !== target),
+          changed,
+        )
+      : {
+          releases: releases.map((release) => release === target ? changed : release),
+          superseded: [],
+        };
+    const desired: PlayTrack = { track: trackName, releases: desiredReleases };
     const after = releaseState(changed);
     if (input.dryRun === true) {
       return {
@@ -183,6 +195,7 @@ export async function changePlayRolloutWithPublisher(
         versionCodes,
         before,
         after,
+        superseded,
         plannedTrack: desired,
       };
     }
@@ -220,6 +233,7 @@ export async function changePlayRolloutWithPublisher(
       versionCodes,
       before,
       after,
+      superseded,
       editId,
     };
   } finally {
