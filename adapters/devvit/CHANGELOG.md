@@ -1,5 +1,11 @@
 # @mpgd/adapter-devvit
 
+## 0.15.9 — 2026-12-19
+
+### Patch changes
+
+- Updated dependencies: @mpgd/bridge@0.20.5, @mpgd/game-services@0.37.3, @mpgd/platform@0.39.0
+
 ## 0.15.8 — 2026-12-14
 
 ### Patch changes
