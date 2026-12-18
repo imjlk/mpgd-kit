@@ -29,6 +29,7 @@ import {
   nativeShellKeepsAnalyticsOff,
   planAnalyticsProvider,
   readAndroidManifestAnalyticsCollection,
+  readAndroidReleaseAnalyticsCollection,
   shellUsesFirebaseAnalytics,
 } from '../src/analytics-starter.js';
 import {
@@ -116,6 +117,28 @@ assert.equal(kitAdapter.devDependencies[analyticsPlugin], analyticsPluginVersion
   assert.equal(applyAndroidManifestAnalyticsCollectionOff('<manifest />'), '<manifest />');
   const unclosed = '<manifest><application></manifest>';
   assert.equal(applyAndroidManifestAnalyticsCollectionOff(unclosed), unclosed);
+  // Gradle merges the release source set's manifest over the main one.
+  const releaseOn = `<manifest><application>${
+    collectionOff.replace('"false" />', '"true" tools:replace="android:value" />')
+  }</application></manifest>`;
+  assert.equal(readAndroidReleaseAnalyticsCollection(manifest, releaseOn), 'true');
+  assert.equal(readAndroidReleaseAnalyticsCollection(manifest, undefined), 'false');
+  assert.equal(readAndroidReleaseAnalyticsCollection(manifest, '<manifest />'), 'false');
+  assert.equal(
+    readAndroidReleaseAnalyticsCollection(
+      referenceManifest,
+      `<manifest>${collectionOff}</manifest>`,
+    ),
+    'false',
+  );
+  assert.equal(
+    readAndroidReleaseAnalyticsCollection(
+      manifest,
+      '<manifest><meta-data android:name="firebase_analytics_collection_enabled" tools:node="remove" /></manifest>',
+    ),
+    '',
+    'a release entry that removes the main one leaves the default on',
+  );
 
   assert.equal(iosInfoPlistKeepsAnalyticsOff(referencePlist), false);
   const plist = applyIosInfoPlistAnalyticsCollectionOff(referencePlist);
@@ -327,6 +350,39 @@ try {
       'false',
     );
     assert.equal(iosInfoPlistKeepsAnalyticsOff(readFileSync(plistFile, 'utf8')), true);
+    // A simulator build reads its own plist, generated with the same default.
+    const smokeFile = path.join(shellRoot, 'ios/App/App/Info-Smoke.plist');
+    assert.equal(
+      iosInfoPlistKeepsAnalyticsOff(
+        plan.files.find((file) => file.path.endsWith('/Info-Smoke.plist'))?.content ?? '',
+      ),
+      true,
+    );
+    assert.equal(iosInfoPlistKeepsAnalyticsOff(readFileSync(smokeFile, 'utf8')), true);
+    assert.equal(nativeShellKeepsAnalyticsOff(shellRoot, 'ios'), true);
+    assert.equal(nativeShellKeepsAnalyticsOff(shellRoot, 'android'), true);
+    // A release manifest that turns collection back on, or a simulator plist
+    // without the key, is a project that collects by default.
+    const releaseManifestFile = path.join(shellRoot, 'android/app/src/release/AndroidManifest.xml');
+    mkdirSync(path.dirname(releaseManifestFile), { recursive: true });
+    writeFileSync(
+      releaseManifestFile,
+      `<manifest><application>${collectionOn}</application></manifest>`,
+    );
+    assert.equal(nativeShellKeepsAnalyticsOff(shellRoot, 'android'), false);
+    rmSync(path.dirname(releaseManifestFile), { recursive: true });
+    const smokeWith = readFileSync(smokeFile, 'utf8');
+    writeFileSync(
+      smokeFile,
+      smokeWith.replace(/<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED<\/key>\s*<false\/>/u, ''),
+    );
+    assert.equal(nativeShellKeepsAnalyticsOff(shellRoot, 'ios'), false);
+    assert.ok(
+      planCapacitorShellStarter(input(root)).warnings.some((warning) =>
+        warning.includes('existing iOS project') && warning.includes('Info-Smoke.plist')),
+    );
+    writeFileSync(smokeFile, smokeWith);
+    assert.equal(nativeShellKeepsAnalyticsOff(shellRoot, 'ios'), true);
 
     // The game removes both lines: a later run reports them and rewrites nothing.
     const manifestWithout = readFileSync(manifestFile, 'utf8').replace(collectionOff, '');
@@ -730,6 +786,30 @@ try {
       materializeNativeAnalyticsCollectionOff(shell, platform);
       assert.deepEqual(analyticsMessages(platform), []);
     }
+    // The release source set wins over the main manifest, and a simulator
+    // plist that leaves collection on is reported like the release one.
+    const releaseManifest = path.join(shell, 'android/app/src/release/AndroidManifest.xml');
+    mkdirSync(path.dirname(releaseManifest), { recursive: true });
+    writeFileSync(
+      releaseManifest,
+      `<manifest><application>${collectionOn}</application></manifest>`,
+    );
+    assert.match(
+      analyticsMessages('android').join('\n'),
+      /^warning: .*collecting from the first launch.*src\/release\/AndroidManifest\.xml/u,
+    );
+    rmSync(releaseManifest);
+    assert.deepEqual(analyticsMessages('android'), []);
+    const smokePlist = path.join(shell, 'ios/App/App/Info-Smoke.plist');
+    writeFileSync(smokePlist, referencePlist);
+    assert.match(
+      analyticsMessages('ios').join('\n'),
+      /^warning: .*collecting from the first launch.*Info-Smoke\.plist/u,
+    );
+    materializeNativeAnalyticsCollectionOff(shell, 'ios');
+    assert.equal(iosInfoPlistKeepsAnalyticsOff(readFileSync(smokePlist, 'utf8')), true);
+    assert.deepEqual(analyticsMessages('ios'), []);
+
     // An empty file is what the template's own check treats as missing.
     writeFileSync(path.join(shell, 'android/app/google-services.json'), '  \n');
     assert.equal(analyticsMessages('android').length, 1);

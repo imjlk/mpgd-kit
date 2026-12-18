@@ -154,8 +154,12 @@ The gateway runs after the app has started. So that Firebase collects nothing
 before that, the native project sets Firebase's own default to off:
 
 - Android, `AndroidManifest.xml` inside `<application>`:
-  `<meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />`
-- iOS, `Info.plist`: `<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>`
+  `<meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />`.
+  An entry in `src/release/AndroidManifest.xml` overrides the main one, so
+  the checks read the value the release build ends up with.
+- iOS, `Info.plist`: `<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>`,
+  and the same key in `Info-Smoke.plist`, which a simulator build reads in
+  place of the release plist.
 
 The initializer writes both into a native project it generates. When a
 generated project has a layout it cannot edit, it finishes the rest of the

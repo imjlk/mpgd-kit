@@ -29,7 +29,11 @@ export const androidAnalyticsCollectionMetaData = 'firebase_analytics_collection
 export const iosAnalyticsCollectionKey = 'FIREBASE_ANALYTICS_COLLECTION_ENABLED';
 
 const androidManifestFile = 'android/app/src/main/AndroidManifest.xml';
+/** Gradle merges the release source set's manifest over the main one. */
+const androidReleaseManifestFile = 'android/app/src/release/AndroidManifest.xml';
 const iosInfoPlistFile = 'ios/App/App/Info.plist';
+/** The Info.plist a simulator build of the shell reads in place of the release one. */
+const iosSmokeInfoPlistFile = 'ios/App/App/Info-Smoke.plist';
 const androidCollectionOffEntry =
   `<meta-data android:name="${androidAnalyticsCollectionMetaData}" android:value="false" />`;
 
@@ -39,8 +43,10 @@ const androidCollectionOffEntry =
  * and the gateway turns it off.
  */
 export const analyticsNativeSteps: Readonly<Record<'android' | 'ios', string>> = Object.freeze({
-  android: `In ${androidManifestFile}, add ${androidCollectionOffEntry} inside <application>.`,
-  ios: `In ${iosInfoPlistFile}, add <key>${iosAnalyticsCollectionKey}</key><false/>.`,
+  android: `In ${androidManifestFile}, add ${androidCollectionOffEntry} inside <application>; `
+    + `an entry in ${androidReleaseManifestFile} overrides it.`,
+  ios: `In ${iosInfoPlistFile}, and in ${iosSmokeInfoPlistFile} for simulator builds, add `
+    + `<key>${iosAnalyticsCollectionKey}</key><false/>.`,
 });
 
 function withoutXmlComments(source: string): string {
@@ -59,6 +65,21 @@ export function readAndroidManifestAnalyticsCollection(manifest: string): string
   return /\sandroid:value\s*=\s*(?:"([^"]*)"|'([^']*)')/u.exec(element[0])?.slice(1).find(
     (value) => value !== undefined,
   ) ?? '';
+}
+
+/**
+ * The collection default a release build ends up with. Gradle merges the
+ * release source set's manifest over the main one, so an entry there wins,
+ * including one that removes the main entry (read as an empty value).
+ */
+export function readAndroidReleaseAnalyticsCollection(
+  manifest: string,
+  releaseManifest: string | undefined,
+): string | undefined {
+  return (releaseManifest === undefined
+    ? undefined
+    : readAndroidManifestAnalyticsCollection(releaseManifest))
+    ?? readAndroidManifestAnalyticsCollection(manifest);
 }
 
 /**
@@ -99,7 +120,11 @@ function readFile(file: string): string | undefined {
   return existsSync(file) && lstatSync(file).isFile() ? readFileSync(file, 'utf8') : undefined;
 }
 
-/** Whether the platform's native project starts with Firebase's collection off; `undefined` without the file. */
+/**
+ * Whether the platform's native project starts with Firebase's collection
+ * off; `undefined` without the file. Android answers for the release build,
+ * iOS for the release Info.plist and the simulator one when it exists.
+ */
 export function nativeShellKeepsAnalyticsOff(
   shellRoot: string,
   platform: 'android' | 'ios',
@@ -108,10 +133,18 @@ export function nativeShellKeepsAnalyticsOff(
     const manifest = readFile(path.join(shellRoot, androidManifestFile));
     return manifest === undefined
       ? undefined
-      : readAndroidManifestAnalyticsCollection(manifest) === 'false';
+      : readAndroidReleaseAnalyticsCollection(
+        manifest,
+        readFile(path.join(shellRoot, androidReleaseManifestFile)),
+      ) === 'false';
   }
   const plist = readFile(path.join(shellRoot, iosInfoPlistFile));
-  return plist === undefined ? undefined : iosInfoPlistKeepsAnalyticsOff(plist);
+  if (plist === undefined) {
+    return undefined;
+  }
+  const smoke = readFile(path.join(shellRoot, iosSmokeInfoPlistFile));
+  return iosInfoPlistKeepsAnalyticsOff(plist)
+    && (smoke === undefined || iosInfoPlistKeepsAnalyticsOff(smoke));
 }
 
 /**
@@ -124,28 +157,22 @@ export function materializeNativeAnalyticsCollectionOff(
   shellRoot: string,
   platform: 'android' | 'ios',
 ): void {
-  const file = path.join(
-    shellRoot,
-    platform === 'android' ? androidManifestFile : iosInfoPlistFile,
-  );
-  const source = readFile(file);
-  const next = source === undefined
-    ? undefined
-    : platform === 'android'
-      ? applyAndroidManifestAnalyticsCollectionOff(source)
-      : applyIosInfoPlistAnalyticsCollectionOff(source);
-  const off = next !== undefined
-    && (platform === 'android'
-      ? readAndroidManifestAnalyticsCollection(next) === 'false'
-      : iosInfoPlistKeepsAnalyticsOff(next));
-  if (next === undefined || !off) {
+  const [files, apply] = platform === 'android'
+    ? [[androidManifestFile], applyAndroidManifestAnalyticsCollectionOff] as const
+    : [[iosInfoPlistFile, iosSmokeInfoPlistFile], applyIosInfoPlistAnalyticsCollectionOff] as const;
+  for (const relative of files) {
+    const file = path.join(shellRoot, relative);
+    const source = readFile(file);
+    const next = source === undefined ? undefined : apply(source);
+    if (next !== undefined && next !== source) {
+      writeFileSync(file, next);
+    }
+  }
+  if (nativeShellKeepsAnalyticsOff(shellRoot, platform) !== true) {
     throw new Error(
       `The generated ${platform === 'android' ? 'Android' : 'iOS'} project has an unexpected layout; `
         + `turn Firebase's collection default off yourself. ${analyticsNativeSteps[platform]}`,
     );
-  }
-  if (next !== source) {
-    writeFileSync(file, next);
   }
 }
 
@@ -269,12 +296,16 @@ export function inspectAnalyticsShell(input: {
   readonly platform: 'android' | 'ios';
   readonly shellApp: string;
   readonly shellPackage: unknown;
-  /** The Android manifest source. */
+  /** The main Android manifest source. */
   readonly androidManifest?: string;
+  /** The release source set's manifest source, which Gradle merges over the main one. */
+  readonly androidReleaseManifest?: string;
   /** The App target's `project.pbxproj` source, for iOS. */
   readonly iosProject?: string;
   /** The release Info.plist source, for iOS. */
   readonly iosInfoPlist?: string;
+  /** The simulator build's Info.plist source, for iOS. */
+  readonly iosSmokeInfoPlist?: string;
 }): readonly NativeShellPolicyIssue[] {
   if (!shellUsesFirebaseAnalytics(input.shellPackage)) {
     return [];
@@ -297,7 +328,8 @@ export function inspectAnalyticsShell(input: {
       });
     }
     if (input.androidManifest !== undefined
-      && readAndroidManifestAnalyticsCollection(input.androidManifest) !== 'false') {
+      && readAndroidReleaseAnalyticsCollection(input.androidManifest, input.androidReleaseManifest)
+        !== 'false') {
       issues.push(collectsByDefault('android'));
     }
     return issues;
@@ -310,7 +342,8 @@ export function inspectAnalyticsShell(input: {
         + 'Download it from the Firebase console and add it to the App target in Xcode.',
     });
   }
-  if (input.iosInfoPlist !== undefined && !iosInfoPlistKeepsAnalyticsOff(input.iosInfoPlist)) {
+  if ([input.iosInfoPlist, input.iosSmokeInfoPlist]
+    .some((plist) => plist !== undefined && !iosInfoPlistKeepsAnalyticsOff(plist))) {
     issues.push(collectsByDefault('ios'));
   }
   return issues;

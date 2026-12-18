@@ -38,6 +38,7 @@ import {
   analyticsPlugin,
   analyticsProviderId,
   analyticsRemovalWarning,
+  applyIosInfoPlistAnalyticsCollectionOff,
   materializeNativeAnalyticsCollectionOff,
   planAnalyticsProvider,
 } from './analytics-starter.js';
@@ -845,7 +846,13 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
   const smokePath = `${shellPath}/ios/App/App/Info-Smoke.plist`;
   safeDestination(gameRoot, smokePath);
   if (readExisting(path.join(gameRoot, smokePath)) === undefined) {
-    requestedFiles.push({ path: smokePath, content: smokeInfoPlist(input.displayName) });
+    requestedFiles.push({
+      path: smokePath,
+      // A simulator build reads this plist, so it carries the collection default too.
+      content: analyticsPlugins.length > 0
+        ? applyIosInfoPlistAnalyticsCollectionOff(smokeInfoPlist(input.displayName))
+        : smokeInfoPlist(input.displayName),
+    });
   }
   const files = requestedFiles.filter(
     (file) => readExisting(path.join(gameRoot, file.path)) !== file.content,

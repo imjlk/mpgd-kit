@@ -84,6 +84,9 @@ export function inspectNativeStorePolicy(input: {
     }));
     const plist = join(dirname(dirname(project)), readIosReleaseInfoPlist(projectSource));
     const plistSource = existsSync(plist) ? readFileSync(plist, 'utf8') : undefined;
+    // A simulator build reads this plist in place of the release one.
+    const smokePlist = join(dirname(dirname(project)), 'App/Info-Smoke.plist');
+    const smokePlistSource = existsSync(smokePlist) ? readFileSync(smokePlist, 'utf8') : undefined;
     // `--providers analytics`: the Firebase config and the collection default.
     issues.push(...inspectAnalyticsShell({
       platform: 'ios',
@@ -91,6 +94,7 @@ export function inspectNativeStorePolicy(input: {
       shellPackage: shellPackageJson,
       iosProject: projectSource,
       ...(plistSource === undefined ? {} : { iosInfoPlist: plistSource }),
+      ...(smokePlistSource === undefined ? {} : { iosSmokeInfoPlist: smokePlistSource }),
     }));
     if (plistSource !== undefined) {
       issues.push(
@@ -155,7 +159,8 @@ export function inspectNativeStorePolicy(input: {
       platform: 'android',
       shellApp: input.shellApp,
       shellPackage: shellPackageJson,
-      androidManifest: `${manifestSource}\n${releaseSource}`,
+      androidManifest: manifestSource,
+      androidReleaseManifest: releaseSource,
     }),
   ];
 }
