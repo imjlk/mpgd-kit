@@ -251,11 +251,20 @@ assert.equal(
 );
 
 // The notifications subpath loads without its optional plugins, which this
-// consumer does not install: the loader leaves both out, the provider fails
-// closed, and the gateway serves notifications v2 and v1 from it.
+// consumer does not install: the loader leaves out the local plugin, whose
+// package it cannot import, the provider fails closed, and the gateway serves
+// notifications v2 and v1 from it.
 assert.deepEqual(await loadCapacitorNotificationSdks({
-  runtime: { isNativePlatform: () => true, isPluginAvailable: () => true },
+  runtime: {
+    isNativePlatform: () => true,
+    isPluginAvailable: (name) => name === 'LocalNotifications',
+  },
 }), {});
+// The push plugin needs no package in the bundle: the loader takes it by the
+// name the native plugin registers.
+assert.deepEqual(Object.keys(await loadCapacitorNotificationSdks({
+  runtime: { isNativePlatform: () => true, isPluginAvailable: () => true },
+})), ['push']);
 const notificationsGateway = createCapacitorPlatformGateway({
   target: 'android', appVersion: '1', buildId: 'packed-notifications',
   bridge: {

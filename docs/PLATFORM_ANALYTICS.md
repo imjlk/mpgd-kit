@@ -131,6 +131,14 @@ as notifications: `android/app/google-services.json` and
 `GoogleService-Info.plist` in the iOS App target. A production build fails
 without the file of its platform.
 
+The initializer installs the plugin's 8.x line unless the shell package
+already pins another version; a Capacitor 9 shell can pin 9.x. Move the
+shell's other `@capacitor-firebase/*` plugins, and those of other projects in
+the same pnpm workspace, to the same major: the two lines need different
+`firebase` versions, and a workspace that mixes them can break the bundle of
+a game that imports one of the plugins
+([details](FIREBASE_NOTIFICATIONS.md#one-major-line-for-the-firebase-plugins)).
+
 **Collection waits for the game.** With the plugin installed the gateway keeps
 Firebase off until the game calls `setCollectionEnabled(true)`:
 

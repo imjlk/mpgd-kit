@@ -1,12 +1,19 @@
-import { Capacitor, type PermissionState, type PluginListenerHandle } from '@capacitor/core';
+import {
+  Capacitor,
+  registerPlugin,
+  type PermissionState,
+  type PluginListenerHandle,
+} from '@capacitor/core';
 
 // The two plugin surfaces the Capacitor notifications provider uses
 // (notifications RFC "Provider profiles", Capacitor). The provider speaks
 // only these interfaces, as the commerce provider speaks `StoreSdk`, so tests
 // drive it with fakes and the plugins stay optional peers that only
-// `loadCapacitorNotificationSdks` imports, dynamically. The shapes follow
-// `@capacitor-firebase/messaging` 8.x and `@capacitor/local-notifications`
-// 8.x, narrowed to what the provider calls.
+// `loadCapacitorNotificationSdks` reaches: the push plugin by the name it
+// registers with Capacitor, the local plugin through a dynamic import. The
+// shapes follow `@capacitor-firebase/messaging` 8.x and 9.x and
+// `@capacitor/local-notifications` 8.x and 9.x, narrowed to what the provider
+// calls.
 
 /**
  * Permission strings the plugins report. The installed 8.x plugins collapse
@@ -45,6 +52,10 @@ export interface NotificationSdkChannel {
  * (`@capacitor-firebase/messaging`). iOS registers through Firebase Messaging
  * too, and FCM relays to APNs. Do not install `@capacitor/push-notifications`
  * next to it: on iOS both claim Capacitor's one push handler.
+ *
+ * The provider registers FCM tokens (`getToken`, `tokenReceived`). Plugin 9.x
+ * can switch an app to Firebase Installation IDs, after which both stop
+ * working; leave that setting off in the shell.
  */
 export interface PushSdk {
   /** On Android 12 and lower the plugin answers `granted` whatever the system setting is. */
@@ -171,7 +182,11 @@ export interface CapacitorNotificationSdkRuntime {
 export interface LoadCapacitorNotificationSdksInput {
   /** Defaults to `Capacitor` from `@capacitor/core`. */
   readonly runtime?: CapacitorNotificationSdkRuntime;
-  /** Defaults to `import('@capacitor-firebase/messaging')`. */
+  /**
+   * Imports the push plugin's package, for a game that wants its exported
+   * object. By default the loader takes the native plugin by its registered
+   * name and the bundle does not import `@capacitor-firebase/messaging`.
+   */
   readonly importPush?: () => Promise<{ readonly FirebaseMessaging: unknown }>;
   /** Defaults to `import('@capacitor/local-notifications')`. */
   readonly importLocal?: () => Promise<{ readonly LocalNotifications: unknown }>;
@@ -186,11 +201,14 @@ export const capacitorNotificationPluginNames = Object.freeze({
 /**
  * Loads the two optional plugins. Each half is absent, so the provider fails
  * closed for it, when the app does not run natively (a browser preview would
- * reach the plugins' web fallbacks), when the shell has no native
- * implementation of the plugin, or when the package cannot be imported. A
- * game that bundles `@mpgd/adapter-capacitor/notifications` installs both
- * peers, so the bundler resolves both imports; the native shell decides which
- * plugin is present.
+ * reach the plugins' web fallbacks) or when the shell has no native
+ * implementation of the plugin; the local half also when its package cannot
+ * be imported.
+ *
+ * The push plugin's package is not imported: its web half imports the
+ * `firebase` SDK, which a bundler follows whenever the package resolves, also
+ * for a game that never uses push. On a device the package's export is the
+ * same proxy `registerPlugin` returns for the name.
  */
 export async function loadCapacitorNotificationSdks(
   input: LoadCapacitorNotificationSdksInput = {},
@@ -201,10 +219,9 @@ export async function loadCapacitorNotificationSdks(
   }
   const [push, local] = await Promise.all([
     runtime.isPluginAvailable(capacitorNotificationPluginNames.push)
-      ? importPlugin(
-          input.importPush ?? (() => import('@capacitor-firebase/messaging')),
-          'FirebaseMessaging',
-        )
+      ? input.importPush === undefined
+        ? registeredPushPlugin()
+        : importPlugin(input.importPush, 'FirebaseMessaging')
       : undefined,
     runtime.isPluginAvailable(capacitorNotificationPluginNames.local)
       ? importPlugin(
@@ -217,6 +234,17 @@ export async function loadCapacitorNotificationSdks(
     ...(push === undefined ? {} : { push: push.plugin as PushSdk }),
     ...(local === undefined ? {} : { local: local.plugin as LocalNotificationSdk }),
   };
+}
+
+let pushPlugin: { readonly plugin: object } | undefined;
+
+/**
+ * The push plugin by its registered name, boxed like an imported one.
+ * Registered once: Capacitor warns about a second registration of a name.
+ */
+function registeredPushPlugin(): { readonly plugin: object } {
+  pushPlugin ??= { plugin: registerPlugin<PushSdk>(capacitorNotificationPluginNames.push) };
+  return pushPlugin;
 }
 
 /**
