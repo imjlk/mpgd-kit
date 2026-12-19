@@ -47,6 +47,19 @@ describe('play integrity error codes', () => {
     expect(new Set(playIntegrityErrorCodes).size).toBe(playIntegrityErrorCodes.length);
   });
 
+  it('is the list the server keeps for its log events', () => {
+    const serverSource = readFileSync(
+      fileURLToPath(
+        new URL('../../../packages/game-services/src/play-integrity.ts', import.meta.url),
+      ),
+      'utf8',
+    );
+    const list = /export const playIntegrityClientFailureCodes[^=]*= Object\.freeze\(\[([\s\S]*?)\]\);/u
+      .exec(serverSource)?.[1] ?? '';
+    const serverCodes = Array.from(list.matchAll(/'(PLAY_INTEGRITY_\w+)'/gu), (match) => match[1] ?? '');
+    expect(serverCodes).toEqual([...playIntegrityErrorCodes]);
+  });
+
   it('agrees with the native policy on what is worth retrying', () => {
     const retryable = [...nativeFailures()].filter(([, retry]) => retry).map(([code]) => code);
     expect(retryable.sort()).toEqual([...playIntegrityRetryableErrorCodes].sort());

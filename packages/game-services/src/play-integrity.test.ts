@@ -15,6 +15,7 @@ import {
   defaultPlayIntegrityClockToleranceMs,
   defaultPlayIntegrityMaxTokenAgeMs,
   PlayIntegrityApiError,
+  playIntegrityClientFailureCodes,
   playIntegrityFindings,
   playIntegrityReplayTtlMarginSeconds,
   playIntegrityRequestBindingFindings,
@@ -253,6 +254,20 @@ const signal = new AbortController().signal;
   assert.equal(unminted.code, 'PLAY_INTEGRITY_API_ACCESS_TOKEN_UNAVAILABLE');
   assert.equal(unminted.retryable, false);
   assert.ok(unminted.cause instanceof GoogleAccessTokenError);
+
+  // Another rejection of an injected token source is not passed on as the cause.
+  const foreignSource = createPlayIntegrityClient({
+    getAccessToken: () => {
+      throw new Error(`token source failed for ${integrityToken}`);
+    },
+    fetch: countingFetch,
+  });
+  const unknownSource = await apiErrorOf(
+    foreignSource.decodeIntegrityToken({ packageName, integrityToken, signal }),
+  );
+  assert.equal(unknownSource.code, 'PLAY_INTEGRITY_API_ACCESS_TOKEN_UNAVAILABLE');
+  assert.equal(unknownSource.retryable, true);
+  assert.equal(unknownSource.cause, undefined);
 
   const blankToken = createPlayIntegrityClient({ getAccessToken: () => '', fetch: countingFetch });
   assert.equal(
@@ -847,6 +862,21 @@ function verifierFor(
   });
   assert.deepEqual(foreign.findings, ['TOKEN_MISSING']);
   assert.equal(foreign.clientFailure, undefined);
+  // A client names its own code: the handler gets it, the log event only a code the plugin reports.
+  const invented = await counting.verify({
+    result: readPlatformIntegrityTokenResult({
+      ok: false,
+      provider: 'play-integrity',
+      reason: 'unavailable',
+      code: 'PLAYER_ALICE',
+    }),
+    requestHash,
+  });
+  assert.deepEqual(invented.clientFailure, {
+    provider: 'play-integrity',
+    reason: 'unavailable',
+    code: 'PLAYER_ALICE',
+  });
   assert.equal(decodes, 0);
   assert.deepEqual(
     events.map((event) => [event.findings, event.clientFailureReason, event.clientFailureCode]),
@@ -855,8 +885,115 @@ function verifierFor(
       [['TOKEN_MISSING'], 'transient', 'PLAY_INTEGRITY_NETWORK_ERROR'],
       [['TOKEN_MISSING'], 'unsupported', undefined],
       [['TOKEN_MISSING'], undefined, undefined],
+      [['TOKEN_MISSING'], 'unavailable', undefined],
     ],
   );
+  assert.equal(playIntegrityClientFailureCodes.includes('PLAY_INTEGRITY_NETWORK_ERROR'), true);
+  assert.equal(
+    new Set(playIntegrityClientFailureCodes).size,
+    playIntegrityClientFailureCodes.length,
+  );
+}
+
+// The log hook gets its own arrays: editing them changes neither the answer nor the decision.
+{
+  const tampering = createPlayIntegrityVerifier({
+    packageName,
+    client: {
+      decodeIntegrityToken: async () =>
+        genuine({ deviceIntegrity: { deviceRecognitionVerdict: [] } }),
+    },
+    blockOn: ['DEVICE_INTEGRITY_NOT_MET'],
+    now: () => now,
+    onVerification: (event) => {
+      (event.findings as PlayIntegrityFinding[]).length = 0;
+      (event.blockedBy as PlayIntegrityFinding[]).length = 0;
+      (event.deviceRecognitionVerdict as string[]).push('MEETS_DEVICE_INTEGRITY');
+    },
+  });
+  const blocked = await tampering.verify({ result: sent, requestHash });
+  assert.deepEqual(blocked.findings, ['DEVICE_INTEGRITY_NOT_MET']);
+  assert.deepEqual(blocked.blockedBy, ['DEVICE_INTEGRITY_NOT_MET']);
+  assert.equal(blocked.allowed, false);
+  assert.deepEqual(blocked.verdict?.deviceIntegrity.deviceRecognitionVerdict, []);
+}
+
+// A version code is an int64: one past the largest is not kept.
+{
+  const versionCodeOf = (versionCode: unknown): string | undefined =>
+    readPlayIntegrityVerdict(
+      genuine({ appIntegrity: { appRecognitionVerdict: 'PLAY_RECOGNIZED', versionCode } }),
+    )
+      ?.appIntegrity.versionCode;
+  assert.equal(versionCodeOf('9223372036854775807'), '9223372036854775807');
+  assert.equal(versionCodeOf('9223372036854775808'), undefined);
+  assert.equal(versionCodeOf('9999999999999999999'), undefined);
+  assert.equal(versionCodeOf('1000000000000000000'), '1000000000000000000');
+}
+
+// A fetch that ignores the signal does not hold a direct caller of the client,
+// and the response it still delivers is dropped unread.
+{
+  let deliver: (response: Response) => void = () => undefined;
+  let started = false;
+  let cancelled = false;
+  const deaf = createPlayIntegrityClient({
+    getAccessToken: () => accessToken,
+    fetch: () =>
+      new Promise<Response>((resolve) => {
+        started = true;
+        deliver = resolve;
+      }),
+  });
+  const caller = new AbortController();
+  const pending = apiErrorOf(
+    deaf.decodeIntegrityToken({ packageName, integrityToken, signal: caller.signal }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(started, true);
+  caller.abort();
+  const aborted = await pending;
+  assert.equal(aborted.code, 'PLAY_INTEGRITY_API_ABORTED');
+  assert.equal(aborted.retryable, true);
+  deliver(
+    new Response(
+      new ReadableStream<Uint8Array>({
+        cancel() {
+          cancelled = true;
+        },
+      }),
+    ),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(cancelled, true);
+}
+
+// A refused access token is forgotten before the error body is read: a body
+// that stalls does not leave it cached.
+{
+  let finish: () => void = () => undefined;
+  const dropped: string[] = [];
+  const stalled = clientAnswering(
+    () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            finish = () => controller.close();
+          },
+        }),
+        { status: 401 },
+      ),
+    dropped,
+  );
+  const pending = apiErrorOf(
+    stalled.client.decodeIntegrityToken({ packageName, integrityToken, signal }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(dropped, [accessToken]);
+  finish();
+  const refused = await pending;
+  assert.equal(refused.code, 'PLAY_INTEGRITY_API_UNAUTHORIZED');
+  assert.deepEqual(dropped, [accessToken]);
 }
 
 // The decode call is bounded: a timeout is an outage, the caller's own abort is an abort.

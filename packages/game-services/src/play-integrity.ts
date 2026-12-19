@@ -123,7 +123,8 @@ export function createPlayIntegrityAccessTokenSource(
  * - `PLAY_INTEGRITY_API_MALFORMED_RESPONSE`: an answer that is not a decoded
  *   payload, a redirect, or any other status.
  * - `PLAY_INTEGRITY_API_ACCESS_TOKEN_UNAVAILABLE`: no access token could be
- *   minted (see `cause`, a `GoogleAccessTokenError`).
+ *   minted (`cause` is the token source's `GoogleAccessTokenError`, when
+ *   that is what it rejected with).
  * - `PLAY_INTEGRITY_API_ABORTED`: the caller's signal ended the call.
  */
 export type PlayIntegrityApiErrorCode =
@@ -246,7 +247,9 @@ export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): 
             ...(error instanceof GoogleAccessTokenError && error.retryAfterSeconds !== undefined
               ? { retryAfterSeconds: error.retryAfterSeconds }
               : {}),
-            cause: error,
+            // Only the token source's own error is passed on: any other
+            // rejection of an injected source could carry anything.
+            ...(error instanceof GoogleAccessTokenError ? { cause: error } : {}),
           },
         );
       }
@@ -254,9 +257,9 @@ export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): 
         || /[\s\x00-\x1f\x7f]/u.test(accessToken)) {
         throw new PlayIntegrityApiError('PLAY_INTEGRITY_API_ACCESS_TOKEN_UNAVAILABLE', false);
       }
-      let response: Response;
-      try {
-        response = await requestFetch(
+      // A fetch that ignores the signal is still bounded by it.
+      const pending = Promise.resolve().then(() =>
+        requestFetch(
           `${playIntegrityOrigin}/v1/${encodeURIComponent(packageName)}:decodeIntegrityToken`,
           {
             method: 'POST',
@@ -269,8 +272,14 @@ export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): 
             redirect: 'manual',
             signal,
           },
-        );
+        ),
+      );
+      let response: Response;
+      try {
+        response = await untilAborted(pending, signal);
       } catch {
+        // A response that still arrives after the abort is dropped unread.
+        void pending.then(discardBody).catch(() => undefined);
         // A fetch error can carry the request, which holds the integrity token.
         throw new PlayIntegrityApiError(
           signal.aborted ? 'PLAY_INTEGRITY_API_ABORTED' : 'PLAY_INTEGRITY_API_UNAVAILABLE',
@@ -286,12 +295,14 @@ export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): 
       }
       if (!response.ok) {
         const retryAfterSeconds = readRetryAfter(response);
-        // Only Google's canonical status is read from the error body; the
-        // body itself is never passed on.
-        const googleStatus = await readGoogleErrorStatus(response);
+        // The refused access token is forgotten before the body is read: a
+        // body that stalls must not leave it cached for the next call.
         if (response.status === 401) {
           forgetAccessToken(accessToken);
         }
+        // Only Google's canonical status is read from the error body; the
+        // body itself is never passed on.
+        const googleStatus = await readGoogleErrorStatus(response);
         throw apiErrorOf(response.status, googleStatus, retryAfterSeconds);
       }
       let body: unknown;
@@ -528,6 +539,38 @@ export type PlayIntegrityFinding =
   | 'DEVICE_INTEGRITY_NOT_MET'
   | 'APP_NOT_LICENSED';
 
+/**
+ * The failure codes the kit's Android plugin (`@mpgd/capacitor-play-integrity`)
+ * reports when it has no token (its `playIntegrityErrorCodes`; the plugin's
+ * tests check both lists agree). The log event carries a client's code only
+ * when it is one of these. The game's handler still gets whatever well-formed
+ * code the client sent, in `clientFailure`.
+ */
+export const playIntegrityClientFailureCodes: readonly string[] = Object.freeze([
+  'PLAY_INTEGRITY_INVALID_ARGUMENT',
+  'PLAY_INTEGRITY_NOT_PREPARED',
+  'PLAY_INTEGRITY_UNAVAILABLE',
+  'PLAY_INTEGRITY_TIMEOUT',
+  'PLAY_INTEGRITY_INTERRUPTED',
+  'PLAY_INTEGRITY_UNKNOWN_ERROR',
+  'PLAY_INTEGRITY_API_NOT_AVAILABLE',
+  'PLAY_INTEGRITY_PLAY_STORE_NOT_FOUND',
+  'PLAY_INTEGRITY_NETWORK_ERROR',
+  'PLAY_INTEGRITY_APP_NOT_INSTALLED',
+  'PLAY_INTEGRITY_PLAY_SERVICES_NOT_FOUND',
+  'PLAY_INTEGRITY_APP_UID_MISMATCH',
+  'PLAY_INTEGRITY_TOO_MANY_REQUESTS',
+  'PLAY_INTEGRITY_CANNOT_BIND_TO_SERVICE',
+  'PLAY_INTEGRITY_GOOGLE_SERVER_UNAVAILABLE',
+  'PLAY_INTEGRITY_PLAY_STORE_VERSION_OUTDATED',
+  'PLAY_INTEGRITY_PLAY_SERVICES_VERSION_OUTDATED',
+  'PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER_IS_INVALID',
+  'PLAY_INTEGRITY_REQUEST_HASH_TOO_LONG',
+  'PLAY_INTEGRITY_CLIENT_TRANSIENT_ERROR',
+  'PLAY_INTEGRITY_TOKEN_PROVIDER_INVALID',
+  'PLAY_INTEGRITY_INTERNAL_ERROR',
+]);
+
 export const playIntegrityFindings: readonly PlayIntegrityFinding[] = Object.freeze([
   'TOKEN_MISSING',
   'DECODE_FAILED',
@@ -639,7 +682,10 @@ export interface PlayIntegrityVerification {
 /**
  * What the log hook receives: the verification without anything that ties it
  * to a player or a request. It carries no token, no request hash, and no
- * certificate digest.
+ * certificate digest, and its arrays are its own: a hook that edits them does
+ * not change what `verify` returns. `clientFailureCode` is present only for
+ * a code in `playIntegrityClientFailureCodes`, because a client names its
+ * own code.
  */
 export interface PlayIntegrityVerificationEvent {
   readonly provider: typeof playIntegrityProvider;
@@ -695,7 +741,12 @@ export interface CreatePlayIntegrityVerifierInput {
    * `['MEETS_DEVICE_INTEGRITY']` by default.
    */
   readonly acceptedDeviceLabels?: readonly string[];
-  /** How old a token may be; `defaultPlayIntegrityMaxTokenAgeMs` by default. */
+  /**
+   * How old a token may be; `defaultPlayIntegrityMaxTokenAgeMs` by default.
+   * The age is read once, when the decoded verdict is checked and before the
+   * replay store is asked, so a slow store does not turn a fresh token stale
+   * after its single use is recorded.
+   */
   readonly maxTokenAgeMs?: number;
   /** How far ahead of this server's clock a timestamp may be. */
   readonly clockToleranceMs?: number;
@@ -979,16 +1030,16 @@ function eventOf(
     packageName,
     ...(typeof action === 'string' && /^[a-z][a-z0-9_.:-]{0,63}$/u.test(action) ? { action } : {}),
     outcome: verification.outcome,
-    findings: verification.findings,
+    findings: [...verification.findings],
     mode: verification.mode,
     allowed: verification.allowed,
-    blockedBy: verification.blockedBy,
+    blockedBy: [...verification.blockedBy],
     requestBound: verification.requestBound,
     ...(verdict === undefined
       ? {}
       : {
           appRecognitionVerdict: verdict.appIntegrity.appRecognitionVerdict,
-          deviceRecognitionVerdict: verdict.deviceIntegrity.deviceRecognitionVerdict,
+          deviceRecognitionVerdict: [...verdict.deviceIntegrity.deviceRecognitionVerdict],
           appLicensingVerdict: verdict.accountDetails.appLicensingVerdict,
           ...(verdict.appIntegrity.versionCode === undefined
             ? {}
@@ -1010,7 +1061,10 @@ function eventOf(
       ? {}
       : {
           clientFailureReason: clientFailure.reason,
-          ...(clientFailure.code === undefined ? {} : { clientFailureCode: clientFailure.code }),
+          ...(clientFailure.code !== undefined
+            && playIntegrityClientFailureCodes.includes(clientFailure.code)
+            ? { clientFailureCode: clientFailure.code }
+            : {}),
         }),
   };
 }
@@ -1124,7 +1178,11 @@ function readInt64Text(value: unknown): string | undefined {
   if (typeof value === 'number') {
     return Number.isSafeInteger(value) && value >= 0 ? String(value) : undefined;
   }
-  return typeof value === 'string' && /^(?:0|[1-9][0-9]{0,18})$/u.test(value) ? value : undefined;
+  if (typeof value !== 'string' || !/^(?:0|[1-9][0-9]{0,18})$/u.test(value)) {
+    return undefined;
+  }
+  // 19 digits can still be past the largest int64; equal lengths compare as numbers.
+  return value.length < 19 || value <= '9223372036854775807' ? value : undefined;
 }
 
 function readTimestampMillis(value: unknown): number | undefined {
