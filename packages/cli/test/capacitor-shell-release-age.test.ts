@@ -16,6 +16,7 @@ import path from 'node:path';
 import { installCapacitorShellStandalone } from '../src/capacitor-shell-starter.js';
 import {
   findPnpmWorkspaceFile,
+  inspectMinimumReleaseAgeExclude,
   kitReleaseAgeExclusions,
   readMinimumReleaseAgeExclude,
   readShellReleaseAgeExclusions,
@@ -77,11 +78,73 @@ const exclude = '--config.minimum-release-age-exclude=';
     [],
   );
   assert.deepEqual(readMinimumReleaseAgeExclude('minimumReleaseAgeExclude: *trusted\n'), []);
+  assert.deepEqual(readMinimumReleaseAgeExclude('minimumReleaseAgeExclude:\nnext: 1\n'), []);
+}
+
+// A flow sequence is read item by item, not split as text.
+{
+  const flow = (list: string): unknown => inspectMinimumReleaseAgeExclude(
+    `minimumReleaseAgeExclude: ${list}\n`,
+  );
+  const set = (entries: readonly string[]): unknown => ({ state: 'set', entries, unread: 0 });
+  // The list ends at its own bracket: one inside the comment after it is not the end.
+  assert.deepEqual(flow("['@mpgd/platform'] # reviewed [kit only]"), set(['@mpgd/platform']));
+  assert.deepEqual(flow("['@mpgd/platform']   #]"), set(['@mpgd/platform']));
+  // A comma or a bracket inside a quoted item belongs to the item. This one
+  // names no kit package, so nothing of it is carried to the shell.
+  assert.deepEqual(flow("['left-pad, @mpgd/*, right-pad']"), set(['left-pad, @mpgd/*, right-pad']));
   assert.deepEqual(
-    readMinimumReleaseAgeExclude("minimumReleaseAgeExclude: [\n  '@mpgd/platform',\n]\n"),
+    kitReleaseAgeExclusions(
+      readMinimumReleaseAgeExclude("minimumReleaseAgeExclude: ['left-pad, @mpgd/*, right-pad']\n"),
+    ),
     [],
   );
-  assert.deepEqual(readMinimumReleaseAgeExclude('minimumReleaseAgeExclude:\nnext: 1\n'), []);
+  assert.deepEqual(
+    flow(`["a]b", 'it''s, here', plain#not-a-comment]`),
+    set(['a]b', "it's, here", 'plain#not-a-comment']),
+  );
+  // Over several lines, with comments and a trailing comma.
+  assert.deepEqual(
+    flow(
+      '[\n  \'@mpgd/platform\', # first\n  # a whole-line comment\n  "@mpgd/bridge@0.20.5",\n]  # done',
+    ),
+    set(['@mpgd/platform', '@mpgd/bridge@0.20.5']),
+  );
+  assert.deepEqual(flow('[ ]'), set([]));
+  assert.deepEqual(
+    inspectMinimumReleaseAgeExclude(
+      "packages:\r\n  - a\r\nminimumReleaseAgeExclude: ['@mpgd/platform']\r\nnext: 1\r\n",
+    ),
+    set(['@mpgd/platform']),
+  );
+  // Anything the reader does not follow is unknown, never a partial list.
+  for (const list of [
+    "['@mpgd/platform'",
+    "['@mpgd/platform'] trailing",
+    "['@mpgd/platform' '@mpgd/bridge']",
+    "[, '@mpgd/platform']",
+    "['@mpgd/platform',, '@mpgd/bridge']",
+    "[['@mpgd/platform']]",
+    "[{ name: '@mpgd/platform' }]",
+    '["@mpgd\\/platform"]',
+    "['@mpgd/platform\n']",
+    '[*trusted]',
+    '[key: value]',
+    '*trusted',
+    '!!seq []',
+    "'@mpgd/platform'",
+  ]) {
+    assert.deepEqual(flow(list), { state: 'unknown' }, list);
+    assert.deepEqual(readMinimumReleaseAgeExclude(`minimumReleaseAgeExclude: ${list}\n`), [], list);
+  }
+  assert.deepEqual(inspectMinimumReleaseAgeExclude('packages: []\n'), { state: 'unset' });
+  // A block item the reader cannot read is counted, and the rest is kept.
+  assert.deepEqual(
+    inspectMinimumReleaseAgeExclude(
+      'minimumReleaseAgeExclude:\n  - "@mpgd\\/platform"\n  - \'@mpgd/bridge\'\n',
+    ),
+    { state: 'set', entries: ['@mpgd/bridge'], unread: 1 },
+  );
 }
 
 // Only entries for kit packages are carried, one package or exact version each.
@@ -153,6 +216,7 @@ try {
     workspaceFile: undefined,
     entries: [],
     flags: [],
+    unread: false,
   });
   writeFileSync(workspaceFile, [
     'packages:',
@@ -316,13 +380,44 @@ try {
 
   // The hint says where the applied entries came from.
   assert.ok(
-    shellReleaseAgeFailureHint({ workspaceFile: undefined, entries: [], flags: [] })
+    shellReleaseAgeFailureHint({ workspaceFile: undefined, entries: [], flags: [], unread: false })
       .includes('(no pnpm-workspace.yaml governs this game, so none applied)'),
   );
   assert.ok(
-    shellReleaseAgeFailureHint({ workspaceFile, entries: [], flags: [] })
+    shellReleaseAgeFailureHint({ workspaceFile, entries: [], flags: [], unread: false })
       .includes(`(${workspaceFile} lists none)`),
   );
+
+  // A list the reader cannot follow carries nothing, and the hint says why.
+  writeFileSync(workspaceFile, "minimumReleaseAgeExclude: ['@mpgd/platform'\n");
+  const unreadList = readShellReleaseAgeExclusions(game);
+  assert.deepEqual(unreadList, { workspaceFile, entries: [], flags: [], unread: true });
+  assert.ok(
+    shellReleaseAgeFailureHint(unreadList)
+      .includes(`(${workspaceFile} lists none; part of that list is written in a form this tool does not read`),
+  );
+  // One unreadable item keeps the others, and is still reported.
+  writeFileSync(
+    workspaceFile,
+    'minimumReleaseAgeExclude:\n  - "@mpgd\\/bridge"\n  - \'@mpgd/platform\'\n',
+  );
+  assert.deepEqual(readShellReleaseAgeExclusions(game), {
+    workspaceFile,
+    entries: ['@mpgd/platform'],
+    flags: [`${exclude}@mpgd/platform`],
+    unread: true,
+  });
+  // The flow list the earlier pattern cut at the comment's bracket is carried.
+  writeFileSync(
+    workspaceFile,
+    "minimumReleaseAgeExclude: ['@mpgd/platform'] # reviewed [kit only]\n",
+  );
+  assert.deepEqual(readShellReleaseAgeExclusions(game), {
+    workspaceFile,
+    entries: ['@mpgd/platform'],
+    flags: [`${exclude}@mpgd/platform`],
+    unread: false,
+  });
 
   console.info('Capacitor shell release-age exclusions passed.');
 } finally {
