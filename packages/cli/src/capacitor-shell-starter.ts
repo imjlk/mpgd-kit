@@ -897,9 +897,26 @@ export function applyCapacitorShellStarter(
   plan: CapacitorShellStarterPlan,
   installStagedFile: (temporary: string, destination: string) => void = renameSync,
 ): void {
-  const staged = plan.files.filter((file) => !plan.nativePlatformsToAdd.some((platform) =>
-    file.path.startsWith(`${shellPath}/${platform}/`))).map((file) => {
-    const destination = safeDestination(plan.gameRoot, file.path);
+  installGameFiles(
+    plan.gameRoot,
+    plan.files.filter((file) => !plan.nativePlatformsToAdd.some((platform) =>
+      file.path.startsWith(`${shellPath}/${platform}/`))),
+    installStagedFile,
+  );
+}
+
+/**
+ * Writes game-relative files as one step. Each is written beside its
+ * destination first and moved into place; when a move fails, the files
+ * already moved are put back as they were.
+ */
+export function installGameFiles(
+  gameRoot: string,
+  files: readonly { readonly path: string; readonly content: string }[],
+  installStagedFile: (temporary: string, destination: string) => void = renameSync,
+): void {
+  const staged = files.map((file) => {
+    const destination = safeDestination(gameRoot, file.path);
     mkdirSync(path.dirname(destination), { recursive: true });
     assertNotSymlink(destination);
     const previous = existsSync(destination) ? lstatSync(destination) : undefined;

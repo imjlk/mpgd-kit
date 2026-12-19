@@ -93,9 +93,16 @@ providers requested on a command line.
   deliberate.
 - A step that cannot finish changes nothing: its state is `manual`, and its
   note says what to add by hand.
-- A file the game keeps as a symbolic link is never written through.
+- A file the game keeps as a symbolic link is read, and never written
+  through: a step that would edit it is `manual`, and its note says to make
+  the edit in the file the link points to.
+- A directory kept as a symbolic link is not read. A step that would write
+  under it is `manual`, and so is a step that found nothing to do on that
+  platform, since it could not be checked.
 - `--apply` checks every file against the content the plan was made from and
-  writes nothing when one of them has changed in between.
+  writes nothing when one of them has changed in between. It writes all of
+  the plan or none of it: when a write fails, the files already written are
+  put back as they were.
 - The migration installs nothing and runs neither `cap sync` nor a build.
   Review the written files in version control, then rebuild the native targets.
 

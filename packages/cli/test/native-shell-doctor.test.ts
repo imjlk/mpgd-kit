@@ -4,8 +4,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -476,6 +478,11 @@ try {
         planNativeShellMigration({ gameRoot: root, only: ['android-keep-rules', 'ios-everything'] }),
       /Unknown native project step: ios-everything\. Steps: android-backup-policy, /u,
     );
+    // An empty list is not "every step".
+    assert.throws(
+      () => planNativeShellMigration({ gameRoot: root, only: [] }),
+      /Name at least one native project step\. Steps: android-backup-policy, /u,
+    );
 
     // A plan that no longer matches the game writes nothing at all.
     const full = planNativeShellMigration({ gameRoot: root });
@@ -492,7 +499,44 @@ try {
     assert.equal(readFileSync(path.join(root, rulesPath), 'utf8'), rules);
     assert.equal(readFileSync(path.join(root, manifestPath), 'utf8'), manifest);
 
-    // A file the game keeps as a link is left alone, and the step says so.
+    // A write that fails part of the way puts back what was written: the game
+    // is as it was, with nothing left beside its files.
+    writeFileSync(
+      path.join(root, plistPath),
+      readFileSync(path.join(root, plistPath), 'utf8').slice(0, -1),
+    );
+    const retried = planNativeShellMigration({ gameRoot: root });
+    assert.deepEqual(
+      retried.changes.map((change) => change.path),
+      [rulesPath, manifestPath, plistPath],
+    );
+    const shellFiles = (): readonly string[] =>
+      readdirSync(path.join(root, 'apps/mobile-capacitor'), { recursive: true, encoding: 'utf8' }).sort();
+    const filesBefore = shellFiles();
+    const contentBefore = retried.changes.map((change) =>
+      readFileSync(path.join(root, change.path), 'utf8'),
+    );
+    let moved = 0;
+    assert.throws(
+      () =>
+        applyNativeShellMigration(retried, (temporary, destination) => {
+          moved += 1;
+          if (moved === 2) {
+            throw new Error('The disk is full.');
+          }
+          renameSync(temporary, destination);
+        }),
+      /The disk is full\./u,
+    );
+    assert.equal(moved, 2);
+    assert.deepEqual(shellFiles(), filesBefore);
+    assert.deepEqual(
+      retried.changes.map((change) => readFileSync(path.join(root, change.path), 'utf8')),
+      contentBefore,
+    );
+
+    // A file the game keeps as a link is read and never written through: the
+    // step that would edit it names the manual step.
     const outside = path.join(root, 'shared-rules.pro');
     writeFileSync(outside, rules);
     rmSync(path.join(root, rulesPath));
@@ -501,9 +545,107 @@ try {
     assert.deepEqual(stateOf(linked), { 'android-keep-rules': 'manual' });
     assert.deepEqual(linked.changes, []);
     assert.deepEqual(linked.steps[0]?.notes, [
-      `${rulesPath} is a symbolic link or not a source file, so it is left as it is.`,
+      `${rulesPath} is a symbolic link, so it is not written through; make this step's edit in the file it points to.`,
     ]);
     assert.equal(readFileSync(outside, 'utf8'), rules);
+    // Once the file it points to has the rules, the step is in place.
+    writeFileSync(
+      outside,
+      retried.changes.find((change) => change.path === rulesPath)?.after ?? '',
+    );
+    assert.deepEqual(
+      stateOf(planNativeShellMigration({ gameRoot: root, only: ['android-keep-rules'] })),
+      { 'android-keep-rules': 'in-place' },
+    );
+
+    // A link to nothing is not a file a step may create.
+    rmSync(path.join(root, rulesPath));
+    symlinkSync(path.join(root, 'no-such-rules.pro'), path.join(root, rulesPath));
+    const dangling = planNativeShellMigration({ gameRoot: root, only: ['android-keep-rules'] });
+    assert.deepEqual(stateOf(dangling), { 'android-keep-rules': 'manual' });
+    assert.deepEqual(dangling.changes, []);
+    assert.deepEqual(dangling.steps[0]?.notes, [
+      `${rulesPath} is not a regular file or directory in the game, so ${rulesPath} is not written.`,
+    ]);
+    assert.equal(existsSync(path.join(root, 'no-such-rules.pro')), false);
+  }
+
+  // A manifest kept as a link: every step that would edit it is a manual
+  // step, none is reported as in place, and the file it points to is untouched.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const shared = path.join(root, 'shared-manifest.xml');
+    const manifest = readFileSync(path.join(root, manifestPath), 'utf8');
+    writeFileSync(shared, manifest);
+    rmSync(path.join(root, manifestPath));
+    symlinkSync(shared, path.join(root, manifestPath));
+    const plan = planNativeShellMigration({ gameRoot: root });
+    assert.equal(stateOf(plan)['android-backup-policy'], 'manual');
+    assert.equal(stateOf(plan)['android-store-policy'], 'manual');
+    assert.equal(stateOf(plan)['android-keep-rules'], 'pending');
+    assert.equal(
+      plan.changes.some((change) =>
+        change.path.startsWith('apps/mobile-capacitor/android/app/src/'),
+      ),
+      false,
+    );
+    const backup = plan.steps.find((step) => step.id === 'android-backup-policy');
+    assert.ok(
+      backup?.notes.includes(
+        `${manifestPath} is a symbolic link, so it is not written through; make this step's edit in the file it points to.`,
+      ),
+    );
+    // The doctor does not hand the manifest's checks to the migration.
+    const report = inspectNativeShell({ gameRoot: root });
+    assert.deepEqual(
+      report.findings.filter(
+        (finding) => finding.fix === 'migrate' && finding.message.includes('allowBackup'),
+      ),
+      [],
+    );
+    applyNativeShellMigration(plan);
+    assert.equal(readFileSync(shared, 'utf8'), manifest);
+  }
+
+  // A directory kept as a link is not read: a step that would write under it
+  // is a manual step, and one that found nothing to do is not called in place.
+  {
+    const root = createShell();
+    roots.push(root);
+    const resources = 'apps/mobile-capacitor/android/app/src/main/res/xml';
+    const shared = path.join(root, 'shared-xml');
+    renameSync(path.join(root, resources), shared);
+    symlinkSync(shared, path.join(root, resources));
+    const sharedFiles = readdirSync(shared).sort();
+    const plan = planNativeShellMigration({ gameRoot: root });
+    const android = plan.steps.filter((step) => step.platform === 'android');
+    assert.equal(android.length > 0, true);
+    assert.deepEqual(
+      android.filter((step) => step.state !== 'manual'),
+      [],
+    );
+    const backup = android.find((step) => step.id === 'android-backup-policy');
+    assert.ok(
+      backup?.notes.some((note) =>
+        note.startsWith(`${resources} is a symbolic link to a directory, so ${resources}/`),
+      ),
+    );
+    const rules = android.find((step) => step.id === 'android-keep-rules');
+    assert.deepEqual(rules?.notes, [
+      `${resources} is a symbolic link to a directory, which the migration does not read, so this step could not be checked.`,
+    ]);
+    // iOS has no such link, so its steps are read as before.
+    assert.equal(stateOf(plan)['ios-archive-scheme'], 'in-place');
+    assert.deepEqual(plan.changes, []);
+    assert.deepEqual(applyNativeShellMigration(plan), []);
+    assert.deepEqual(readdirSync(shared).sort(), sharedFiles);
+    assert.equal(
+      formatNativeShellDoctorReport(inspectNativeShell({ gameRoot: root })).some((line) =>
+        /^ {2}ok: .* steps in place$/u.test(line),
+      ),
+      false,
+    );
   }
 
   // A step that depends on what the shell installs: analytics. The collection

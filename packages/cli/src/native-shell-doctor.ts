@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -17,6 +18,7 @@ import path from 'node:path';
 import { shellUsesFirebaseAnalytics } from './analytics-starter.js';
 import {
   capacitorShellPath,
+  installGameFiles,
   nativeProjectSteps,
   planCapacitorShellStarter,
   safeGameDestination,
@@ -128,8 +130,8 @@ const unstagedDirectories: ReadonlySet<string> = new Set([
   'xcuserdata',
 ]);
 
-/** A file a step edits is source text; anything larger is an asset. */
-const maxStagedFileBytes = 1024 * 1024;
+/** A file a step edits is source text. A larger one is copied to be read, and never rewritten. */
+const maxEditedFileBytes = 8 * 1024 * 1024;
 
 interface ShellRecord {
   readonly gameRoot: string;
@@ -143,8 +145,20 @@ interface ShellRecord {
 interface Stage {
   /** The copy's game root, as a real path. */
   readonly root: string;
-  /** Game-relative paths that exist in the game and were not copied: links and large files. */
-  readonly unstaged: ReadonlySet<string>;
+  /** Files the game keeps as symbolic links, by game-relative path: copied to be read, never written through. */
+  readonly linkedFiles: ReadonlySet<string>;
+  /** Directories the game keeps as symbolic links: not read. */
+  readonly linkedDirectories: ReadonlySet<string>;
+  /** Paths that are neither a file nor a directory, such as a link to nothing: not copied. */
+  readonly unreadable: ReadonlySet<string>;
+}
+
+/** The files of a directory tree at one moment. */
+interface Tree {
+  /** Content by path relative to the root, with forward slashes. */
+  readonly files: ReadonlyMap<string, Buffer>;
+  /** Files over the edit limit: their entry is their size and time, not their content. */
+  readonly large: ReadonlySet<string>;
 }
 
 /** The ids `only` may name. */
@@ -170,18 +184,22 @@ export function planNativeShellMigration(input: {
  * the plan was made from, so a plan that no longer matches the game writes
  * nothing. Returns the game-relative files written.
  */
-export function applyNativeShellMigration(plan: NativeShellMigrationPlan): readonly string[] {
-  const writes = plan.changes.map((change) => {
+export function applyNativeShellMigration(
+  plan: NativeShellMigrationPlan,
+  installStagedFile?: (temporary: string, destination: string) => void,
+): readonly string[] {
+  for (const change of plan.changes) {
     const destination = safeGameDestination(plan.gameRoot, change.path);
     if (readRegularFile(destination, change.path) !== change.before) {
       throw new Error(`${change.path} changed since the migration was planned; plan it again.`);
     }
-    return { destination, content: change.after };
-  });
-  for (const write of writes) {
-    mkdirSync(path.dirname(write.destination), { recursive: true });
-    writeFileSync(write.destination, write.content);
   }
+  // Written as the initializer writes its own files: all of them, or none.
+  installGameFiles(
+    plan.gameRoot,
+    plan.changes.map((change) => ({ path: change.path, content: change.after })),
+    installStagedFile,
+  );
   return plan.changes.map((change) => change.path);
 }
 
@@ -457,6 +475,11 @@ function migrateStage(
       `Unknown native project step: ${unknown.join(', ')}. Steps: ${nativeShellMigrationStepIds.join(', ')}.`,
     );
   }
+  if (only !== undefined && only.length === 0) {
+    throw new Error(
+      `Name at least one native project step. Steps: ${nativeShellMigrationStepIds.join(', ')}.`,
+    );
+  }
   const original = readTree(stage.root);
   let current = original;
   const steps: NativeShellMigrationStep[] = [];
@@ -480,18 +503,29 @@ function migrateStage(
       note(messageOf(error));
     }
     const next = readTree(stage.root);
-    const touched = [...next.keys()].filter((file) => {
-      const before = current.get(file);
-      return before === undefined || !before.equals(next.get(file) ?? before);
+    const touched = [...next.files.keys()].filter((file) => {
+      const before = current.files.get(file);
+      return before === undefined || !before.equals(next.files.get(file) ?? before);
     });
-    // A file the game has as a link, or too large to be source, was not copied.
-    const unstaged = touched.filter((file) => stage.unstaged.has(file));
-    for (const file of unstaged) {
-      note(`${file} is a symbolic link or not a source file, so it is left as it is.`);
+    const removed = [...current.files.keys()].filter((file) => !next.files.has(file));
+    if (removed.length > 0) {
+      failed = true;
+      note(`The step removed ${removed.join(', ')}, which the migration does not carry out.`);
     }
-    if (failed || unstaged.length > 0) {
+    // What the game keeps as a link, what is not a file there, and what is
+    // too large to be source is never written.
+    const refusals = touched.flatMap((file) => {
+      const refusal = writeRefusal(file, stage, current, next);
+      return refusal === undefined ? [] : [refusal];
+    });
+    for (const refusal of refusals) {
+      note(refusal);
+    }
+    if (failed || refusals.length > 0) {
       // A step that cannot finish changes nothing.
-      restoreTree(stage.root, touched, current);
+      restoreTree(stage.root, shell.gameRoot, [...touched, ...removed], current);
+      // A large file put back has a new time: read the copy again.
+      current = readTree(stage.root);
       steps.push({
         id: step.id,
         platform: step.platform,
@@ -501,6 +535,20 @@ function migrateStage(
         notes,
       });
       continue;
+    }
+    if (touched.length === 0 && notes.length === 0) {
+      // A step that found nothing to do may have looked under a directory
+      // the copy does not have.
+      const unread = [...stage.linkedDirectories].filter((directory) =>
+        directory.startsWith(`${capacitorShellPath}/${step.platform}/`),
+      );
+      if (unread.length > 0) {
+        note(
+          `${unread.join(', ')} ${
+            unread.length === 1 ? 'is a symbolic link to a directory' : 'are symbolic links to directories'
+          }, which the migration does not read, so this step could not be checked.`,
+        );
+      }
     }
     steps.push({
       id: step.id,
@@ -513,8 +561,12 @@ function migrateStage(
     current = next;
   }
   const changes: NativeShellFileChange[] = [];
-  for (const [file, content] of current) {
-    const before = original.get(file);
+  for (const [file, content] of current.files) {
+    // A large file is never rewritten; its entry is not its content.
+    if (current.large.has(file) || original.large.has(file)) {
+      continue;
+    }
+    const before = original.files.get(file);
     if (before === undefined || !before.equals(content)) {
       changes.push({
         path: file,
@@ -524,6 +576,27 @@ function migrateStage(
     }
   }
   return { gameRoot: shell.gameRoot, platforms: shell.platforms, steps, changes };
+}
+
+/** Why a step may not write `file`, when it may not. */
+function writeRefusal(file: string, stage: Stage, before: Tree, after: Tree): string | undefined {
+  if (stage.linkedFiles.has(file)) {
+    return `${file} is a symbolic link, so it is not written through; make this step's edit in the file it points to.`;
+  }
+  const under = (paths: ReadonlySet<string>): string | undefined =>
+    [...paths].find((entry) => file === entry || file.startsWith(`${entry}/`));
+  const directory = under(stage.linkedDirectories);
+  if (directory !== undefined) {
+    return `${directory} is a symbolic link to a directory, so ${file} is not written.`;
+  }
+  const unreadable = under(stage.unreadable);
+  if (unreadable !== undefined) {
+    return `${unreadable} is not a regular file or directory in the game, so ${file} is not written.`;
+  }
+  if (before.large.has(file) || after.large.has(file)) {
+    return `${file} is larger than ${maxEditedFileBytes / (1024 * 1024)} MiB, so it is not rewritten.`;
+  }
+  return undefined;
 }
 
 interface InitializerReading {
@@ -649,20 +722,20 @@ const stagedGameFiles: readonly string[] = [
 function withStage<Result>(shell: ShellRecord, work: (stage: Stage) => Result): Result {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'mpgd-native-shell-')));
   try {
-    const unstaged = new Set<string>();
+    const stage: MutableStage = {
+      root,
+      linkedFiles: new Set(),
+      linkedDirectories: new Set(),
+      unreadable: new Set(),
+    };
     for (const name of stagedGameFiles) {
-      const file = path.join(shell.gameRoot, name);
-      if (isStageable(file)) {
-        copyFileSync(file, path.join(root, name));
-      } else if (lstatIfPresent(file) !== undefined) {
-        unstaged.add(name);
-      }
+      stageEntry(path.join(shell.gameRoot, name), path.join(root, name), name, stage);
     }
-    stageDirectory(
+    stageEntry(
       path.join(shell.gameRoot, capacitorShellPath),
       path.join(root, capacitorShellPath),
       capacitorShellPath,
-      unstaged,
+      stage,
     );
     try {
       symlinkSync(
@@ -673,7 +746,7 @@ function withStage<Result>(shell: ShellRecord, work: (stage: Stage) => Result): 
     } catch {
       // Without the link the copy's plan is refused, and nothing is counted as settled by it.
     }
-    return work({ root, unstaged });
+    return work(stage);
   } finally {
     // The link goes first and on its own: the game's packages are never removed.
     rmSync(path.join(root, 'node_modules'), { force: true });
@@ -681,26 +754,59 @@ function withStage<Result>(shell: ShellRecord, work: (stage: Stage) => Result): 
   }
 }
 
-function stageDirectory(source: string, destination: string, relative: string, unstaged: Set<string>): void {
-  mkdirSync(destination, { recursive: true });
-  for (const entry of readdirSync(source, { withFileTypes: true })) {
-    const from = path.join(source, entry.name);
-    const entryRelative = `${relative}/${entry.name}`;
-    if (entry.isDirectory()) {
-      if (!unstagedDirectories.has(entry.name)) {
-        stageDirectory(from, path.join(destination, entry.name), entryRelative, unstaged);
+interface MutableStage extends Stage {
+  readonly linkedFiles: Set<string>;
+  readonly linkedDirectories: Set<string>;
+  readonly unreadable: Set<string>;
+}
+
+/**
+ * Copies one entry of the game into the stage. A file behind a symbolic link
+ * is copied as a file, so a step reads what a build reads; a directory behind
+ * one is left out, since following it could leave the game.
+ */
+function stageEntry(source: string, destination: string, relative: string, stage: MutableStage): void {
+  const entry = lstatIfPresent(source);
+  if (entry === undefined) {
+    return;
+  }
+  if (entry.isDirectory()) {
+    mkdirSync(destination, { recursive: true });
+    for (const child of readdirSync(source, { withFileTypes: true })) {
+      if (unstagedDirectories.has(child.name) && !child.isFile()) {
+        continue;
       }
-    } else if (entry.isFile() && isStageable(from)) {
-      copyFileSync(from, path.join(destination, entry.name));
-    } else {
-      unstaged.add(entryRelative);
+      stageEntry(
+        path.join(source, child.name),
+        path.join(destination, child.name),
+        `${relative}/${child.name}`,
+        stage,
+      );
     }
+    return;
+  }
+  if (entry.isFile()) {
+    copyFileSync(source, destination);
+    return;
+  }
+  const target = entry.isSymbolicLink() ? statIfPresent(source) : undefined;
+  if (target?.isFile() === true) {
+    writeFileSync(destination, readFileSync(source));
+    stage.linkedFiles.add(relative);
+  } else if (target?.isDirectory() === true) {
+    stage.linkedDirectories.add(relative);
+  } else {
+    stage.unreadable.add(relative);
   }
 }
 
-function isStageable(file: string): boolean {
-  const stat = lstatIfPresent(file);
-  return stat !== undefined && stat.isFile() && stat.size <= maxStagedFileBytes;
+/** What a path leads to, following links; `undefined` when it leads nowhere. */
+function statIfPresent(file: string): ReturnType<typeof statSync> | undefined {
+  try {
+    return statSync(file);
+  } catch {
+    return undefined;
+  }
 }
 
 function lstatIfPresent(file: string): ReturnType<typeof lstatSync> | undefined {
@@ -715,9 +821,10 @@ function isDirectory(file: string): boolean {
   return lstatIfPresent(file)?.isDirectory() === true;
 }
 
-/** Every file under `root`, by its path relative to `root` with forward slashes. */
-function readTree(root: string): Map<string, Buffer> {
+/** Every file under `root`. A link, such as the one to the game's packages, is not followed. */
+function readTree(root: string): Tree {
   const files = new Map<string, Buffer>();
+  const large = new Set<string>();
   const visit = (directory: string, relative: string): void => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const file = path.join(directory, entry.name);
@@ -725,21 +832,33 @@ function readTree(root: string): Map<string, Buffer> {
       if (entry.isDirectory()) {
         visit(file, entryRelative);
       } else if (entry.isFile()) {
-        files.set(entryRelative, readFileSync(file));
+        const stat = lstatSync(file);
+        if (stat.size > maxEditedFileBytes) {
+          large.add(entryRelative);
+          files.set(entryRelative, Buffer.from(`${stat.size}:${stat.mtimeMs}`));
+        } else {
+          files.set(entryRelative, readFileSync(file));
+        }
       }
     }
   };
   visit(root, '');
-  return files;
+  return { files, large };
 }
 
-function restoreTree(root: string, touched: readonly string[], state: ReadonlyMap<string, Buffer>): void {
-  for (const file of touched) {
-    const content = state.get(file);
+/** Puts `files` of the copy back as `state` has them. */
+function restoreTree(root: string, gameRoot: string, files: readonly string[], state: Tree): void {
+  for (const file of files) {
+    const destination = path.join(root, file);
+    const content = state.files.get(file);
     if (content === undefined) {
-      rmSync(path.join(root, file), { force: true });
+      rmSync(destination, { force: true });
+    } else if (state.large.has(file)) {
+      // Never rewritten in the copy, so the game's file is what was there.
+      writeFileSync(destination, readFileSync(path.join(gameRoot, file)));
     } else {
-      writeFileSync(path.join(root, file), content);
+      mkdirSync(path.dirname(destination), { recursive: true });
+      writeFileSync(destination, content);
     }
   }
 }
