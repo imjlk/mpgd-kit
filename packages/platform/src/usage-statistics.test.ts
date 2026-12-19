@@ -391,6 +391,90 @@ describe('createUsageStatistics', () => {
     expect(settledSink.setCollectionEnabled).not.toHaveBeenCalled();
   });
 
+  it('holds a log for a switchable sink until its switch settled, and drops it after a refusal', async () => {
+    let settleGrant: (fails: boolean) => void = () => {};
+    const sink = switchableSink();
+    const setCollectionEnabled = sink.setCollectionEnabled.getMockImplementation();
+    sink.setCollectionEnabled.mockImplementationOnce((next) => new Promise<void>((resolve, reject) => {
+      settleGrant = (fails) => {
+        if (fails) {
+          reject(new Error('bridge'));
+          return;
+        }
+        void setCollectionEnabled?.(next);
+        resolve();
+      };
+    }));
+    const host = hostDecidedSink();
+    const usage = production({ sinks: [sink, host] });
+    await settled();
+    const grant = usage.setChoice('granted');
+    await settled();
+    const logged = usage.log(log);
+    await settled();
+    expect(sink.log).not.toHaveBeenCalled();
+    expect(host.log).toHaveBeenCalledOnce();
+    // The player refuses while the grant is on its way, and the grant fails.
+    const refusal = usage.setChoice('denied');
+    settleGrant(true);
+    await Promise.all([grant, refusal]);
+    expect(await logged).toBe(true);
+    expect(sink.log).not.toHaveBeenCalled();
+    expect(sink.setCollectionEnabled.mock.calls).toEqual([[true], [false]]);
+
+    // A grant that lands lets the held log through.
+    sink.setCollectionEnabled.mockImplementationOnce((next) => new Promise<void>((resolve, reject) => {
+      settleGrant = (fails) => {
+        if (fails) {
+          reject(new Error('bridge'));
+          return;
+        }
+        void setCollectionEnabled?.(next);
+        resolve();
+      };
+    }));
+    const again = usage.setChoice('granted');
+    await settled();
+    const held = usage.log(log);
+    await settled();
+    expect(sink.log).not.toHaveBeenCalled();
+    settleGrant(false);
+    await again;
+    expect(await held).toBe(true);
+    expect(sink.log).toHaveBeenCalledExactlyOnceWith(log);
+  });
+
+  it('does not confirm a choice while its switch is on its way', async () => {
+    const sink = switchableSink();
+    const usage = production({ sinks: [sink] });
+    await settled();
+    const refusal = usage.setChoice('denied');
+    expect(await usage.getStatus()).toMatchObject({ requested: false, confirmed: false });
+    await refusal;
+    expect(await usage.getStatus()).toMatchObject({ requested: false, confirmed: true });
+  });
+
+  it('withholds logs from a sink whose switch cannot be read while collection is not requested', async () => {
+    const odd = {
+      getStatus: vi.fn(async (): Promise<PlatformAnalyticsStatus> => ({
+        provider: 'test-analytics',
+        state: 'available',
+        logTypes: platformAnalyticsLogTypes,
+      })),
+      log: vi.fn(async () => true),
+      get setCollectionEnabled(): (enabled: boolean) => Promise<void> {
+        throw new Error('bridge');
+      },
+    } satisfies PlatformAnalyticsSink;
+    const usage = production({ sinks: [odd] });
+    await settled();
+    expect(usage.switchable).toBe(true);
+    expect(await usage.log(log)).toBe(false);
+    expect(odd.log).not.toHaveBeenCalled();
+    await usage.setChoice('granted');
+    expect(await usage.getStatus()).toMatchObject({ requested: true, confirmed: false });
+  });
+
   it('repeats a refusal only on a clear status, with one status read per sink at a time', async () => {
     const vague = switchableSink();
     vague.getStatus.mockResolvedValue({ provider: 'test-analytics', state: 'available', logTypes: [] });
@@ -517,6 +601,34 @@ describe('createUsageStatistics', () => {
     }
   });
 
+  it('bounds a choice from the moment it is made, also behind a switch on its way', async () => {
+    vi.useFakeTimers();
+    try {
+      const sink = switchableSink({ enabled: true });
+      sink.setCollectionEnabled.mockImplementation(() => new Promise<void>(() => {}));
+      const usage = production({ sinks: [sink] });
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs / 2);
+      // The start-up switch to the default refusal has not answered.
+      expect(sink.setCollectionEnabled.mock.calls).toEqual([[false]]);
+
+      let done = false;
+      const change = usage.setChoice('granted').then(() => {
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs - 1);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await change;
+      expect(done).toBe(true);
+      // The choice still reaches the sink, once the earlier switch timed out.
+      expect(sink.setCollectionEnabled.mock.calls).toEqual([[false], [true]]);
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('switches a sink again when a switch lands after the timeout and the choice changed', async () => {
     vi.useFakeTimers();
     try {
@@ -543,6 +655,50 @@ describe('createUsageStatistics', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(sink.setCollectionEnabled.mock.calls).toEqual([[true], [false], [false]]);
       expect(await usage.getStatus()).toMatchObject({ requested: false, confirmed: true });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not confirm from a status read while a late switch is being put right', async () => {
+    vi.useFakeTimers();
+    try {
+      let landLate: () => void = () => {};
+      const sink = switchableSink();
+      const setCollectionEnabled = sink.setCollectionEnabled.getMockImplementation();
+      sink.setCollectionEnabled.mockImplementationOnce((next) => new Promise<void>((resolve) => {
+        landLate = () => {
+          void setCollectionEnabled?.(next);
+          resolve();
+        };
+      }));
+      const usage = production({ sinks: [sink] });
+      await vi.advanceTimersByTimeAsync(0);
+      const grant = usage.setChoice('granted');
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs);
+      await grant;
+      await usage.setChoice('denied');
+
+      let answer: (status: PlatformAnalyticsStatus) => void = () => {};
+      sink.getStatus.mockImplementationOnce(() => new Promise((resolve) => {
+        answer = resolve;
+      }));
+      const reading = usage.getStatus();
+      // The late grant lands during the read, and the switch putting it right hangs.
+      sink.setCollectionEnabled.mockImplementationOnce(() => new Promise<void>(() => {}));
+      landLate();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sink.setCollectionEnabled.mock.calls).toEqual([[true], [false], [false]]);
+      answer({
+        provider: 'test-analytics',
+        state: 'available',
+        logTypes: [],
+        collectionEnabled: false,
+        collectionConfirmed: true,
+      });
+      expect(await reading).toMatchObject({ requested: false, confirmed: false });
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs);
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();

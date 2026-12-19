@@ -186,8 +186,8 @@ export interface UsageStatisticsStatus {
   /**
    * Whether the host SDKs took `requested`: every switchable sink reports
    * `collectionEnabled` equal to it and has not reported
-   * `collectionConfirmed: false`. `false` while the choice is on its way,
-   * when the player changed it while the statuses were read, after an SDK did
+   * `collectionConfirmed: false`. `false` while a switch is on its way,
+   * when the player changed the choice while the statuses were read, after an SDK did
    * not take it (it is asked again with the next log and at the next start),
    * and when no sink can be switched.
    */
@@ -220,9 +220,9 @@ export interface UsageStatistics {
   requested(): boolean;
   /**
    * Keep the player's choice and apply it to every switchable sink. Resolves
-   * once each sink has settled, or has not answered within
-   * `usageStatisticsSinkTimeoutMs`; read `getStatus().confirmed` to learn
-   * whether the SDKs took it. Behind a closed gate the choice is kept and
+   * once each sink has settled, and after `usageStatisticsSinkTimeoutMs` at
+   * the latest, also when a switch to a sink that does not answer is still on
+   * its way; read `getStatus().confirmed` to learn whether the SDKs took it. Behind a closed gate the choice is kept and
    * collection stays off. A choice the store cannot keep holds for this
    * launch only.
    */
@@ -231,8 +231,10 @@ export interface UsageStatistics {
    * Hand one log to the sinks while the gate is open: to a sink that decides
    * collection itself always, and to a switchable sink only while collection
    * is requested, so no log reaches it between a refusal and its SDK taking
-   * the refusal. While collection is not requested, a switchable sink whose
-   * status shows the refusal was not taken is asked again instead.
+   * the refusal. A log for a switchable sink first waits for a switch of that
+   * sink on its way, and is dropped if collection is no longer requested then.
+   * While collection is not requested, a switchable sink whose status shows
+   * collection on, or a refusal not taken, is asked again instead.
    *
    * Resolves `true` when at least one sink handed the log to its SDK within
    * `usageStatisticsSinkTimeoutMs`, and `false` otherwise. Send host logs
@@ -318,6 +320,20 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
   }
   // Counts the player's choices: a status read across one cannot confirm it.
   let choices = 0;
+  const switcherOf = new Map(switches.map(({ sink, switcher }) => [sink, switcher]));
+  // A log for a switchable sink waits for a switch of that sink on its way, so
+  // it never overtakes a refusal, and goes only if collection is still
+  // requested then.
+  const deliverAfterSwitches = async (
+    sink: PlatformAnalyticsSink,
+    switcher: CollectionSwitch,
+    entry: PlatformAnalyticsLog,
+  ): Promise<boolean> => {
+    while (switcher.busy()) {
+      await switcher.settled();
+    }
+    return requested() ? deliver(sink, entry) : false;
+  };
 
   return {
     gate,
@@ -335,7 +351,9 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
       } catch {
         // Kept for this launch.
       }
-      await Promise.all(switches.map(({ switcher }) => switcher.apply()));
+      // Bounded from here, so a switch still on its way to a sink that does
+      // not answer cannot double the wait.
+      await Promise.all(switches.map(({ switcher }) => askSink(() => switcher.apply())));
     },
     async log(entry) {
       const enabled = requested();
@@ -354,20 +372,29 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
       if (gate !== 'open') {
         return false;
       }
-      const receivers = enabled ? sinks : sinks.filter((_, index) => switchableFlags[index] !== true);
-      const results = await Promise.all(receivers.map((sink) => deliver(sink, entry)));
+      const results = await Promise.all(sinks.map((sink) => {
+        const switcher = switcherOf.get(sink);
+        if (switcher === undefined) {
+          return deliver(sink, entry);
+        }
+        return enabled ? deliverAfterSwitches(sink, switcher, entry) : false;
+      }));
       return results.includes(true);
     },
     async getStatus() {
       const revision = choices;
+      const switching = (): boolean => switches.some(({ switcher }) => switcher.busy());
+      const switchingBefore = switching();
       const statuses = await Promise.all(sinks.map(readStatus));
       const enabled = requested();
       const switched = statuses.filter((_, index) => switchableFlags[index] === true);
+      // A status read while a switch was on its way may predate it.
+      const current = revision === choices && !switchingBefore && !switching();
       return Object.freeze({
         gate,
         choice,
         requested: enabled,
-        confirmed: revision === choices && switched.length > 0 && switched.every((status) =>
+        confirmed: current && switched.length > 0 && switched.every((status) =>
           status?.collectionEnabled === enabled && status.collectionConfirmed !== false),
         switchable: switchableSinks.length > 0,
         sinks: Object.freeze(statuses),
@@ -456,7 +483,9 @@ function isSwitchable(sink: PlatformAnalyticsSink): boolean {
   try {
     return typeof sink.setCollectionEnabled === 'function';
   } catch {
-    return false;
+    // Treated as one that waits for the choice: it gets logs only while
+    // collection is requested, and the failing switch shows as unconfirmed.
+    return true;
   }
 }
 
@@ -511,6 +540,8 @@ interface CollectionSwitch {
   asked(): number;
   /** Whether a switch waits for its turn or waits for the sink's answer. */
   busy(): boolean;
+  /** Settles when the switches asked for so far have settled. */
+  settled(): Promise<void>;
 }
 
 /**
@@ -563,5 +594,6 @@ function createCollectionSwitch(
     apply,
     asked: () => asked,
     busy: () => waiting !== undefined || calling,
+    settled: () => last,
   };
 }
