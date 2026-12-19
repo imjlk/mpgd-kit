@@ -669,6 +669,13 @@ function stepBlocker(step: NativeProjectStep, stage: Stage): string | undefined 
   if (settings !== undefined) {
     return `${settings} could not be read, and the steps take their settings from it, so this step was not run.`;
   }
+  // A directory in a settings file's place (or a link to one) is no settings
+  // either; the copy leaves the link out, so the steps would find nothing.
+  const notFile = stagedGameFiles.find((name) =>
+    stage.linkedDirectories.has(name) || lstatIfPresent(path.join(stage.root, name))?.isFile() === false);
+  if (notFile !== undefined) {
+    return `${notFile} is not a file, and the steps take their settings from it, so this step was not run.`;
+  }
   for (const read of step.reads) {
     const directory = read.endsWith('/');
     const relative = `${capacitorShellPath}/${directory ? read.slice(0, -1) : read}`;

@@ -108,7 +108,8 @@ providers requested on a command line.
   file.
 - The steps take settings from `mpgd.game.json`, `mpgd.targets.json`,
   `package.json` and `pnpm-workspace.yaml`. When one of them cannot be
-  read, no step runs, rather than writing the defaults over the game's choices.
+  read, or is a directory or a link to one, no step runs, rather than writing
+  the defaults over the game's choices.
 - An `App` archive scheme the project already has is kept, and checked as the
   initializer checks it: one that does not archive the `App` target makes
   `ios-archive-scheme` `manual`.

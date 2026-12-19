@@ -1108,6 +1108,29 @@ try {
     }
   }
 
+  // So do settings kept as a directory, or as a link to one.
+  for (const linked of [false, true]) {
+    const root = createOlderShell();
+    roots.push(root);
+    const settings = path.join(root, 'mpgd.game.json');
+    rmSync(settings, { force: true });
+    if (linked) {
+      mkdirSync(path.join(root, 'settings-directory'));
+      symlinkSync(path.join(root, 'settings-directory'), settings);
+    } else {
+      mkdirSync(settings);
+    }
+    const plan = planNativeShellMigration({ gameRoot: root });
+    assert.ok(plan.steps.length > 0);
+    for (const step of plan.steps) {
+      assert.equal(step.state, 'manual', `${step.id} (linked: ${String(linked)})`);
+      assert.deepEqual(step.notes, [
+        'mpgd.game.json is not a file, and the steps take their settings from it, so this step was not run.',
+      ]);
+    }
+    assert.deepEqual(plan.changes, []);
+  }
+
   // Settings that change between the plan and --apply refuse the plan too.
   {
     const root = createOlderShell();
