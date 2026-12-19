@@ -412,6 +412,45 @@ describe('createCapacitorCrashReporter', () => {
       expect(plugin.recordException).not.toHaveBeenCalled();
     });
 
+    it('sends no older choice after a later one made through a reporter that was ready first', async () => {
+      const plugin = createPlugin();
+      let release = (): void => {};
+      // The first reporter's first key waits, so its toggle waits for it.
+      plugin.setCustomKey.mockImplementationOnce(() => new Promise<void>((resolve) => {
+        release = resolve;
+      }));
+      const first = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      const second = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      expect(await second.getStatus()).toMatchObject({ state: 'available' });
+      const off = first.setCollectionEnabled(false);
+      await second.setCollectionEnabled(true);
+      release();
+      await off;
+      // The player's last choice is the SDK's last call.
+      expect(plugin.setEnabled.mock.calls).toEqual([[{ enabled: true }]]);
+      expect(plugin.deleteUnsentReports).not.toHaveBeenCalled();
+      await expect(first.recordError(new Error('x'))).resolves.toBe(true);
+    });
+
+    it('does not delete reports once a later choice turned collection on again', async () => {
+      const plugin = createPlugin();
+      const first = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      const second = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      expect(await first.getStatus()).toMatchObject({ state: 'available' });
+      expect(await second.getStatus()).toMatchObject({ state: 'available' });
+      let release = (): void => {};
+      plugin.setEnabled.mockImplementationOnce(() => new Promise<void>((resolve) => {
+        release = resolve;
+      }));
+      const off = first.setCollectionEnabled(false);
+      await vi.waitFor(() => expect(plugin.setEnabled).toHaveBeenCalledTimes(1));
+      await second.setCollectionEnabled(true);
+      release();
+      await off;
+      expect(plugin.setEnabled.mock.calls).toEqual([[{ enabled: false }], [{ enabled: true }]]);
+      expect(plugin.deleteUnsentReports).not.toHaveBeenCalled();
+    });
+
     it('has a ready reporter apply the choice made through one that is not ready', async () => {
       const plugin = createPlugin();
       // The first reporter's first key fails, so it is not configured.

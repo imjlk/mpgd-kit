@@ -216,7 +216,9 @@ export function createCapacitorCrashReporter(options: CapacitorCrashReporterOpti
     }
     try {
       await plugin.setEnabled({ enabled });
-      if (!enabled) {
+      // Read again after the wait: the player may have turned it on meanwhile,
+      // and the reports made since are theirs to send.
+      if (!enabled && shared.choice === false) {
         await plugin.deleteUnsentReports();
       }
       if (shared.pending === enabled) {
@@ -337,9 +339,15 @@ export function createCapacitorCrashReporter(options: CapacitorCrashReporterOpti
         }
         return;
       }
+      // Another reporter over the plugin may have made a later choice while
+      // this one waited, and applied it: an older value must not reach the
+      // SDK after it.
+      if (shared.choice !== enabled) {
+        return;
+      }
       try {
         await plugin.setEnabled({ enabled });
-        if (!enabled) {
+        if (!enabled && shared.choice === false) {
           await plugin.deleteUnsentReports();
         }
       } catch {

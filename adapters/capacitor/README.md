@@ -90,9 +90,13 @@ and the UMP SDK uses the consent status of the previous session
   object, so every instance over that plugin reads and changes one record and
   a reloaded WebView starts fresh. Or let the native side check every request,
   and keep only a hint in the instance.
-- Clear that state when the native call behind it fails or its outcome is
-  unknown, so the next call asks again instead of repeating an earlier
-  success.
+- When the native call behind that state fails or its outcome is unknown,
+  drop what the call would have confirmed (a prepared flag, the configuration
+  taken as applied), so the next call asks again instead of repeating an
+  earlier success. A choice the game or the player made stays, marked as not
+  yet taken by the SDK, so it keeps gating and is tried again.
+- Read shared state again after every wait: another instance may have changed
+  it meanwhile, and an older value must not reach the SDK after a newer one.
 - Keep in the instance what is its own: the options the game created it with,
   its listeners and subscriptions, the answers to its own calls (keyed by an
   id it created), and values it reads from the native side on each use.
