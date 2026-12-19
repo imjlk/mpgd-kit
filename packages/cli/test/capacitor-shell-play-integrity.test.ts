@@ -328,10 +328,11 @@ try {
         + "createCapacitorPlatformGateway({ target: 'android', site: 'https://example.com' });\n",
     );
     assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), reminder);
+    // A URL in a string is not a comment: the option after it on the same line still counts.
     writeFileSync(
       path.join(root, gatewayFile),
-      "const site = 'https://example.com'; // the site\n"
-        + "createCapacitorPlatformGateway({ target: 'android', site, integrity: { cloudProjectNumber } });\n",
+      "createCapacitorPlatformGateway({ target: 'android', site: 'https://example.com', "
+        + 'integrity: { cloudProjectNumber } }); // set\n',
     );
     assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), []);
 
