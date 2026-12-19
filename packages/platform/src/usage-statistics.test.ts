@@ -358,6 +358,30 @@ describe('createUsageStatistics', () => {
     expect(usage.requested()).toBe(false);
   });
 
+  it('switches a sink one call at a time, ending on the last choice', async () => {
+    let finishFirst: () => void = () => {};
+    const sink = switchableSink({ enabled: true });
+    sink.setCollectionEnabled.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    }));
+    const usage = production({ sinks: [sink] });
+    await settled();
+    // The start-up switch to the default refusal is still on its way.
+    expect(sink.setCollectionEnabled.mock.calls).toEqual([[false]]);
+
+    const changes = [usage.setChoice('granted'), usage.setChoice('denied'), usage.setChoice('granted')];
+    await settled();
+    // Nothing overtakes the call on its way.
+    expect(sink.setCollectionEnabled).toHaveBeenCalledOnce();
+
+    finishFirst();
+    await Promise.all(changes);
+    // The three changes waited as one call, which read the last choice when it started.
+    expect(sink.setCollectionEnabled.mock.calls).toEqual([[false], [true]]);
+    expect(usage.requested()).toBe(true);
+    expect(await usage.getStatus()).toMatchObject({ requested: true, confirmed: true });
+  });
+
   it('never throws when a store or a sink fails', async () => {
     const failing = {
       getStatus: vi.fn(async (): Promise<PlatformAnalyticsStatus> => {

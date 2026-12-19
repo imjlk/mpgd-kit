@@ -230,10 +230,14 @@ export interface UsageStatistics {
  * At creation it reads the stored choice and asks each switchable sink for
  * its status. A sink that reports a different `collectionEnabled` than
  * requested, or no status, is switched; a sink that already reports it is
- * left alone, so a launch with an unchanged choice makes no SDK call. A sink
- * that keeps its own copy of the choice (the Capacitor gateway does) is
- * overruled by the stored choice here when the two disagree, for example after
- * one of them was cleared.
+ * left alone, so a launch with an unchanged choice makes no call from here. A
+ * sink that keeps its own copy of the choice and applies it when it is created
+ * (the Capacitor gateway does) is overruled by the stored choice here when the
+ * two disagree, for example after one of them was cleared.
+ *
+ * Each sink gets one `setCollectionEnabled` call at a time, and a call reads
+ * the choice when it starts: however quickly the player changes their mind,
+ * the last call a sink receives carries the last choice.
  */
 export function createUsageStatistics(options: UsageStatisticsOptions): UsageStatistics {
   const sinks = Array.from(
@@ -267,18 +271,18 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
   const requested = (): boolean => gate === 'open'
     && (choice ?? (readable ? defaultChoice : 'denied')) === 'granted';
 
-  // Counts the player's choices, so a start-up check that finishes after one
-  // does not apply what it read before.
+  const switches = switchableSinks.map((sink) => ({
+    sink,
+    apply: createCollectionSwitch(sink, requested),
+  }));
+  // Counts the player's choices: a start-up check that finishes after one
+  // leaves the sink to the switch that choice started.
   let choices = 0;
-  for (const sink of switchableSinks) {
+  for (const { sink, apply } of switches) {
     void (async () => {
       const reported = await readStatus(sink);
-      if (choices > 0) {
-        return;
-      }
-      const enabled = requested();
-      if (reported?.collectionEnabled !== enabled) {
-        await applyCollection(sink, enabled);
+      if (choices === 0 && reported?.collectionEnabled !== requested()) {
+        await apply();
       }
     })();
   }
@@ -299,8 +303,7 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
       } catch {
         // Kept for this launch.
       }
-      const enabled = requested();
-      await Promise.all(switchableSinks.map((sink) => applyCollection(sink, enabled)));
+      await Promise.all(switches.map(({ apply }) => apply()));
     },
     async log(entry) {
       if (gate !== 'open') {
@@ -347,6 +350,31 @@ async function readStatus(sink: PlatformAnalyticsSink): Promise<PlatformAnalytic
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Switches one sink to what `requested` says when the call starts, one call at
+ * a time. A switch asked for while another one waits joins the waiting one,
+ * which will read the newer choice anyway.
+ */
+function createCollectionSwitch(
+  sink: PlatformAnalyticsSink,
+  requested: () => boolean,
+): () => Promise<void> {
+  let last: Promise<void> = Promise.resolve();
+  let waiting: Promise<void> | undefined;
+  return () => {
+    if (waiting !== undefined) {
+      return waiting;
+    }
+    const next = last.then(async () => {
+      waiting = undefined;
+      await applyCollection(sink, requested());
+    });
+    waiting = next;
+    last = next;
+    return next;
+  };
 }
 
 async function applyCollection(sink: PlatformAnalyticsSink, enabled: boolean): Promise<void> {
