@@ -1,4 +1,5 @@
 import type { FirebaseMessagingPlugin } from '@capacitor-firebase/messaging';
+import { registerPlugin } from '@capacitor/core';
 import { LocalNotifications, type LocalNotificationsPlugin } from '@capacitor/local-notifications';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,7 +31,8 @@ import {
 
 // The plugins satisfy the interfaces the provider speaks. (The messaging
 // plugin's web fallback needs the `firebase` package, which this workspace
-// does not install, so it is checked by type only.)
+// does not install, so its package is checked by type only; the loader
+// reaches the plugin by name.)
 const pluginsFit: [
   FirebaseMessagingPlugin extends PushSdk ? true : never,
   LocalNotificationsPlugin extends LocalNotificationSdk ? true : never,
@@ -2045,11 +2047,39 @@ describe('loadCapacitorNotificationSdks', () => {
     })).toEqual({});
   });
 
-  it('imports the real plugin by default', async () => {
+  it('imports the real local plugin by default', async () => {
     // The plugin is a proxy that answers every property (`then` too), so it
     // is compared by identity; resolving the loader with it would hang.
     const loaded = await loadCapacitorNotificationSdks({ runtime: native(['LocalNotifications']) });
     expect(Object.keys(loaded)).toEqual(['local']);
     expect(loaded.local === LocalNotifications).toBe(true);
+  });
+
+  it('takes the push plugin by its registered name, without its package', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const loaded = await loadCapacitorNotificationSdks({ runtime: native(['FirebaseMessaging']) });
+      expect(Object.keys(loaded)).toEqual(['push']);
+      expect(warn).not.toHaveBeenCalled();
+      // Capacitor keeps one proxy per name, which is also what the plugin's
+      // package exports: a second registration warns and returns the first.
+      expect(loaded.push === registerPlugin('FirebaseMessaging')).toBe(true);
+      expect(warn).toHaveBeenCalledTimes(1);
+      // The loader registers the name once, however often it runs.
+      const again = await loadCapacitorNotificationSdks({ runtime: native(['FirebaseMessaging']) });
+      expect(again.push === loaded.push).toBe(true);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('uses a push import the game passes instead of the registered name', async () => {
+    const FirebaseMessaging = {};
+    const loaded = await loadCapacitorNotificationSdks({
+      runtime: native(['FirebaseMessaging']),
+      importPush: async () => ({ FirebaseMessaging }),
+    });
+    expect(loaded.push).toBe(FirebaseMessaging);
   });
 });

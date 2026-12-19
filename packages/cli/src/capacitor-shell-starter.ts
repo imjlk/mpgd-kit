@@ -104,6 +104,13 @@ import {
   stripGradleComments,
 } from './native-shell-identity.js';
 import { planNotificationsBuildApprovals } from './pnpm-build-approvals.js';
+import {
+  hasShellWorkspaceFile,
+  readShellReleaseAgeExclusions,
+  removeWrittenShellWorkspaceFile,
+  shellReleaseAgeFailureHint,
+  writtenShellWorkspaceFileNotice,
+} from './shell-release-age.js';
 
 const shellPath = 'apps/mobile-capacitor';
 const webPath = `${shellPath}/www`;
@@ -1071,23 +1078,7 @@ export function materializeCapacitorShellStarter(
   // workspace globs. Always retry its standalone install: a CLI shim alone
   // does not prove that an interrupted dependency install completed.
   runner.run('pnpm', ['install', '--no-frozen-lockfile'], plan.gameRoot);
-  runner.run(
-    'pnpm',
-    // --ignore-workspace also drops every pnpm-workspace.yaml setting, so no
-    // allowBuilds entry can review a dependency build script here and pnpm 11
-    // fails on any (firebase brings two when the shell resolves it). The
-    // shell's packages need none: Gradle and Xcode build the native code.
-    [
-      '--dir',
-      shellPath,
-      'install',
-      '--ignore-workspace',
-      '--ignore-scripts',
-      '--no-frozen-lockfile',
-      ...shellLocalStoreFlags,
-    ],
-    plan.gameRoot,
-  );
+  installCapacitorShellStandalone(plan.gameRoot, runner);
   detachSharedPluginManifests(path.join(plan.gameRoot, shellPath));
   // A collection default the initializer could not turn off is reported after
   // every other step: one platform's layout does not cost the other its
@@ -1107,6 +1098,55 @@ export function materializeCapacitorShellStarter(
   }
   if (analyticsFailures.length > 0) {
     throw new Error(`${analyticsFailures.join(' ')} The rest of the shell is in place.`);
+  }
+}
+
+/**
+ * Installs the shell on its own. --ignore-workspace drops every
+ * pnpm-workspace.yaml setting, so:
+ *
+ * - no allowBuilds entry can review a dependency build script here and pnpm 11
+ *   fails on any (firebase brings two when the shell resolves it). The
+ *   shell's packages need none: Gradle and Xcode build the native code.
+ * - the game's minimumReleaseAgeExclude does not apply, and a shell lockfile
+ *   naming kit versions published within pnpm's release-age window stops the
+ *   install. The game's entries for kit packages are passed as flags; they are
+ *   read after the game's own install, where pnpm may have just added one.
+ */
+export function installCapacitorShellStandalone(
+  gameRoot: string,
+  runner: CapacitorShellCommandRunner,
+): void {
+  const shellDirectory = path.join(gameRoot, shellPath);
+  const releaseAge = readShellReleaseAgeExclusions(gameRoot);
+  const hadWorkspaceFile = hasShellWorkspaceFile(shellDirectory);
+  try {
+    runner.run(
+      'pnpm',
+      [
+        '--dir',
+        shellPath,
+        'install',
+        '--ignore-workspace',
+        '--ignore-scripts',
+        '--no-frozen-lockfile',
+        ...shellLocalStoreFlags,
+        ...releaseAge.flags,
+      ],
+      gameRoot,
+    );
+  } catch (error) {
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)} ${shellReleaseAgeFailureHint(releaseAge)}`,
+      { cause: error },
+    );
+  } finally {
+    // pnpm records the too-new versions a fresh resolution takes in a
+    // pnpm-workspace.yaml of the shell, which no shell install reads.
+    const written = hadWorkspaceFile ? undefined : removeWrittenShellWorkspaceFile(shellDirectory);
+    if (written !== undefined) {
+      console.warn(`[mpgd] ${writtenShellWorkspaceFileNotice(shellPath, written)}`);
+    }
   }
 }
 
