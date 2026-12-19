@@ -11,3 +11,13 @@ if (providers.gradleProperty('mpgdPlayBillingPluginTest').orNull == 'true') {
         ? new File(packedPlayBilling)
         : new File(settingsDir, '../../../native-plugins/capacitor-play-billing/android')
 }
+
+// Compile the optional Play Integrity plugin without bundling it into the base app.
+if (providers.gradleProperty('mpgdPlayIntegrityPluginTest').orNull == 'true') {
+    include ':mpgd-capacitor-play-integrity'
+    // `mpgdPlayIntegrityPluginDir` points at a packed copy (tools/smoke/native-packed-store-plugins.ts).
+    def packedPlayIntegrity = providers.gradleProperty('mpgdPlayIntegrityPluginDir').orNull
+    project(':mpgd-capacitor-play-integrity').projectDir = packedPlayIntegrity != null
+        ? new File(packedPlayIntegrity)
+        : new File(settingsDir, '../../../native-plugins/capacitor-play-integrity/android')
+}

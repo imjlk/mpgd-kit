@@ -9,6 +9,7 @@ test('native source, package metadata, and its Sampo changeset stay native-only'
     'adapters/capacitor/src/index.ts',
     'native-plugins/capacitor-game-services/ios/Plugin.swift',
     'native-plugins/capacitor-play-billing/android/build.gradle',
+    'native-plugins/capacitor-play-integrity/android/build.gradle',
     'native-plugins/capacitor-storekit/ios/Sources/CapacitorStoreKit/CapacitorStoreKitPlugin.swift',
     'apps/mobile-capacitor/android/build.gradle',
     'adapters/capacitor/package.json',
@@ -44,6 +45,7 @@ test('lookalike paths cannot qualify', () => {
   assert.equal(isNativeOnlyChange(['apps/mobile-capacitor-extra/src/index.ts']), false);
   assert.equal(isNativeOnlyChange(['native-plugins/capacitor-game-services-extra/src/index.ts']), false);
   assert.equal(isNativeOnlyChange(['native-plugins/capacitor-play-billing-extra/src/index.ts']), false);
+  assert.equal(isNativeOnlyChange(['native-plugins/capacitor-play-integrity-extra/src/index.ts']), false);
   assert.equal(isNativeOnlyChange(['native-plugins/capacitor-storekit-extra/src/index.ts']), false);
 });
 
@@ -77,5 +79,9 @@ test('CI wires native classification to both platform jobs and the required gate
     /:mpgd-capacitor-play-billing:testDebugUnitTest :mpgd-capacitor-play-billing:assembleRelease/,
   );
   assert.match(androidJob ?? '', /pnpm smoke:native-packed-store-plugins android/);
+  assert.match(
+    androidJob ?? '',
+    /:mpgd-capacitor-play-integrity:testDebugUnitTest :mpgd-capacitor-play-integrity:assembleRelease/,
+  );
   assert.match(workflow, /run: node tools\/ci\/verify-coverage\.mjs/);
 });

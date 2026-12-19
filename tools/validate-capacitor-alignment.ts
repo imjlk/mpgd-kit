@@ -69,6 +69,32 @@ for (const name of ['capacitor-play-billing', 'capacitor-storekit']) {
   );
 }
 
+// The Play Integrity plugin shares the same Capacitor line. The adapter
+// reaches it by its registered name, so the game template does not list it.
+{
+  const integrityPlugin = readJson('native-plugins/capacitor-play-integrity/package.json');
+  assert.equal(
+    integrityPlugin.dependencies?.['@capacitor/core'],
+    undefined,
+    'capacitor-play-integrity: the host must supply Capacitor core',
+  );
+  assert.equal(
+    integrityPlugin.peerDependencies['@capacitor/core'],
+    pluginPeer,
+    'capacitor-play-integrity: Capacitor peer range',
+  );
+  assert.equal(
+    integrityPlugin.devDependencies['@capacitor/core'],
+    shellVersion,
+    'capacitor-play-integrity: Capacitor dev version',
+  );
+  assert.equal(
+    gameTemplate.dependencies['@mpgd/capacitor-play-integrity'],
+    undefined,
+    'The game template must not depend on @mpgd/capacitor-play-integrity',
+  );
+}
+
 const swiftPackageUrl = 'https://github.com/ionic-team/capacitor-swift-pm.git';
 const shellSwift = read('apps/mobile-capacitor/ios/App/CapApp-SPM/Package.swift');
 // From Capacitor 9 the shell builds the @capacitor/ios it installs (pinned

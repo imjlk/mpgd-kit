@@ -37,6 +37,7 @@ on Play, which marks it ephemeral. Every kit network call uses HTTPS, so
 | Analytics (`@mpgd/analytics`) | **Nothing by default**: the package defines events and sinks but sends nothing until the game adds a transport. | Depends on the transport | Depends on the transport | Analytics | Depends |
 | Platform analytics (`gateway.analytics`) | **Nothing by default**: a target without host analytics drops the logs. On Apps in Toss, the log names and the bounded parameters the game sends (never a player, account or room id, or a score; see [platform analytics](PLATFORM_ANALYTICS.md)); the Toss SDK adds the player's anonymous key | Not a Play or App Store target | Not a Play or App Store target | Analytics | Apps in Toss: through the anonymous key the SDK adds, not a kit player ID |
 | Platform analytics on Android and iOS (Google Analytics for Firebase, opt-in `--providers analytics`) | **Nothing until the game turns collection on.** Then the game's log names and bounded parameters, the events Firebase logs on its own (first open, sessions, screens, engagement), device and app information, Firebase's app instance ID and installation ID, and the advertising ID unless the shell turns that off | Device or other IDs; App activity › **App interactions**; check Firebase's list for the rest | Identifiers › **Device ID**; Usage Data › **Product Interaction**; check Firebase's list for the rest | Analytics; Advertising or marketing when the property is linked to Google Ads or AdMob | Not to a kit player ID: the kit never sets a user ID. Firebase's own identifiers apply |
+| Play Integrity (Android, opt-in `--providers play-integrity`) | **Nothing until the game requests a token.** Then Google Play receives the request hash the game chose, the app's package name, version and signing certificate, a device attestation, and the Play licence status of the signed-in account; the game server receives the encrypted token and has Google decode it | Follow Google's data safety guidance for the Play Integrity API; the kit adds no data of its own | Not an App Store feature (Android only) | Security, fraud prevention | Not by the kit: the token is bound to a request hash, and the kit's log event carries no player ID |
 
 Notes:
 
@@ -103,6 +104,14 @@ Notes:
   that asks first may mark the data optional on Play. Linking the Firebase
   property to Google Ads or AdMob adds an advertising purpose, and the
   advertising ID answer then follows the shell's manifest, not the kit.
+- **Play Integrity.** Google describes what the API collects in its
+  [overview](https://developer.android.com/google/play/integrity/overview);
+  the row above is the kit's reading, and the Data safety form is the
+  developer's to answer. The request hash must be a digest, never an
+  identifier in the clear, and Google's terms forbid using verdicts to
+  fingerprint or track a player or a device, so act on a verdict for the
+  request at hand and keep only aggregate counts
+  ([Play Integrity](PLAY_INTEGRITY.md#privacy-and-data-safety)).
 - **App Store tracking.** The kit does no tracking and never shows the App
   Tracking Transparency prompt, so "Used to track you" is **no** for kit
   features. A game that turns on personalized AdMob ads using the IDFA, or any

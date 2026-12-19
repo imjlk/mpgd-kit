@@ -36,6 +36,23 @@ the key, the signed assertion, or a token.
 `createFcmAccessTokenSource` is it with the FCM scope. Backend only. See
 [Google Play one-time products](../../docs/GAME_SERVICES_BACKEND.md#google-play-one-time-products).
 
+## Play Integrity verification
+
+`@mpgd/game-services/play-integrity` verifies the integrity token an Android
+client requested through `gateway.integrity`.
+`createPlayIntegrityAccessTokenSource` is the Google token source with
+`playIntegrityScope`; `createPlayIntegrityClient` has Google decode a token
+(`decodeIntegrityToken`), bounded in time and size, with errors that hold a
+code and never a token; `readPlayIntegrityVerdict` normalizes the decoded
+payload, tolerating missing and new fields; and `createPlayIntegrityVerifier`
+checks the verdict against the request (package, request hash, freshness,
+optional replay store) and reports `findings`.
+
+It is observe-only by default: `verify` always resolves, `allowed` is always
+`true`, and `onVerification` receives an event without a token or a player
+ID for the log. A game opts in to refusing requests with `blockOn`, finding by
+finding. Backend only. See [Play Integrity](../../docs/PLAY_INTEGRITY.md).
+
 ## Commerce reconciler
 
 `createCommerceReconciler` from `@mpgd/game-services/commerce-reconciler` is

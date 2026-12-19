@@ -48,6 +48,7 @@ import {
   type NativeBridge,
 } from './providers.js';
 import { assertNotificationsV2Served, externalActivityMethods } from './request-policy.js';
+import { createCapacitorIntegrityProvider, type CapacitorIntegrityOptions } from './integrity.js';
 import { createCapacitorViewport } from './viewport.js';
 
 export {
@@ -62,6 +63,14 @@ export {
   type CapacitorFirebaseAnalyticsParams,
   type CapacitorFirebaseAnalyticsPlugin,
 } from './analytics.js';
+export {
+  capacitorIntegrityProvider,
+  capacitorPlayIntegrityPluginName,
+  createCapacitorIntegrityProvider,
+  readCloudProjectNumber,
+  type CapacitorIntegrityOptions,
+  type CapacitorPlayIntegrityPlugin,
+} from './integrity.js';
 export {
   capacitorCrashlyticsPluginName,
   capacitorCrashReportingProvider,
@@ -247,6 +256,15 @@ export function createCapacitorPlatformGateway(input: {
    * Firebase itself.
    */
   readonly analytics?: CapacitorAnalyticsOptions | false;
+  /**
+   * Integrity attestation (`gateway.integrity`). By default the gateway uses
+   * Google Play Integrity on Android when the shell has the native plugin
+   * (`--providers play-integrity`) and `cloudProjectNumber` is set; without
+   * the plugin, and on iOS, the provider answers `unsupported`, and without
+   * the project number `not-configured`. Nothing is asked of Play until the
+   * game calls `prepare` or `requestToken`. `false` leaves `integrity` out.
+   */
+  readonly integrity?: CapacitorIntegrityOptions | false;
 }): PlatformGateway {
   const bridge = input.bridge ?? CapacitorGameServices;
   const providers = createCapacitorProviderRegistry(input.providers ?? []);
@@ -321,6 +339,9 @@ export function createCapacitorPlatformGateway(input: {
   const analytics = input.analytics === false
     ? createUnsupportedPlatformAnalyticsSink()
     : createCapacitorAnalyticsSink(input.analytics ?? {});
+  const integrity = input.integrity === false
+    ? undefined
+    : createCapacitorIntegrityProvider({ target: input.target, options: input.integrity ?? {} });
   const launchedPurchaseHolds = new Set<() => void>();
   const gatewayLifecycle = {
     ...lifecycle,
@@ -654,6 +675,7 @@ export function createCapacitorPlatformGateway(input: {
     },
     ...(commerce === undefined ? {} : { commerce }),
     ...(crashReporting === undefined ? {} : { crashReporter: crashReporting.reporter }),
+    ...(integrity === undefined ? {} : { integrity }),
     identity: {
       getPlayer: () => request('identity.getPlayer', {}),
       getSession: () => request<IdentitySession>('identity.getSession', {}),

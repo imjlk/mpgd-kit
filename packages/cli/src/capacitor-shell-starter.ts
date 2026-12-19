@@ -50,6 +50,12 @@ import {
   planCrashReportingProvider,
 } from './crash-reporting-starter.js';
 import {
+  planPlayIntegrityProvider,
+  playIntegrityPlugin,
+  playIntegrityProviderId,
+  playIntegrityRemovalWarning,
+} from './play-integrity-starter.js';
+import {
   addIosAppResource,
   admobCapacitorPlugin,
   androidAppKeepRulesFile,
@@ -264,6 +270,11 @@ export interface CapacitorShellStarterPlan {
    * into the shell; empty when analytics is not requested.
    */
   readonly analyticsPlugins: readonly { readonly packageName: string; readonly version: string }[];
+  /**
+   * The Play Integrity plugin (`--providers play-integrity`) the plan
+   * installs into the shell, for Android; empty when it is not requested.
+   */
+  readonly playIntegrityPlugins: readonly { readonly packageName: string; readonly version: string }[];
   /**
    * Store wiring the plan could not write or confirm: a missing or game-owned
    * gateway that does not register the plugin, or a store plugin the shell
@@ -538,6 +549,22 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
   if (analyticsWarning !== undefined) {
     warnings.push(analyticsWarning);
   }
+  const playIntegrity = requestedProviderIds.includes(playIntegrityProviderId)
+    ? planPlayIntegrityProvider({
+        gameRoot,
+        capacitorVersion,
+        existingShellDependencies,
+        cliDevelopmentDependencies,
+        warnings,
+      })
+    : undefined;
+  const playIntegrityPlugins = playIntegrity?.shellPlugins ?? [];
+  const playIntegrityWarning = playIntegrity === undefined && existingShellDependencies !== undefined
+    ? playIntegrityRemovalWarning(existingShellDependencies)
+    : undefined;
+  if (playIntegrityWarning !== undefined) {
+    warnings.push(playIntegrityWarning);
+  }
   if (packageContent !== undefined) {
     const existingShellDependencies = requireObject(
       parseJsonObject(packageContent, 'existing shell package').dependencies,
@@ -604,6 +631,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     ...Object.fromEntries(notificationPlugins.map((plugin) => [plugin.packageName, plugin.version])),
     ...Object.fromEntries(crashReportingPlugins.map((plugin) => [plugin.packageName, plugin.version])),
     ...Object.fromEntries(analyticsPlugins.map((plugin) => [plugin.packageName, plugin.version])),
+    ...Object.fromEntries(playIntegrityPlugins.map((plugin) => [plugin.packageName, plugin.version])),
   };
   if (packageContent !== undefined) {
     assertCompatibleExistingPackage(
@@ -657,7 +685,13 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
           })
         : withPackageDependencies(
             packageContent,
-            [...providerPlugins, ...notificationPlugins, ...crashReportingPlugins, ...analyticsPlugins],
+            [
+              ...providerPlugins,
+              ...notificationPlugins,
+              ...crashReportingPlugins,
+              ...analyticsPlugins,
+              ...playIntegrityPlugins,
+            ],
           ),
     },
     {
@@ -687,6 +721,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
         requestedProviderIds,
         ...(providerPlugins.length === 0 && notificationPlugins.length === 0
           && crashReporting === undefined && analytics === undefined
+          && playIntegrity === undefined
           ? {}
           : {
               providers: {
@@ -714,6 +749,9 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
                 ...(analytics === undefined
                   ? {}
                   : { [analyticsProviderId]: analytics.manifestEntry }),
+                ...(playIntegrity === undefined
+                  ? {}
+                  : { [playIntegrityProviderId]: playIntegrity.manifestEntry }),
               },
             }),
         ...(requestedBackendUrl === undefined ? {} : { backendUrl: requestedBackendUrl }),
@@ -878,6 +916,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     notificationPlugins,
     crashReportingPlugins,
     analyticsPlugins,
+    playIntegrityPlugins,
     warnings,
   };
 }
@@ -1177,7 +1216,8 @@ function materializeNativeProjects(
     if (
       (plan.providerPlugins.some((plugin) => plugin.platform === platform)
         || plan.notificationPlugins.length > 0 || plan.crashReportingPlugins.length > 0
-        || plan.analyticsPlugins.length > 0)
+        || plan.analyticsPlugins.length > 0
+        || (platform === 'android' && plan.playIntegrityPlugins.length > 0))
       && !plan.nativePlatformsToAdd.includes(platform)
       && existsSync(path.join(plan.gameRoot, shellPath, platform))
     ) {
@@ -3113,6 +3153,7 @@ function assertCompatibleExistingPackage(
     ...notificationsShellPlugins,
     crashReportingPlugin,
     analyticsPlugin,
+    playIntegrityPlugin,
   ]);
   for (const [name, version] of Object.entries(shellDependencies)) {
     // A store plugin the shell does not list yet is added by the plan. One it

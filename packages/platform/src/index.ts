@@ -6,6 +6,7 @@ import type { PlatformAnalyticsSink } from './analytics.js';
 import type { CommerceProvider } from './commerce-contract.js';
 import { createUnsupportedCommerceCapabilities } from './commerce-capabilities.js';
 import type { CrashReporter } from './crash-reporting.js';
+import type { PlatformIntegrityProvider } from './integrity.js';
 import type { NotificationCapabilities, NotificationProvider } from './notifications-contract.js';
 
 export { createUnsupportedCommerceCapabilities };
@@ -756,6 +757,16 @@ export interface PlatformGateway {
    * and drops every log. Read `getStatus()` rather than the target name.
    */
   readonly analytics?: PlatformAnalyticsSink;
+  /**
+   * Optional integrity attestation (`@mpgd/platform/integrity`): asks the
+   * platform for a token that vouches for the app and the device, bound to
+   * one request, for the game's server to verify (Google Play Integrity on
+   * Android). The client decides nothing from it. Absent on targets without
+   * an integrity service; a provider that is there may still answer
+   * `unsupported` or `not-configured`, so read `getStatus()` or the result of
+   * `requestToken` rather than the target name.
+   */
+  readonly integrity?: PlatformIntegrityProvider;
 }
 
 export function createUnsupportedCapabilities(): PlatformCapabilities {

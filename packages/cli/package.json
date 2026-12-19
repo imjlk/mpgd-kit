@@ -87,6 +87,7 @@
     "@mpgd/analytics": "workspace:*",
     "@mpgd/bridge": "workspace:*",
     "@mpgd/capacitor-play-billing": "workspace:*",
+    "@mpgd/capacitor-play-integrity": "workspace:*",
     "@mpgd/capacitor-storekit": "workspace:*",
     "@mpgd/game-runtime": "workspace:*",
     "@mpgd/game-services": "workspace:*",

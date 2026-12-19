@@ -41,6 +41,10 @@
       "types": "./dist/crash-reporting.d.ts",
       "default": "./dist/crash-reporting.js"
     },
+    "./integrity": {
+      "types": "./dist/integrity.d.ts",
+      "default": "./dist/integrity.js"
+    },
     "./notifications": {
       "types": "./dist/notifications.d.ts",
       "default": "./dist/notifications.js"
@@ -104,6 +108,7 @@
     "@capacitor/core": "9.1.1",
     "@capacitor/local-notifications": "9.0.0",
     "@capawesome/capacitor-app-review": "8.1.0",
+    "@mpgd/capacitor-play-integrity": "workspace:*",
     "@mpgd/game-runtime": "workspace:*",
     "ttsc": "0.39.3",
     "typescript": "7.0.2",
