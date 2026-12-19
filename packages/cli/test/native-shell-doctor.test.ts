@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  installGameFiles,
   materializeCapacitorShellStarter,
   nativeProjectSteps,
   planCapacitorShellStarter,
@@ -860,6 +861,39 @@ try {
     );
     assert.deepEqual(shellFiles(), filesBefore);
     assert.equal(contentOf(rulesPath), rules);
+  }
+
+  // A file system without hard links: a new file is written exclusively
+  // instead, and one that has appeared in between is still kept.
+  {
+    const root = createGame();
+    roots.push(root);
+    const noLinks = (): void => {
+      throw Object.assign(new Error('Hard links are not supported.'), { code: 'ENOTSUP' });
+    };
+    installGameFiles(
+      root,
+      [{ path: 'added/new.txt', content: 'ours', expectedDigest: null }],
+      renameSync,
+      noLinks,
+    );
+    assert.equal(readFileSync(path.join(root, 'added/new.txt'), 'utf8'), 'ours');
+    assert.deepEqual(readdirSync(path.join(root, 'added')), ['new.txt']);
+    assert.throws(
+      () =>
+        installGameFiles(
+          root,
+          [{ path: 'added/other.txt', content: 'ours', expectedDigest: null }],
+          renameSync,
+          (_temporary, destination) => {
+            writeFileSync(destination, 'theirs');
+            noLinks();
+          },
+        ),
+      /added\/other\.txt changed since it was read, so nothing was written\./u,
+    );
+    assert.equal(readFileSync(path.join(root, 'added/other.txt'), 'utf8'), 'theirs');
+    assert.deepEqual(readdirSync(path.join(root, 'added')).sort(), ['new.txt', 'other.txt']);
   }
 
   // A step without the file it reads is not run, and not called in place.

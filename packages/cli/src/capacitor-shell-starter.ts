@@ -974,6 +974,7 @@ export function installGameFiles(
   gameRoot: string,
   files: readonly GameFileWrite[],
   installStagedFile: (temporary: string, destination: string) => void = renameSync,
+  linkStagedFile: (temporary: string, destination: string) => void = linkSync,
 ): void {
   const changed = (relative: string): Error =>
     new Error(`${relative} changed since it was read, so nothing was written.`);
@@ -1038,11 +1039,20 @@ export function installGameFiles(
         }
         installStagedFile(file.temporary, file.destination);
       } else if (file.expectedDigest === null) {
-        // A link fails where a file has appeared since, which a move would replace.
+        // A link fails where a file has appeared since, which a move would
+        // replace. A file system without hard links gets an exclusive write,
+        // which fails there too.
         try {
-          linkSync(file.temporary, file.destination);
+          try {
+            linkStagedFile(file.temporary, file.destination);
+          } catch (error) {
+            if (errorCode(error) === 'EEXIST') {
+              throw error;
+            }
+            writeNewFile(file.destination, file.content);
+          }
         } catch (error) {
-          throw (error as NodeJS.ErrnoException).code === 'EEXIST' ? changed(file.path) : error;
+          throw errorCode(error) === 'EEXIST' ? changed(file.path) : error;
         }
         installed.push({ destination: file.destination });
         unlinkSync(file.temporary);
@@ -1086,6 +1096,25 @@ export function installGameFiles(
     if (entry.backup !== undefined) {
       unlinkSync(entry.backup);
     }
+  }
+}
+
+function errorCode(error: unknown): string | undefined {
+  return error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
+}
+
+/**
+ * Writes a file that must not exist yet. A write that fails after creating
+ * it removes what it created: the file was not there before.
+ */
+function writeNewFile(destination: string, content: string): void {
+  try {
+    writeFileSync(destination, content, { flag: 'wx', mode: 0o666 });
+  } catch (error) {
+    if (errorCode(error) !== 'EEXIST' && existsSync(destination)) {
+      unlinkSync(destination);
+    }
+    throw error;
   }
 }
 
