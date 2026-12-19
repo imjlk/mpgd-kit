@@ -945,15 +945,35 @@ function verifierFor(
   });
   assert.deepEqual(elsewhere.findings, ['REQUEST_HASH_MISMATCH']);
   assert.equal(claims.length, before);
-  // A replay at the very end of the acceptance window (the sample token is
-  // 1.5 seconds old at `now`) is still refused.
-  at += defaultPlayIntegrityMaxTokenAgeMs - 1_500;
-  assert.deepEqual((await verifier.verify({ result: sent, requestHash })).findings, [
-    'TOKEN_REPLAYED',
-  ]);
-  // The memory store forgets a key once its time is up.
-  at += 92_000;
+  // The memory store forgets a key once its time is up: 210 seconds after `now`.
+  at += 209_000;
+  assert.equal(await memory.claim(claims[0]?.[0] ?? '', 150), false);
+  at += 1_000;
   assert.equal(await memory.claim(claims[0]?.[0] ?? '', 150), true);
+
+  // A token stamped as far ahead as the clock tolerance allows is accepted
+  // for the longest: the whole window after its own timestamp. Its entry is
+  // still there at that last instant, and for the margin after it.
+  let later = now;
+  const ahead = createPlayIntegrityVerifier({
+    packageName,
+    client: decoding(
+      genuine({
+        requestDetails: {
+          requestPackageName: packageName,
+          requestHash,
+          timestampMillis: String(now + defaultPlayIntegrityClockToleranceMs),
+        },
+      }),
+    ),
+    now: () => later,
+    replayStore: createMemoryPlayIntegrityReplayStore({ now: () => later }),
+  });
+  assert.equal((await ahead.verify({ result: sent, requestHash })).outcome, 'passed');
+  later = now + defaultPlayIntegrityClockToleranceMs + defaultPlayIntegrityMaxTokenAgeMs;
+  const lastInstant = await ahead.verify({ result: sent, requestHash });
+  assert.deepEqual(lastInstant.findings, ['TOKEN_REPLAYED']);
+  assert.equal(lastInstant.tokenAgeMs, defaultPlayIntegrityMaxTokenAgeMs);
 
   const failing = createPlayIntegrityVerifier({
     packageName,

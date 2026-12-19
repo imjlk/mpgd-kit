@@ -254,10 +254,13 @@ try {
       `Play Integrity registers ${method}`,
     );
   }
+  // The plugin registers under a named constant, which the adapter repeats.
+  const playIntegrityEntry = playIntegrity.read('dist/plugin.js');
   assert.match(
-    playIntegrity.read('dist/plugin.js'),
-    /registerPlugin\(['"]CapacitorPlayIntegrity['"]\)/u,
+    playIntegrityEntry,
+    /capacitorPlayIntegrityPluginName = ['"]CapacitorPlayIntegrity['"]/u,
   );
+  assert.match(playIntegrityEntry, /registerPlugin\(capacitorPlayIntegrityPluginName\)/u);
   assert.match(playIntegrity.read('dist/index.js'), /export \* from '\.\/errors\.js'/u);
 
   if (modes.has('ios')) {
