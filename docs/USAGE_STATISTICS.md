@@ -36,20 +36,30 @@ game and by store, and the game passes their outcome in.
 Create one handle at start, after the platform gateway:
 
 ```ts
+import { createCapacitorPlatformGateway } from '@mpgd/adapter-capacitor';
 import {
   createUsageStatistics,
   createUsageStatisticsChoiceStore,
+  createUsageStatisticsCollectionPreference,
+  type UsageStatisticsRequestOptions,
 } from '@mpgd/platform/usage-statistics';
 
-const usage = createUsageStatistics({
-  sinks: [gateway.analytics],
+const request: UsageStatisticsRequestOptions = {
   store: createUsageStatisticsChoiceStore({ key: 'mygame.usageStatistics' }),
   mode: import.meta.env.MODE,
   // Optional: the outcome of the game's own rules. Defaults to true.
   eligible: true,
   // Optional: what applies before the player chose. Defaults to 'denied'.
   defaultChoice: 'denied',
+};
+
+// On a Capacitor target the gateway starts Firebase from the same request.
+const gateway = createCapacitorPlatformGateway({
+  // ...the gateway's other options
+  analytics: { collectionPreference: createUsageStatisticsCollectionPreference(request) },
 });
+
+const usage = createUsageStatistics({ ...request, sinks: [gateway.analytics] });
 
 // The game's own question, only where a choice changes anything.
 if (usage.gate === 'open' && usage.switchable && usage.choice() === undefined) {
@@ -156,11 +166,18 @@ when at least one sink handed the log to its SDK.
 | Apps in Toss | `false` | Never switches it: the host decides collection itself. Logs pass while the gate is open |
 | Targets without host analytics | `false` | Nothing to ask or switch |
 
-The Capacitor gateway keeps its own copy of the last choice
-(`mpgd.analytics.collectionEnabled`) and applies it to Firebase when the game
-creates the gateway, which is before the helper exists. The helper's stored
-choice decides when the two differ, for example after one of them was
-cleared. At start the helper asks each switchable sink for its status and
+The Capacitor gateway keeps its own copy of the last choice and applies it to
+Firebase when the game creates the gateway, which is before the helper exists.
+Pass `createUsageStatisticsCollectionPreference`, with the options the helper
+gets, as the gateway's `analytics.collectionPreference`, as in the example
+above. The gateway then starts Firebase from what the helper will request, so
+a closed gate, a refusal or a store that cannot be read never turns Firebase
+on, not even for a moment at start. That preference ignores writes: change the
+choice through `setChoice` only. Without it, the gateway first applies its own
+copy (`mpgd.analytics.collectionEnabled`), and the helper's stored choice
+overrules it right after when the two differ.
+
+At start the helper asks each switchable sink for its status and
 switches only a sink that reports a different `collectionEnabled` or no status,
 so a launch with an unchanged choice adds no call of the helper's own to the
 gateway's. Each sink gets one call at a time.
@@ -183,7 +200,10 @@ A game that already calls `setCollectionEnabled` and keeps its own record of
 the player's answer must carry that answer over. Otherwise the helper finds no
 choice, applies `defaultChoice`, and turns collection off for players who had
 agreed. Either write the old answer into the new key once before creating the
-handle, or pass a `UsageStatisticsChoiceStore` that reads the old record.
+handle, or pass a `UsageStatisticsChoiceStore` that reads the old record. A
+game that kept no record of its own relied on the Capacitor gateway's copy,
+`mpgd.analytics.collectionEnabled` (`true` or `false`), which the gateway no
+longer reads once it gets the helper's collection preference.
 
 ## Not covered
 

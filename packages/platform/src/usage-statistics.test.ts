@@ -8,6 +8,7 @@ import {
 import {
   createUsageStatistics,
   createUsageStatisticsChoiceStore,
+  createUsageStatisticsCollectionPreference,
   isUsageStatisticsProductionMode,
   usageStatisticsSinkTimeoutMs,
   type UsageStatisticsChoice,
@@ -595,5 +596,39 @@ describe('createUsageStatistics', () => {
     } satisfies PlatformAnalyticsStatus);
     const usage = production({ sinks: [sink] });
     expect((await usage.getStatus()).sinks).toEqual([undefined]);
+  });
+});
+
+describe('createUsageStatisticsCollectionPreference', () => {
+  it('reads what the helper will request from the same options', () => {
+    const unreadable: UsageStatisticsChoiceStore = {
+      read: () => {
+        throw new Error('storage unavailable');
+      },
+      write: () => {},
+    };
+    const cases: readonly [Omit<UsageStatisticsOptions, 'sinks'>, boolean][] = [
+      [{ store: memoryStore('granted'), mode: 'production' }, true],
+      [{ store: memoryStore('denied'), mode: 'production' }, false],
+      [{ store: memoryStore(), mode: 'production' }, false],
+      [{ store: memoryStore(), mode: 'production', defaultChoice: 'granted' }, true],
+      [{ store: memoryStore('granted'), mode: 'staging' }, false],
+      [{ store: memoryStore('granted'), mode: 'production', eligible: false }, false],
+      [{ store: unreadable, mode: 'production', defaultChoice: 'granted' }, false],
+    ];
+    for (const [request, expected] of cases) {
+      expect(createUsageStatisticsCollectionPreference(request).read()).toBe(expected);
+      expect(createUsageStatistics({ ...request, sinks: [] }).requested()).toBe(expected);
+    }
+  });
+
+  it('reads the store at each call and leaves the store to the helper', () => {
+    const store = memoryStore();
+    const preference = createUsageStatisticsCollectionPreference({ store, mode: 'production' });
+    expect(preference.read()).toBe(false);
+    preference.write(true);
+    expect(store.value()).toBeUndefined();
+    store.write('granted');
+    expect(preference.read()).toBe(true);
   });
 });

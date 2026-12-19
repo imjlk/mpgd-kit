@@ -4,6 +4,7 @@ import { platformAnalyticsLogTypes } from '@mpgd/platform/analytics';
 import {
   createUsageStatistics,
   createUsageStatisticsChoiceStore,
+  createUsageStatisticsCollectionPreference,
   isUsageStatisticsProductionMode,
   usageStatisticsChoices,
 } from '@mpgd/platform/usage-statistics';
@@ -48,3 +49,6 @@ const staging = createUsageStatistics({ sinks: [sink], store, mode: 'staging' })
 assert.equal(staging.gate, 'non-production');
 assert.equal(staging.requested(), false);
 assert.equal(await staging.log({ logName: 'demo_play_start', logType: 'event' }), false);
+
+assert.equal(createUsageStatisticsCollectionPreference({ store, mode: 'production' }).read(), true);
+assert.equal(createUsageStatisticsCollectionPreference({ store, mode: 'staging' }).read(), false);

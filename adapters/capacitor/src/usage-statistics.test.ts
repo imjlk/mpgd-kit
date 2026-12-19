@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   createUsageStatistics,
+  createUsageStatisticsCollectionPreference,
   type UsageStatisticsChoice,
   type UsageStatisticsChoiceStore,
+  type UsageStatisticsRequestOptions,
 } from '@mpgd/platform/usage-statistics';
 
 import {
@@ -100,7 +102,31 @@ describe('usage statistics over the Capacitor Firebase sink', () => {
     expect(await usage.log(log)).toBe(true);
   });
 
-  it('turns Firebase off in a staging build after a production grant', async () => {
+  it("starts Firebase from the helper's request when the gateway takes its preference", async () => {
+    const requests: readonly [UsageStatisticsRequestOptions, boolean][] = [
+      [{ store: memoryStore('granted'), mode: 'staging' }, false],
+      [{ store: memoryStore('granted'), mode: 'production', eligible: false }, false],
+      [{ store: memoryStore('denied'), mode: 'production' }, false],
+      [{ store: memoryStore('granted'), mode: 'production' }, true],
+    ];
+    for (const [request, enabled] of requests) {
+      const plugin = createPlugin();
+      const sink = createCapacitorAnalyticsSink({
+        isPluginAvailable: () => true,
+        plugin,
+        collectionPreference: createUsageStatisticsCollectionPreference(request),
+      });
+      const usage = createUsageStatistics({ ...request, sinks: [sink] });
+      await vi.waitFor(async () => expect((await usage.getStatus()).confirmed).toBe(true));
+      // The gateway applied the gated request itself: a closed gate or a
+      // refusal never turns Firebase on, and the helper had nothing to change.
+      expect(plugin.setEnabled.mock.calls, request.mode).toEqual([[{ enabled }]]);
+      expect(await usage.log(log)).toBe(enabled);
+      expect(plugin.logEvent).toHaveBeenCalledTimes(enabled ? 1 : 0);
+    }
+  });
+
+  it('turns Firebase off in a staging build after a production grant kept by the gateway', async () => {
     const { sink, plugin, preference } = firebase({ preference: true });
     const usage = createUsageStatistics({ sinks: [sink], store: memoryStore('granted'), mode: 'staging' });
     await vi.waitFor(() => expect(plugin.setEnabled).toHaveBeenLastCalledWith({ enabled: false }));

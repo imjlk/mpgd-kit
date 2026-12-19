@@ -141,15 +141,8 @@ export function isUsageStatisticsProductionMode(mode: unknown): boolean {
  */
 export type UsageStatisticsGate = 'open' | 'non-production' | 'ineligible';
 
-export interface UsageStatisticsOptions {
-  /**
-   * The sinks the choice applies to, usually `[gateway.analytics]`. An
-   * `undefined` entry is skipped, so an optional sink can be passed as it is.
-   * A sink without `setCollectionEnabled` decides collection itself (Apps in
-   * Toss) or has no analytics: it is never switched, and receives logs from
-   * `log` only while the gate is open.
-   */
-  readonly sinks: readonly (PlatformAnalyticsSink | undefined)[];
+/** What decides whether collection is requested: every option of `createUsageStatistics` but `sinks`. */
+export interface UsageStatisticsRequestOptions {
   /** Where the player's choice is kept: `createUsageStatisticsChoiceStore({ key })`. */
   readonly store: UsageStatisticsChoiceStore;
   /** The build mode, `import.meta.env.MODE`. Only `production` may collect. */
@@ -168,6 +161,17 @@ export interface UsageStatisticsOptions {
    * a refusal.
    */
   readonly defaultChoice?: UsageStatisticsChoice;
+}
+
+export interface UsageStatisticsOptions extends UsageStatisticsRequestOptions {
+  /**
+   * The sinks the choice applies to, usually `[gateway.analytics]`. An
+   * `undefined` entry is skipped, so an optional sink can be passed as it is.
+   * A sink without `setCollectionEnabled` decides collection itself (Apps in
+   * Toss) or has no analytics: it is never switched, and receives logs from
+   * `log` only while the gate is open.
+   */
+  readonly sinks: readonly (PlatformAnalyticsSink | undefined)[];
 }
 
 export interface UsageStatisticsStatus {
@@ -251,7 +255,9 @@ export interface UsageStatistics {
  * left alone, so a launch with an unchanged choice makes no call from here. A
  * sink that keeps its own copy of the choice and applies it when it is created
  * (the Capacitor gateway does) is overruled by the stored choice here when the
- * two disagree, for example after one of them was cleared.
+ * two disagree, but only after it applied its copy: give such a sink
+ * `createUsageStatisticsCollectionPreference` as its copy, so it starts from
+ * what is requested here.
  *
  * Each sink gets one `setCollectionEnabled` call at a time, and a call reads
  * the choice when it starts: however quickly the player changes their mind,
@@ -266,31 +272,13 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
   );
   const switchableFlags = sinks.map(isSwitchable);
   const switchableSinks = sinks.filter((_, index) => switchableFlags[index] === true);
-  const gate: UsageStatisticsGate = !isUsageStatisticsProductionMode(options.mode)
-    ? 'non-production'
-    : options.eligible === false
-      ? 'ineligible'
-      : 'open';
-  const defaultChoice: UsageStatisticsChoice = options.defaultChoice === 'granted'
-    ? 'granted'
-    : 'denied';
+  const gate = resolveGate(options);
   const { store } = options;
+  const stored = readStoredChoice(store);
+  const { readable } = stored;
+  let { choice } = stored;
 
-  let readable = true;
-  let choice: UsageStatisticsChoice | undefined;
-  try {
-    const stored = store.read();
-    if (isUsageStatisticsChoice(stored)) {
-      choice = stored;
-    } else if (stored !== undefined) {
-      readable = false;
-    }
-  } catch {
-    readable = false;
-  }
-
-  const requested = (): boolean => gate === 'open'
-    && (choice ?? (readable ? defaultChoice : 'denied')) === 'granted';
+  const requested = (): boolean => isRequested(gate, choice, readable, options.defaultChoice);
 
   const switches = switchableSinks.map((sink) => ({
     sink,
@@ -376,6 +364,82 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
       });
     },
   };
+}
+
+/**
+ * A sink's own copy of the choice, in the shape the Capacitor gateway takes as
+ * `analytics.collectionPreference`: `read` says whether collection is on.
+ */
+export interface UsageStatisticsCollectionPreference {
+  read(): boolean;
+  write(enabled: boolean): void;
+}
+
+/**
+ * The copy of the choice for a sink that keeps its own and applies it when it
+ * is created, such as the Capacitor gateway's Firebase sink. It reads what
+ * `createUsageStatistics` will request from the same options, so the sink
+ * starts from the gated request: a closed gate, a refusal or a store that
+ * cannot be read never has collection turned on while the helper starts,
+ * however the sink's own copy was left. Pass it where the sink is created:
+ *
+ * ```ts
+ * const request = { store, mode: import.meta.env.MODE, eligible };
+ * const gateway = createCapacitorPlatformGateway({
+ *   // ...
+ *   analytics: { collectionPreference: createUsageStatisticsCollectionPreference(request) },
+ * });
+ * const usage = createUsageStatistics({ ...request, sinks: [gateway.analytics] });
+ * ```
+ *
+ * `read` never throws. `write` does nothing, because `store` keeps the choice:
+ * change it through `setChoice`, not on the sink.
+ */
+export function createUsageStatisticsCollectionPreference(
+  options: UsageStatisticsRequestOptions,
+): UsageStatisticsCollectionPreference {
+  return {
+    read() {
+      const { choice, readable } = readStoredChoice(options.store);
+      return isRequested(resolveGate(options), choice, readable, options.defaultChoice);
+    },
+    write() {
+      // The helper's store keeps the choice.
+    },
+  };
+}
+
+function resolveGate(options: Pick<UsageStatisticsRequestOptions, 'mode' | 'eligible'>): UsageStatisticsGate {
+  if (!isUsageStatisticsProductionMode(options.mode)) {
+    return 'non-production';
+  }
+  return options.eligible === false ? 'ineligible' : 'open';
+}
+
+/** The stored choice; `readable` is `false` when the store threw or kept something else. */
+function readStoredChoice(store: UsageStatisticsChoiceStore): {
+  readonly choice: UsageStatisticsChoice | undefined;
+  readonly readable: boolean;
+} {
+  try {
+    const stored = store.read();
+    if (isUsageStatisticsChoice(stored)) {
+      return { choice: stored, readable: true };
+    }
+    return { choice: undefined, readable: stored === undefined };
+  } catch {
+    return { choice: undefined, readable: false };
+  }
+}
+
+function isRequested(
+  gate: UsageStatisticsGate,
+  choice: UsageStatisticsChoice | undefined,
+  readable: boolean,
+  defaultChoice: UsageStatisticsChoice | undefined,
+): boolean {
+  const applied = choice ?? (readable && defaultChoice === 'granted' ? 'granted' : 'denied');
+  return gate === 'open' && applied === 'granted';
 }
 
 function isSwitchable(sink: PlatformAnalyticsSink): boolean {
