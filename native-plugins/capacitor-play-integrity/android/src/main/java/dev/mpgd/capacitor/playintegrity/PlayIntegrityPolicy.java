@@ -100,6 +100,12 @@ final class PlayIntegrityPolicy {
         return new Failure(INTERRUPTED, "The app closed before Play Integrity answered.", true);
     }
 
+    /** A call that waited while another {@code prepare} changed the project. */
+    static Failure superseded() {
+        return new Failure(
+            INTERRUPTED, "Another prepare call changed the Google Cloud project before Play Integrity answered.", true);
+    }
+
     static Failure unknown() {
         return new Failure(UNKNOWN_ERROR, "Play Integrity failed without a known error code.", false);
     }

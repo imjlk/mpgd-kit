@@ -109,17 +109,28 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
         boolean changed = !number.equals(cloudProjectNumber);
         cloudProjectNumber = number;
         Answer answer = new Answer(call);
+        ProviderListener listener = failure -> settlePrepare(answer, number, failure);
         if (changed || refresh) {
             provider = null;
             if (preparing != null) {
                 // The prepare in flight is for the old project or the old
-                // provider: its listeners wait for this one instead.
-                preparing.add(answer::settle);
+                // provider: its listeners wait for this one instead, and
+                // each still answers for the project it asked for.
+                preparing.add(listener);
                 startPrepare();
                 return;
             }
         }
-        withProvider(answer::settle);
+        withProvider(listener);
+    }
+
+    /**
+     * Answers a {@code prepare} call for {@code project}. A call that waited
+     * while another one changed the project was superseded: the provider that
+     * is ready now is not the one it asked for.
+     */
+    private void settlePrepare(Answer answer, Long project, PlayIntegrityPolicy.Failure failure) {
+        answer.settle(project.equals(cloudProjectNumber) ? failure : PlayIntegrityPolicy.superseded());
     }
 
     /**
@@ -146,12 +157,19 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
             reject(call, PlayIntegrityPolicy.notPrepared());
             return;
         }
-        requestWithProvider(new Answer(call), requestHash, true);
+        requestWithProvider(new Answer(call), requestHash, cloudProjectNumber, true);
     }
 
-    private void requestWithProvider(Answer answer, String requestHash, boolean mayPrepareAgain) {
+    private void requestWithProvider(
+        Answer answer, String requestHash, Long project, boolean mayPrepareAgain) {
         withProvider(failure -> {
             if (answer.settled) {
+                return;
+            }
+            if (!project.equals(cloudProjectNumber)) {
+                // A prepare changed the project while this call waited: the
+                // provider that is ready is for another project.
+                answer.reject(PlayIntegrityPolicy.superseded());
                 return;
             }
             StandardIntegrityTokenProvider current = provider;
@@ -179,7 +197,7 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
                             if (provider == current) {
                                 provider = null;
                             }
-                            requestWithProvider(answer, requestHash, false);
+                            requestWithProvider(answer, requestHash, project, false);
                             return;
                         }
                         answer.reject(failureOf(error));

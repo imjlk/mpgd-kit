@@ -144,6 +144,8 @@ public class PlayIntegrityPolicyTest {
         assertTrue(PlayIntegrityPolicy.timeout().retryable);
         assertEquals("PLAY_INTEGRITY_INTERRUPTED", PlayIntegrityPolicy.interrupted().code);
         assertTrue(PlayIntegrityPolicy.interrupted().retryable);
+        assertEquals("PLAY_INTEGRITY_INTERRUPTED", PlayIntegrityPolicy.superseded().code);
+        assertTrue(PlayIntegrityPolicy.superseded().retryable);
         assertEquals(60_000L, PlayIntegrityPolicy.CALL_TIMEOUT_MILLIS);
         assertEquals(500, PlayIntegrityPolicy.REQUEST_HASH_MAX_BYTES);
     }

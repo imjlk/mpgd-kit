@@ -126,18 +126,36 @@ describe('createCapacitorIntegrityProvider', () => {
     expect(plugin.prepare).not.toHaveBeenCalled();
   });
 
-  it('prepares once and returns the token of each request', async () => {
+  it('gives the project number once for token requests, and asks the plugin on each warm-up', async () => {
     const { provider, plugin } = createProvider({ cloudProjectNumber: 123456789012 });
     await expect(provider.prepare()).resolves.toBe(true);
     await expect(provider.requestToken(requestHash))
       .resolves.toEqual({ ok: true, provider: capacitorIntegrityProvider, token: 'encrypted-token' });
     await expect(provider.requestToken(requestHash))
       .resolves.toEqual({ ok: true, provider: capacitorIntegrityProvider, token: 'encrypted-token' });
-    await expect(provider.prepare()).resolves.toBe(true);
     expect(plugin.prepare).toHaveBeenCalledTimes(1);
+    // The plugin answers a repeated warm-up at once while its provider is ready.
+    await expect(provider.prepare()).resolves.toBe(true);
+    expect(plugin.prepare).toHaveBeenCalledTimes(2);
     expect(plugin.prepare).toHaveBeenCalledWith({ cloudProjectNumber: '123456789012' });
     expect(plugin.requestToken).toHaveBeenCalledTimes(2);
     expect(plugin.requestToken).toHaveBeenCalledWith({ requestHash });
+  });
+
+  it('does not report ready from an earlier warm-up once the plugin cannot prepare', async () => {
+    const plugin = createPlugin({
+      prepare: vi.fn<CapacitorPlayIntegrityPlugin['prepare']>()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(rejection('PLAY_INTEGRITY_NETWORK_ERROR', true))
+        .mockResolvedValue(undefined),
+    });
+    const { provider } = createProvider({ plugin });
+    await expect(provider.prepare()).resolves.toBe(true);
+    // The native provider expired and could not be replaced: the plugin says so.
+    await expect(provider.prepare()).resolves.toBe(false);
+    // The next request gives the project number again and is served.
+    await expect(provider.requestToken(requestHash)).resolves.toMatchObject({ ok: true });
+    expect(plugin.prepare).toHaveBeenCalledTimes(3);
   });
 
   it('prepares on demand, and concurrent callers share one preparation', async () => {

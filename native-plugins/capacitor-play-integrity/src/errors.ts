@@ -13,7 +13,7 @@ export const playIntegrityErrorCodes = [
   'PLAY_INTEGRITY_UNAVAILABLE',
   /** Play did not answer within one minute. */
   'PLAY_INTEGRITY_TIMEOUT',
-  /** The app closed before Play answered. */
+  /** The app closed, or another `prepare` changed the project, before Play answered. */
   'PLAY_INTEGRITY_INTERRUPTED',
   /** A failure without a known error code. */
   'PLAY_INTEGRITY_UNKNOWN_ERROR',

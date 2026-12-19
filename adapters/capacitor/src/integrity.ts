@@ -168,15 +168,13 @@ export function createCapacitorIntegrityProvider(input: {
     provider: capacitorIntegrityProvider,
     state: 'available',
   };
-  // The native plugin needs the project number once per app process, and
-  // answers a repeated `prepare` at once. One call at a time; a failure is
-  // not kept, so the next call tries again.
+  // `prepared` says the native plugin has the project number, which it needs
+  // once per app process: from then on a token request prepares a missing
+  // provider itself. One native preparation at a time; a failure is not kept,
+  // so the next call tries again.
   let prepared = false;
   let preparing: Promise<PlatformIntegrityFailure | undefined> | undefined;
-  const ensurePrepared = (): Promise<PlatformIntegrityFailure | undefined> => {
-    if (prepared) {
-      return Promise.resolve(undefined);
-    }
+  const prepareNow = (): Promise<PlatformIntegrityFailure | undefined> => {
     if (preparing !== undefined) {
       return preparing;
     }
@@ -186,6 +184,7 @@ export function createCapacitorIntegrityProvider(input: {
         prepared = true;
         return undefined;
       } catch (error) {
+        prepared = false;
         return failureOf(error);
       }
     })();
@@ -200,13 +199,18 @@ export function createCapacitorIntegrityProvider(input: {
     });
     return attempt;
   };
+  const ensurePrepared = (): Promise<PlatformIntegrityFailure | undefined> =>
+    prepared ? Promise.resolve(undefined) : prepareNow();
 
   return {
     async getStatus() {
       return status;
     },
     async prepare() {
-      return (await ensurePrepared()) === undefined;
+      // Always asked of the plugin, which answers at once while its provider
+      // is ready. After an expired provider could not be replaced there is
+      // none, and `true` has to mean a request can be served.
+      return (await prepareNow()) === undefined;
     },
     async requestToken(requestHash) {
       if (!isPlatformIntegrityRequestHash(requestHash)) {
