@@ -36,7 +36,7 @@
   },
   "devDependencies": {
     "@capacitor/core": "9.1.1",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "ttsc": "0.39.3",
     "typescript": "7.0.2",
     "vitest": "^5.1.2"
