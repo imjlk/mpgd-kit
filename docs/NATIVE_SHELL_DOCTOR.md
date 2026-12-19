@@ -40,7 +40,11 @@ It runs four checks and prints one section for each:
   `mpgd target build ios` report before they package the shell: an `error`
   fails a production build, a `warning` is printed by every build. Each
   platform is checked on its own, so one that cannot be read is reported
-  without hiding the other's results.
+  without hiding the other's results. These are the build's own checks and
+  read the project as the build does, symbolic links included; the rule that
+  a linked directory is not read is the migration's. A finding on a platform
+  with a linked directory is never marked `migrate`, since the copy leaves
+  that directory out.
 - **Shell install.** Whether the game's `minimumReleaseAgeExclude` list is
   written in a form the shell's own install can carry, and whether the
   workspace file could be read at all.
@@ -50,7 +54,7 @@ Every finding ends with what resolves it:
 | `fix` | Meaning |
 | --- | --- |
 | `init` | Rerun `mpgd target init capacitor`. The report prints the command with the `--game`, `--app-id`, `--display-name` and `--providers` the shell records, quoted for a POSIX shell; add `--dry-run` to see its plan first |
-| `migrate` | `mpgd target shell migrate --apply` settles it |
+| `migrate` | `mpgd target shell migrate --apply` settles it; the report prints the command with `--game` |
 | `manual` | The game's own edit: a file from a console, a signing setting, a layout the tool does not edit |
 
 A finding is marked `migrate` only when the doctor has seen it go away: it
@@ -98,9 +102,16 @@ providers requested on a command line.
 - A `manual` step changes nothing: a step that cannot make any of its edit
   is `manual`, and its note says what to add by hand. A `pending` step with
   a note has made the part in its diff, and the note names the rest.
-- A step whose input is missing, such as the Android manifest or the Xcode
+- A step whose input is missing or of the wrong kind (a directory named
+  `AndroidManifest.xml`, say), such as the Android manifest or the Xcode
   project, is not run. It is `manual`, not `in place`, and its note names the
-  missing file.
+  file.
+- The steps take settings from `mpgd.game.json`, `mpgd.targets.json`,
+  `package.json` and `pnpm-workspace.yaml`. When one of them cannot be
+  read, no step runs, rather than writing the defaults over the game's choices.
+- An `App` archive scheme the project already has is kept, and checked as the
+  initializer checks it: one that does not archive the `App` target makes
+  `ios-archive-scheme` `manual`.
 - `ios-store-policy` and `ios-analytics-collection` edit
   `ios/App/App/Info.plist`, the plist a generated project's Release
   configuration reads. When the Release configuration reads another plist,
@@ -112,16 +123,23 @@ providers requested on a command line.
   under it is `manual`, and so is a step that found nothing to do on that
   platform, since it could not be checked. A shell directory reached through
   a symbolic link is refused, as the initializer refuses it.
-- `--apply` checks every file against the bytes the plan was made from and
-  writes nothing when one of them has changed in between. Each file is
-  compared again as it is replaced, and a file the plan adds is not written
-  over one that has appeared since. It writes all of the plan or none of it:
-  when a write fails, the files already written are put back as they were,
-  and directories the write created are removed again.
+- `--apply` checks every file against the bytes the plan was made from, and
+  the settings files above against what the plan read, and writes nothing
+  when one of them has changed in between. Each file is compared again as it
+  is replaced, and a file the plan adds is not written over one that has
+  appeared since. It writes all of the plan or none of it: when a write fails,
+  the files already written are put back as they were, and the directories
+  the write created are removed again while empty. A file saved again while
+  the write is being undone is kept, and the error names where the file it
+  replaced was kept.
+- `--only` with no step named is refused; it does not mean every step.
 - The migration installs nothing and runs neither `cap sync` nor a build.
   Review the written files in version control, then rebuild the native targets.
 
 The migration does not cover what only the game can supply: Firebase config
 files, signing, store console settings, and the iOS app structure change
 described in [Moving to Capacitor 9](CAPACITOR_9_MIGRATION.md). The doctor
-reports those as `manual`.
+reports a missing Firebase config file as `manual`. It does not check
+signing, store console settings or the iOS app structure change, so the
+absence of a finding about them does not mean they are done: check them
+yourself, the last against that guide.

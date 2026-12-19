@@ -83,6 +83,18 @@ export interface NativeShellMigrationPlan {
   readonly steps: readonly NativeShellMigrationStep[];
   /** Every file the pending steps add or edit, once, with its final content. */
   readonly changes: readonly NativeShellFileChange[];
+  /**
+   * The game files the steps take their settings from (`mpgd.game.json` and
+   * the like), as the plan read them. `--apply` compares them too.
+   */
+  readonly inputs?: readonly NativeShellPlanInput[];
+}
+
+export interface NativeShellPlanInput {
+  /** Game-relative, with forward slashes. */
+  readonly path: string;
+  /** The SHA-256 (hex) of its bytes; `undefined` when the game has no such file. */
+  readonly digest: string | undefined;
 }
 
 export interface NativeShellDoctorFinding {
@@ -197,6 +209,11 @@ export function applyNativeShellMigration(
   plan: NativeShellMigrationPlan,
   installStagedFile?: (temporary: string, destination: string) => void,
 ): readonly string[] {
+  for (const input of plan.inputs ?? []) {
+    if (readInputDigest(path.join(plan.gameRoot, input.path)) !== input.digest) {
+      throw new Error(`${input.path} changed since the migration was planned; plan it again.`);
+    }
+  }
   for (const change of plan.changes) {
     const destination = safeGameDestination(plan.gameRoot, change.path);
     const bytes = readRegularBytes(destination, change.path);
@@ -262,7 +279,11 @@ export function inspectNativeShell(input: {
         ...issue,
         settled: copiedKeys.has(storeReleaseKey(issue))
           && !migratedKeys.has(storeReleaseKey(issue))
-          && !migrated.failures.has(issue.platform),
+          && !migrated.failures.has(issue.platform)
+          // The copy leaves a linked directory out, and with it what it holds
+          // (a Release manifest, say): what the copy settles, the game may not.
+          && ![...stage.linkedDirectories].some((entry) =>
+            `${entry}/`.startsWith(`${capacitorShellPath}/${issue.platform}/`)),
       })),
       storeReleaseFailures: found.failures,
       settledNotes: new Set(
@@ -494,7 +515,7 @@ function fixLine(finding: NativeShellDoctorFinding, report: NativeShellDoctorRep
       } (add --dry-run to see its plan first)`;
   }
   if (finding.fix === 'migrate') {
-    return 'mpgd target shell migrate --apply (without --apply it prints the diff)';
+    return `mpgd target shell migrate --game ${shellQuote(report.gameRoot)} --apply (without --apply it prints the diff)`;
   }
   return "the game's own edit";
 }
@@ -623,7 +644,12 @@ function migrateStage(
       });
     }
   }
-  return { gameRoot: shell.gameRoot, platforms: shell.platforms, steps, changes };
+  // What the steps read their settings from, as the copy has it.
+  const inputs = stagedGameFiles.map((name) => ({
+    path: name,
+    digest: readInputDigest(path.join(stage.root, name)),
+  }));
+  return { gameRoot: shell.gameRoot, platforms: shell.platforms, steps, changes, inputs };
 }
 
 /**
@@ -634,8 +660,15 @@ function migrateStage(
 function stepBlocker(step: NativeProjectStep, stage: Stage): string | undefined {
   const within = (paths: ReadonlySet<string>, relative: string): string | undefined =>
     [...paths].find((entry) => relative === entry || relative.startsWith(`${entry}/`));
+  // The steps take their settings from these: without one, a step would write
+  // the defaults over the game's choices.
+  const settings = stagedGameFiles.find((name) => stage.unreadable.has(name));
+  if (settings !== undefined) {
+    return `${settings} could not be read, and the steps take their settings from it, so this step was not run.`;
+  }
   for (const read of step.reads) {
-    const relative = `${capacitorShellPath}/${read}`;
+    const directory = read.endsWith('/');
+    const relative = `${capacitorShellPath}/${directory ? read.slice(0, -1) : read}`;
     const linked = within(stage.linkedDirectories, relative);
     if (linked !== undefined) {
       return `${linked} is a symbolic link to a directory, which the migration does not read, so this step `
@@ -643,10 +676,15 @@ function stepBlocker(step: NativeProjectStep, stage: Stage): string | undefined 
     }
     const unreadable = within(stage.unreadable, relative);
     if (unreadable !== undefined) {
-      return `${unreadable} is not a regular file or directory in the game, so this step was not run.`;
+      return `${unreadable} could not be read (it is not a regular file or directory, or copying it failed), `
+        + 'so this step was not run.';
     }
-    if (lstatIfPresent(path.join(stage.root, relative)) === undefined) {
+    const entry = lstatIfPresent(path.join(stage.root, relative));
+    if (entry === undefined) {
       return `${relative} is missing, so this step was not run.`;
+    }
+    if (directory ? !entry.isDirectory() : !entry.isFile()) {
+      return `${relative} is not a ${directory ? 'directory' : 'file'}, so this step was not run.`;
     }
   }
   if (step.editsInfoPlist === true) {
@@ -1030,6 +1068,19 @@ function restoreTree(root: string, gameRoot: string, files: readonly string[], s
 }
 
 /** A regular file's bytes, `undefined` when nothing is there; anything else is refused. */
+/**
+ * The SHA-256 of a settings file's bytes, followed through a link as the steps
+ * read it; `undefined` when it is missing, and a fixed marker when it cannot
+ * be read, which no digest equals.
+ */
+function readInputDigest(file: string): string | undefined {
+  try {
+    return gameFileDigest(readFileSync(file));
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : 'unreadable';
+  }
+}
+
 function readRegularBytes(file: string, relative: string): Buffer | undefined {
   const stat = lstatIfPresent(file);
   if (stat === undefined) {

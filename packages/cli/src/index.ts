@@ -4221,7 +4221,11 @@ const targetCommand = defineI18n({
             if (apply && ctx.values.plan === true) {
               throw new Error('Choose --plan or --apply, not both.');
             }
-            const only = readOptionalString(ctx.values.only);
+            // An empty --only names no step, which is refused: it is not "every step".
+            // The parser drops an empty value, so whether the flag was given is read apart.
+            const only = ctx.explicit.only === true
+              ? (typeof ctx.values.only === 'string' ? ctx.values.only : '')
+              : undefined;
             const plan = planNativeShellMigration({
               gameRoot: path.resolve(readOptionalString(ctx.values.game) ?? '.'),
               ...(only === undefined ? {} : {

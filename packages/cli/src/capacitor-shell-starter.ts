@@ -1,9 +1,11 @@
 import {
   chmodSync,
+  closeSync,
   existsSync,
   linkSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -987,23 +989,12 @@ export function installGameFiles(
     readonly content: string;
     readonly expectedDigest: string | null | undefined;
   }[] = [];
-  const installed: { destination: string; backup?: string }[] = [];
+  const installed: { path: string; destination: string; content: string; backup?: string }[] = [];
   let failed = false;
   try {
     for (const file of files) {
       const destination = safeDestination(gameRoot, file.path);
-      const directory = path.dirname(destination);
-      const created = mkdirSync(directory, { recursive: true });
-      if (created !== undefined) {
-        // This call created every directory from `created` down to `directory`.
-        const first = path.resolve(created);
-        for (let current = directory; ; current = path.dirname(current)) {
-          createdDirectories.push(current);
-          if (current === first || path.dirname(current) === current) {
-            break;
-          }
-        }
-      }
+      makeDirectories(path.dirname(destination), createdDirectories);
       assertNotSymlink(destination);
       const previous = existsSync(destination) ? lstatSync(destination) : undefined;
       if (previous !== undefined && !previous.isFile()) {
@@ -1037,7 +1028,12 @@ export function installGameFiles(
       if (file.previousMode !== undefined) {
         const backup = `${file.destination}.mpgd-${randomUUID()}.backup`;
         renameSync(file.destination, backup);
-        installed.push({ destination: file.destination, backup });
+        installed.push({
+          path: file.path,
+          destination: file.destination,
+          content: file.content,
+          backup,
+        });
         // What was moved aside is what is replaced: compare that, not an earlier read.
         if (
           typeof file.expectedDigest === 'string'
@@ -1062,10 +1058,10 @@ export function installGameFiles(
         } catch (error) {
           throw errorCode(error) === 'EEXIST' ? changed(file.path) : error;
         }
-        installed.push({ destination: file.destination });
+        installed.push({ path: file.path, destination: file.destination, content: file.content });
         unlinkSync(file.temporary);
       } else {
-        installed.push({ destination: file.destination });
+        installed.push({ path: file.path, destination: file.destination, content: file.content });
         installStagedFile(file.temporary, file.destination);
       }
     }
@@ -1074,7 +1070,15 @@ export function installGameFiles(
     const rollbackErrors: unknown[] = [];
     for (const entry of installed.reverse()) {
       try {
-        if (existsSync(entry.destination)) {
+        const current = existsSync(entry.destination) ? readFileSync(entry.destination) : undefined;
+        if (current !== undefined && !current.equals(Buffer.from(entry.content))) {
+          // Saved by someone else since this call wrote it, or before it could:
+          // that file is kept, and so is the one this call moved aside.
+          rollbackErrors.push(new Error(`${entry.path} was saved while the write was being undone, so it is kept${
+            entry.backup === undefined ? '' : `; the file it replaced is at ${entry.backup}`}.`));
+          continue;
+        }
+        if (current !== undefined) {
           unlinkSync(entry.destination);
         }
         if (entry.backup !== undefined && existsSync(entry.backup)) {
@@ -1120,17 +1124,50 @@ function errorCode(error: unknown): string | undefined {
 }
 
 /**
- * Writes a file that must not exist yet. A write that fails after creating
- * it removes what it created: the file was not there before.
+ * Writes a file that must not exist yet. Only a write that fails after this
+ * call created the file removes it; a failed create leaves the name alone.
  */
 function writeNewFile(destination: string, content: string): void {
+  const descriptor = openSync(destination, 'wx', 0o666);
+  let complete = false;
   try {
-    writeFileSync(destination, content, { flag: 'wx', mode: 0o666 });
-  } catch (error) {
-    if (errorCode(error) !== 'EEXIST' && existsSync(destination)) {
+    writeFileSync(descriptor, content);
+    closeSync(descriptor);
+    complete = true;
+  } finally {
+    if (!complete) {
+      try {
+        closeSync(descriptor);
+      } catch {
+        // Closed already, by the close that failed.
+      }
       unlinkSync(destination);
     }
-    throw error;
+  }
+}
+
+/**
+ * Creates `directory` and its missing parents one at a time, recording each
+ * as it is made, so a failure part of the way leaves a record of all of them.
+ * One another process makes in between is not recorded.
+ */
+function makeDirectories(directory: string, created: string[]): void {
+  const missing: string[] = [];
+  for (let current = directory; !existsSync(current); current = path.dirname(current)) {
+    missing.unshift(current);
+    if (path.dirname(current) === current) {
+      break;
+    }
+  }
+  for (const entry of missing) {
+    try {
+      mkdirSync(entry);
+      created.push(entry);
+    } catch (error) {
+      if (errorCode(error) !== 'EEXIST') {
+        throw error;
+      }
+    }
   }
 }
 
@@ -1319,8 +1356,9 @@ export interface NativeProjectStep {
   readonly deferred?: true;
   readonly applies: (features: NativeProjectFeatures) => boolean;
   /**
-   * Shell-relative files and directories the step reads. Without one of them
-   * it does nothing, which is not the same as finding its edit in place.
+   * Shell-relative files and directories the step reads; a path ending in `/`
+   * is a directory, any other a file. Without one of them the step does
+   * nothing, which is not the same as finding its edit in place.
    */
   readonly reads: readonly string[];
   /**
@@ -1380,7 +1418,7 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     summary: "R8 keep rules for WorkManager's constructors, which a minified release with AdMob needs.",
     when: 'generated',
     applies: () => true,
-    reads: ['android/app'],
+    reads: ['android/app/'],
     run: (gameRoot) => materializeAndroidKeepRules(gameRoot),
   },
   {
@@ -1651,12 +1689,15 @@ function xmlAttributePattern(name: string): RegExp {
  * the result is stable across repeated runs.
  */
 export function applyAndroidManifestBackupPolicy(manifest: string): string {
-  const root = /<manifest\b[^>]*?>/u.exec(manifest);
-  const application = /<application\b[^>]*?\/?>/u.exec(manifest);
+  // Located with comments blanked out (same length, so the offsets hold), so
+  // a commented-out element is not the one edited.
+  const code = withoutXmlComments(manifest);
+  const root = /<manifest\b[^>]*?>/u.exec(code);
+  const application = /<application\b[^>]*?\/?>/u.exec(code);
   if (root === null || application === null || application.index < root.index) {
     return manifest;
   }
-  let rootTag = root[0];
+  let rootTag = manifest.slice(root.index, root.index + root[0].length);
   if (!/\sxmlns:tools\s*=/u.test(rootTag)) {
     const androidNamespace = /\sxmlns:android\s*=\s*(?:"[^"]*"|'[^']*')/u.exec(rootTag);
     const toolsNamespace = ` xmlns:tools="${androidToolsNamespace}"`;
@@ -1665,7 +1706,7 @@ export function applyAndroidManifestBackupPolicy(manifest: string): string {
       : `${rootTag.slice(0, androidNamespace.index + androidNamespace[0].length)}${
         toolsNamespace}${rootTag.slice(androidNamespace.index + androidNamespace[0].length)}`;
   }
-  let applicationTag = application[0];
+  let applicationTag = manifest.slice(application.index, application.index + application[0].length);
   const existing = xmlAttributePattern('android:allowBackup').exec(applicationTag);
   const separator = existing?.[1] !== undefined && existing[1] !== ''
     ? existing[1]
@@ -1899,6 +1940,9 @@ function materializeIosArchiveScheme(gameRoot: string): void {
   const schemeRelative = `${shellPath}/ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`;
   const schemeFile = safeDestination(gameRoot, schemeRelative);
   if (existsSync(schemeFile)) {
+    // Kept as it is, and checked as the initializer checks it: one that does
+    // not archive the App target is the game's to fix.
+    assertIosArchiveScheme(path.join(gameRoot, shellPath));
     return;
   }
   const projectRelative = `${shellPath}/ios/App/App.xcodeproj/project.pbxproj`;

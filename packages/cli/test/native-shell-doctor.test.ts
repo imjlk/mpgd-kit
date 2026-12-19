@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  applyAndroidManifestBackupPolicy,
   installGameFiles,
   materializeCapacitorShellStarter,
   nativeProjectSteps,
@@ -704,6 +705,25 @@ try {
     assert.ok(config.every((finding) => finding.fix === 'manual'));
     assert.ok(report.findings.some((finding) => finding.level === 'error'));
 
+    // A linked directory on a platform (here a Release source set) is left
+    // out of the copy, so what the copy settles there is not taken as settled.
+    const releaseSources = path.join(root, 'apps/mobile-capacitor/android/app/src/release');
+    const sharedSources = mkdtempSync(path.join(tmpdir(), 'mpgd-native-shell-doctor-shared-'));
+    roots.push(sharedSources);
+    symlinkSync(sharedSources, releaseSources);
+    assert.deepEqual(
+      inspectNativeShell({ gameRoot: root }).findings
+        .filter((finding) => finding.message.includes('collecting from the first launch'))
+        .map((finding) => [finding.source, finding.platform, finding.fix]),
+      [
+        ['initializer', undefined, 'migrate'],
+        ['initializer', undefined, 'migrate'],
+        ['store-release', 'android', 'manual'],
+        ['store-release', 'ios', 'migrate'],
+      ],
+    );
+    rmSync(releaseSources);
+
     applyNativeShellMigration(plan);
     assert.deepEqual(
       inspectNativeShell({ gameRoot: root }).findings.filter((finding) =>
@@ -923,6 +943,143 @@ try {
     );
   }
 
+  // Undoing a failed write keeps a file saved in the meantime, and the file it
+  // replaced, and says where that one is.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const plan = planNativeShellMigration({ gameRoot: root });
+    const changes = [rulesPath, manifestPath].map((file) => {
+      const change = plan.changes.find((entry) => entry.path === file);
+      assert.ok(change, file);
+      return change;
+    });
+    const manifest = readFileSync(path.join(root, manifestPath), 'utf8');
+    let moves = 0;
+    let failure: unknown;
+    try {
+      applyNativeShellMigration({ ...plan, changes }, (temporary, destination) => {
+        moves += 1;
+        if (moves === 1) {
+          renameSync(temporary, destination);
+          return;
+        }
+        // The rules file, written first, is saved again before the manifest fails.
+        writeFileSync(path.join(root, rulesPath), 'saved in the meantime');
+        throw new Error('The disk is full.');
+      });
+    } catch (error) {
+      failure = error;
+    }
+    assert.ok(failure instanceof AggregateError);
+    const kept = failure.errors.find((error) =>
+      error instanceof Error && error.message.includes('was saved while the write was being undone, so it is kept'),
+    );
+    assert.ok(kept instanceof Error, String(failure));
+    const backup = /the file it replaced is at (.+)\.$/u.exec(kept.message)?.[1];
+    assert.ok(backup !== undefined && existsSync(backup));
+    assert.equal(readFileSync(backup, 'utf8'), changes[0]?.before);
+    assert.equal(readFileSync(path.join(root, rulesPath), 'utf8'), 'saved in the meantime');
+    assert.equal(readFileSync(path.join(root, manifestPath), 'utf8'), manifest);
+  }
+
+  // A directory the write creates is recorded as it is made: one made before
+  // a failure deeper down is removed with the rest.
+  {
+    const root = createGame();
+    roots.push(root);
+    assert.throws(
+      () => installGameFiles(root, [{ path: `newdir/${'n'.repeat(300)}/file.txt`, content: 'x' }]),
+      (error: unknown) => error instanceof Error && (error as NodeJS.ErrnoException).code === 'ENAMETOOLONG',
+    );
+    assert.equal(existsSync(path.join(root, 'newdir')), false);
+  }
+
+  // A commented-out application element is not the one the backup policy edits.
+  {
+    const manifest = [
+      '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+      '  <!-- <application android:label="old"> -->',
+      '  <application android:label="live" android:allowBackup="true">',
+      '  </application>',
+      '</manifest>',
+      '',
+    ].join('\n');
+    const edited = applyAndroidManifestBackupPolicy(manifest);
+    assert.ok(edited.includes('<!-- <application android:label="old"> -->'));
+    assert.match(edited, /<application android:allowBackup="false"[^>]*android:label="live"/u);
+  }
+
+  // An archive scheme the game already has is checked, not taken as in place.
+  {
+    const root = createShell();
+    roots.push(root);
+    writeFileSync(
+      path.join(root, schemePath),
+      '<?xml version="1.0" encoding="UTF-8"?>\n<Scheme version="1.7"></Scheme>\n',
+    );
+    const step = planNativeShellMigration({ gameRoot: root }).steps.find(
+      (entry) => entry.id === 'ios-archive-scheme',
+    );
+    assert.equal(step?.state, 'manual');
+    assert.match(step?.notes.join(' ') ?? '', /archive scheme does not select the App target/u);
+  }
+
+  // Settings the steps read that cannot be read stop every step: the steps
+  // would write their defaults over the game's choices.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const settings = path.join(root, 'mpgd.game.json');
+    writeFileSync(settings, '{}\n');
+    chmodSync(settings, 0o000);
+    try {
+      const plan = planNativeShellMigration({ gameRoot: root });
+      assert.ok(plan.steps.length > 0);
+      for (const step of plan.steps) {
+        assert.equal(step.state, 'manual', step.id);
+        assert.deepEqual(step.notes, [
+          'mpgd.game.json could not be read, and the steps take their settings from it, so this step was not run.',
+        ]);
+      }
+      assert.deepEqual(plan.changes, []);
+    } finally {
+      chmodSync(settings, 0o644);
+    }
+  }
+
+  // Settings that change between the plan and --apply refuse the plan too.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const settings = path.join(root, 'mpgd.game.json');
+    writeFileSync(settings, '{}\n');
+    const plan = planNativeShellMigration({ gameRoot: root });
+    assert.ok(
+      plan.inputs?.some((input) => input.path === 'mpgd.game.json' && input.digest !== undefined),
+    );
+    const rules = readFileSync(path.join(root, rulesPath), 'utf8');
+    writeFileSync(settings, '{ "native": { "orientation": "portrait" } }\n');
+    assert.throws(
+      () => applyNativeShellMigration(plan),
+      /mpgd\.game\.json changed since the migration was planned; plan it again\./u,
+    );
+    assert.equal(readFileSync(path.join(root, rulesPath), 'utf8'), rules);
+  }
+
+  // An input of the wrong kind is not taken for a step's edit in place.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    rmSync(path.join(root, manifestPath));
+    mkdirSync(path.join(root, manifestPath));
+    const step = planNativeShellMigration({ gameRoot: root }).steps.find(
+      (entry) => entry.id === 'android-backup-policy',
+    );
+    assert.equal(step?.state, 'manual');
+    assert.deepEqual(step?.notes, [`${manifestPath} is not a file, so this step was not run.`]);
+  }
+
   // A step without the file it reads is not run, and not called in place.
   {
     const root = createOlderShell();
@@ -1098,10 +1255,30 @@ try {
     const root = createShell();
     roots.push(root);
     rmSync(shellFile(root, 'ios'), { recursive: true });
-    const lines = formatNativeShellDoctorReport(inspectNativeShell({ gameRoot: root }));
+    // A fixed game root: the temporary directory's own name may need quoting.
+    const lines = formatNativeShellDoctorReport({
+      ...inspectNativeShell({ gameRoot: root }),
+      gameRoot: '/games/shell',
+    });
     assert.ok(
       lines.includes(
-        `    fix: rerun mpgd target init capacitor --game ${realpathSync(root)} --app-id ${appId} --display-name '${displayName}' (add --dry-run to see its plan first)`,
+        `    fix: rerun mpgd target init capacitor --game /games/shell --app-id ${appId} --display-name '${displayName}' (add --dry-run to see its plan first)`,
+      ),
+      lines.join('\n'),
+    );
+  }
+
+  // The migration's fix names the game too, so it can be run from anywhere.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const lines = formatNativeShellDoctorReport({
+      ...inspectNativeShell({ gameRoot: root }),
+      gameRoot: '/games/my game',
+    });
+    assert.ok(
+      lines.includes(
+        "    fix: mpgd target shell migrate --game '/games/my game' --apply (without --apply it prints the diff)",
       ),
       lines.join('\n'),
     );
@@ -1177,6 +1354,12 @@ try {
       runCli(['target', 'shell', 'migrate', '--game', root, '--plan', '--apply']),
       /Choose --plan or --apply, not both\./u,
     );
+    // An empty --only names no step; it is not "every step".
+    await assert.rejects(
+      runCli(['target', 'shell', 'migrate', '--game', root, '--only', '', '--apply']),
+      /Name at least one native project step/u,
+    );
+    assert.equal(readFileSync(path.join(root, rulesPath), 'utf8'), rules);
     const applied = await runCli(['target', 'shell', 'migrate', '--game', root, '--apply']);
     assert.match(applied, /Wrote 3 file\(s\)\./u);
     assert.notEqual(readFileSync(path.join(root, rulesPath), 'utf8'), rules);
