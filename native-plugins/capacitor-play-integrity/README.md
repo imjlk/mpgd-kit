@@ -13,9 +13,9 @@ The full setup, from Play Console to the server check, is in
 
 Kit's checks compile the plugin, run its policy tests on the JVM, and assemble
 its release AAR. They do not establish a real verdict: that takes a device
-with Google Play and an app linked to a Google Cloud project, and a passing
-one takes an install Play distributed. Validate it in a game-owned Play
-Console project before relying on it.
+with Google Play and an app linked to a Google Cloud project. Validate it in a
+game-owned Play Console project before relying on it, with a build Play
+distributed as the install that should pass.
 
 ## Install
 
@@ -61,11 +61,14 @@ try {
   first protected request: it can take several seconds. A second call with the
   same number resolves from the prepared provider; `refresh: true` prepares a
   new one. Preparations count against the app's daily Play Integrity quota.
-- `requestToken({ requestHash })` resolves `{ token }` for one request
-  (`StandardIntegrityTokenProvider.request`). `requestHash` binds the token to
-  that request: a digest of its parameters, at most 500 bytes, never plain
-  personal data. When Play reports the provider invalid or expired, the plugin
-  prepares a new one and asks once more before failing.
+- `requestToken({ requestHash, cloudProjectNumber? })` resolves `{ token }`
+  for one request (`StandardIntegrityTokenProvider.request`). `requestHash`
+  binds the token to that request: a digest of its parameters, at most 500
+  bytes, never plain personal data. With `cloudProjectNumber` the call needs
+  no earlier `prepare` and the token comes from that project: a provider that
+  is ready for another project is replaced first. Without it the call uses
+  the project of the last `prepare`. When Play reports the provider invalid
+  or expired, the plugin prepares a new one and asks once more before failing.
 
 Both calls settle within 60 seconds.
 
@@ -78,10 +81,10 @@ a rejection.
 | Code | Meaning | Retry |
 | --- | --- | --- |
 | `PLAY_INTEGRITY_INVALID_ARGUMENT` | Malformed project number or request hash | No |
-| `PLAY_INTEGRITY_NOT_PREPARED` | `requestToken` before any `prepare` named the project | No |
+| `PLAY_INTEGRITY_NOT_PREPARED` | `requestToken` without a project number, before any `prepare` named one | No |
 | `PLAY_INTEGRITY_UNAVAILABLE` | No plugin in this shell, or not Android | No |
 | `PLAY_INTEGRITY_TIMEOUT` | No answer within 60 seconds | Yes |
-| `PLAY_INTEGRITY_INTERRUPTED` | The activity was destroyed mid-call, or another `prepare` changed the project while the call waited | Yes |
+| `PLAY_INTEGRITY_INTERRUPTED` | The activity was destroyed mid-call, or another call changed the project while this one waited | Yes |
 | `PLAY_INTEGRITY_UNKNOWN_ERROR` | A failure Play did not classify | No |
 | `PLAY_INTEGRITY_API_NOT_AVAILABLE` | Play Integrity is not available on this device | No |
 | `PLAY_INTEGRITY_PLAY_STORE_NOT_FOUND` | No official Play Store app | No |

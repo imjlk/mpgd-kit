@@ -25,10 +25,9 @@ build installed from a file).
 
 The kit's checks compile the plugin, run its tests, and exercise the server
 code against sample payloads. None of them produces a real verdict: that takes
-a device with Google Play and an app linked to a Google Cloud project, and a
-passing one takes an install Play distributed. Run the
+a device with Google Play and an app linked to a Google Cloud project. Run the
 [device check](#on-a-device) in a game-owned Play Console project before
-relying on it.
+relying on it, with a build Play distributed as the install that should pass.
 
 ## How a request is protected
 
@@ -415,7 +414,7 @@ would refuse them all.
 
 ### On a device
 
-A passing verdict needs all of:
+The positive control, the install that should pass, is:
 
 1. the app created in Play Console and linked to the Cloud project;
 2. a build installed **from Play** (an internal testing track is enough) on a
@@ -423,11 +422,12 @@ A passing verdict needs all of:
 3. the project number in the gateway and the service-account secret on the
    server.
 
-That build is the positive control. Google's verdict reference also describes
-answers for other installs (`UNLICENSED` for an app the user sideloaded,
-`UNRECOGNIZED_VERSION` for a certificate or package Play does not know), so a
-build installed another way is expected to be flagged, not left without a
-verdict.
+Google's verdict reference also describes answers for other installs
+(`UNLICENSED` for an app the user sideloaded, `UNRECOGNIZED_VERSION` for a
+certificate or package Play does not know), so a build installed another way
+gets a verdict too, and is usually flagged. It is not required to be: a copy
+of a build Play knows, on an account that is entitled to the app and a device
+that passes, leaves nothing to flag.
 
 Then check, in the server's log events:
 
@@ -518,7 +518,7 @@ linked Cloud project. `mpgd` does not verify it for a game either.
 
 `@mpgd/capacitor-play-integrity` (the shell plugin; a game does not import it):
 `CapacitorPlayIntegrity.prepare({ cloudProjectNumber, refresh? })`,
-`CapacitorPlayIntegrity.requestToken({ requestHash })`,
+`CapacitorPlayIntegrity.requestToken({ requestHash, cloudProjectNumber? })`,
 `playIntegrityErrorCodes`, `readPlayIntegrityError(error)`. See its
 [README](https://github.com/imjlk/mpgd-kit/blob/main/native-plugins/capacitor-play-integrity/README.md).
 
