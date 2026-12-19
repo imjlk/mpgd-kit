@@ -1,5 +1,11 @@
 # @mpgd/tutorial
 
+## 0.1.41 — 2026-12-19
+
+### Patch changes
+
+- Updated dependencies: @mpgd/platform@0.40.0
+
 ## 0.1.40 — 2026-12-19
 
 ### Patch changes

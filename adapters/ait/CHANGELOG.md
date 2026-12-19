@@ -1,5 +1,11 @@
 # @mpgd/adapter-ait
 
+## 0.23.7 — 2026-12-19
+
+### Patch changes
+
+- Updated dependencies: @mpgd/bridge@0.20.6, @mpgd/catalog@0.15.9, @mpgd/game-runtime@0.10.11, @mpgd/platform@0.40.0
+
 ## 0.23.6 — 2026-12-19
 
 ### Patch changes

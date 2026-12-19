@@ -1,5 +1,37 @@
 # @mpgd/cli
 
+## 0.80.0 — 2026-12-19
+
+### Added
+
+- [475e6296](https://github.com/imjlk/mpgd-kit/commit/475e6296f4d70868d42be69dd775248b6a748d51) Android games can ask Google Play to vouch for a request, and their server can check the answer. `mpgd target init capacitor --providers play-integrity` installs the new `@mpgd/capacitor-play-integrity` plugin (Play Integrity Standard API, Android only) into the game-owned shell. With the Google Cloud project number passed as `integrity: { cloudProjectNumber }`, `gateway.integrity` of `createCapacitorPlatformGateway` requests an integrity token bound to a request hash; without the plugin, without the number, and on iOS it answers `unsupported` or `not-configured` and asks Play for nothing.
+  
+  `@mpgd/platform/integrity` defines the port: `PlatformGateway.integrity` is an optional `PlatformIntegrityProvider` with `getStatus`, `prepare` and `requestToken(requestHash)`, which never throw. `createPlatformIntegrityRequestHash` derives the same request hash on the game and on its server, and `readPlatformIntegrityTokenResult` reads what a client sent.
+  
+  `@mpgd/game-services/play-integrity` verifies on the server: it has Google decode the token with a service account, checks the verdict against the request (package, request hash, freshness, an optional replay store) and reports findings for the app, the device and the licence. It is observe-only by default: every verification is allowed and handed to an `onVerification` log hook that carries no token and no player ID. A game refuses requests only for the findings it lists in `blockOn`.
+  
+  Setup, request binding and the privacy answers are in `docs/PLAY_INTEGRITY.md`. The kit compiles and unit-tests the plugin and the server code; a real verdict needs a device with Google Play and a linked Cloud project, checked with a Play-distributed build as the install that should pass. — Thanks @imjlk!
+
+### Changed
+
+- [7256bfda](https://github.com/imjlk/mpgd-kit/commit/7256bfda6300e2cf5c17f1067235b93100ffe94d) Refresh the CLI's runtime dependencies within their current major: `vite` 8.4.1 → 8.4.4 with `postcss` 8.5.34 → 8.5.35, `@aws-sdk/client-s3` 3.1185.0 → 3.1193.0, `@googleapis/androidpublisher` 42.4.0 → 42.5.0, `acorn` 8.19.0 → 8.19.2 and `fflate` 0.8.3 → 0.8.4. Games created from the Phaser and lite starters now pin Vite 8.4.4 in the game root, the Apps in Toss host and the Cloudflare Pages host, and `wrangler` `^4.176.0` with `@cloudflare/workers-types` `^5.20261216.1` in the game root and the Cloudflare Pages target. Devvit hosts keep Vite 7. Vite 8.4.4 bundles Rolldown 1.5, keeps worker output apart per build environment, escapes inline chunk import maps and clears a command lock left behind by a process it can no longer reach. Wrangler 4.173.0 and later need Node.js 22.19.0 or later, and its remote preview refuses cross-origin browser requests since 4.172.1. — Thanks @imjlk!
+
+### Fixed
+
+- [3111b6d5](https://github.com/imjlk/mpgd-kit/commit/3111b6d531a071d28713545b1c1a66be81cea0d9) `mpgd target init capacitor` works again on an existing shell on the day of a kit release. The shell is installed on its own (`pnpm install --ignore-workspace`), which reads no `pnpm-workspace.yaml`, so a shell lockfile that named `@mpgd` versions published within pnpm's `minimumReleaseAge` window stopped with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` although the game's own install accepted the same versions. The initializer now passes the `@mpgd` entries of `minimumReleaseAgeExclude` from the `pnpm-workspace.yaml` that installs the game to the shell install. Entries for any other package are not passed on, so the shell keeps pnpm's default window for them.
+  
+  A shell install that still fails ends with a note that names the release-age cause, how many entries were applied and from which file, and what to add. A `pnpm-workspace.yaml` that pnpm writes into the shell during that install, to record versions it took early, is removed and its entries are printed; no shell install reads that file. One the shell already had, or a new one that holds anything else, is left in place. — Thanks @imjlk!
+- [6cefd082](https://github.com/imjlk/mpgd-kit/commit/6cefd082ab2904ad664b7a7029a6cc3544e071d7) The CLI reads the game-owned native files by structure instead of matching patterns over their text, and says "could not be read" where it used to guess.
+  
+  - **Android manifest.** Firebase's collection default (`firebase_analytics_collection_enabled`) is read from the `<meta-data>` that `<application>` itself holds. An entry of the same name on an activity or a service, or outside `<application>`, no longer passes the check, and no longer stops `mpgd target init capacitor --providers analytics` from adding the application's own entry. The entry is placed at the application's end tag, found by structure.
+  - **Info.plist and entitlements.** A key is read from the root dictionary only. The same key inside a nested dictionary or an array, whichever comes first in the file, is not read and is not replaced when the CLI sets the root key. A new entry goes to the end of the root dictionary even when a comment follows it.
+  - **`pnpm-workspace.yaml`.** A `minimumReleaseAgeExclude` flow list is read item by item: it ends at its own bracket, not at one in a trailing comment, a comma inside a quoted item stays in that item, and a list written over several lines is read. Before, `['@mpgd/platform'] # reviewed [kit only]` carried nothing to the shell install, and `['left-pad, @mpgd/*, right-pad']` carried a wildcard exclusion the workspace never declared.
+  - **Unknown instead of a guess.** A manifest or property list that cannot be followed, and a release manifest that may override the main one, are reported as unreadable by `mpgd target init capacitor` and by the production build preflight, in place of "collects by default". An unreadable property list is not edited. A release-age list in a form the reader does not follow carries nothing, and the hint of a failed shell install says so. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-ait@0.23.7, @mpgd/adapter-browser@0.12.14, @mpgd/adapter-capacitor@0.24.0, @mpgd/adapter-devvit@0.15.10, @mpgd/adapter-verse8@0.7.30, @mpgd/analytics@0.6.3, @mpgd/bridge@0.20.6, @mpgd/capacitor-play-billing@0.7.6, @mpgd/capacitor-play-integrity@0.1.0, @mpgd/capacitor-storekit@0.8.6, @mpgd/catalog@0.15.9, @mpgd/game-runtime@0.10.11, @mpgd/game-services@0.38.0, @mpgd/i18n@0.6.38, @mpgd/phaser-assets@0.10.2, @mpgd/platform@0.40.0, @mpgd/target-config@0.24.18
+
 ## 0.79.0 — 2026-12-19
 
 ### Added
