@@ -74,8 +74,8 @@ only one handle per sink: two handles would undo each other's choices.
 | `gate` | When | Effect |
 | --- | --- | --- |
 | `open` | `mode` is `production` and `eligible` is not `false` | The choice decides. |
-| `non-production` | `mode` is anything else | Collection stays off. |
-| `ineligible` | `eligible: false` | Collection stays off. |
+| `non-production` | `mode` is anything else, whatever `eligible` says | Collection stays off. |
+| `ineligible` | `mode` is `production` and `eligible` is `false` | Collection stays off. |
 
 Pass the build's mode, `import.meta.env.MODE`. Only the exact text
 `production` opens the gate, as game-services decides its authority mode: a
@@ -85,9 +85,10 @@ off. Do not pass `import.meta.env.PROD` instead. Vite derives it from
 development` still builds with `NODE_ENV` set to `production`
 ([Vite: env variables and modes](https://vite.dev/guide/env-and-mode)).
 
-Behind a closed gate the helper turns every switchable sink off at start, in
-case an earlier production launch on the same device left it on, and `log`
-sends nothing, also to a host that decides collection itself. The player's
+Behind a closed gate the helper turns off, at start, every switchable sink
+that reports collection on, in case an earlier production launch on the same
+device left it on, and `log` sends nothing, also to a host that decides
+collection itself. The player's
 choice is still kept, so a staging build can try out the question.
 
 ## The choice
@@ -142,12 +143,12 @@ shows "on" can read both fields, and say that the change is still pending when
 | Targets without host analytics | `false` | Nothing to ask or switch |
 
 The Capacitor gateway keeps its own copy of the last choice
-(`mpgd.analytics.collectionEnabled`) and applies it when the gateway starts,
-before the game's code runs. The helper's stored choice decides when the two
-differ, for example after one of them was cleared. At start the helper asks
-each switchable sink for its status and switches only a sink that reports a
-different `collectionEnabled`, so a launch with an unchanged choice makes no
-native call.
+(`mpgd.analytics.collectionEnabled`) and applies it to Firebase when the game
+creates the gateway, which is before the helper exists. The helper's stored
+choice decides when the two differ, for example after one of them was
+cleared. At start the helper asks each switchable sink for its status and
+switches only a sink that reports a different `collectionEnabled`, so a launch
+with an unchanged choice adds no call of the helper's own to the gateway's.
 
 The native project still has to set Firebase's own default to off, so that
 nothing is collected before the gateway starts. The CLI writes that default
