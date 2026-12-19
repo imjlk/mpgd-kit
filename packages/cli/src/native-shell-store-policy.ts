@@ -1,3 +1,8 @@
+import {
+  readPlistRootDictionary,
+  readPlistRootEntry,
+  type NativeConfigReading,
+} from './native-config-xml.js';
 import { maskGradleStrings, stripGradleComments } from './native-shell-identity.js';
 import { notificationsMessagingPlugin } from './notifications-starter.js';
 
@@ -79,60 +84,66 @@ export interface PlistValue {
 }
 
 /**
- * The value element following `<key>name</key>` (first occurrence), or
- * undefined. Only for keys that appear once in the document, such as the
- * top-level Info.plist keys this module manages.
+ * The value stored under `key` in the property list's root dictionary. A key
+ * of the same name inside a nested dictionary or array belongs to that value
+ * and is not read, and neither is one in a comment. `unknown` when the
+ * document is not a dictionary of key and value pairs.
+ */
+export function inspectPlistTopLevelValue(plist: string, key: string): NativeConfigReading<PlistValue> {
+  const entry = readPlistRootEntry(plist, key);
+  return entry.state === 'set'
+    ? {
+        state: 'set',
+        value: {
+          start: entry.value.start,
+          end: entry.value.end,
+          xml: plist.slice(entry.value.start, entry.value.end),
+        },
+      }
+    : entry;
+}
+
+/**
+ * As `inspectPlistTopLevelValue`, for callers that go on to edit the file:
+ * the value, `undefined` when the root dictionary has no such key, and an
+ * error for a document that cannot be read, which must not be edited by
+ * guesswork.
  */
 export function readPlistTopLevelValue(plist: string, key: string): PlistValue | undefined {
-  const masked = plist.replace(/<!--[\s\S]*?-->/gu, (comment) => comment.replace(/[^\n]/gu, ' '));
-  const marker = new RegExp(`<key>\\s*${escapeRegExp(key)}\\s*</key>\\s*`, 'u').exec(masked);
-  if (marker === null) {
-    return undefined;
+  const reading = inspectPlistTopLevelValue(plist, key);
+  if (reading.state === 'unknown') {
+    throw new Error(
+      `The property list is not a root dictionary of key and value pairs; cannot read ${key}.`,
+    );
   }
-  const start = marker.index + marker[0].length;
-  const open = /^<([A-Za-z]+)\s*(\/?)>/u.exec(masked.slice(start));
-  if (open === null) {
-    throw new Error(`Info.plist key ${key} has no readable value.`);
-  }
-  const tag = open[1] ?? '';
-  if (open[2] === '/') {
-    const end = start + open[0].length;
-    return { start, end, xml: plist.slice(start, end) };
-  }
-  let depth = 0;
-  const tags = new RegExp(`<(/?)${tag}\\b[^>]*?(/?)>`, 'gu');
-  tags.lastIndex = start;
-  for (let match = tags.exec(masked); match !== null; match = tags.exec(masked)) {
-    if (match[2] === '/') {
-      continue;
-    }
-    depth += match[1] === '/' ? -1 : 1;
-    if (depth === 0) {
-      const end = match.index + match[0].length;
-      return { start, end, xml: plist.slice(start, end) };
-    }
-  }
-  throw new Error(`Info.plist key ${key} has an unclosed value.`);
+  return reading.state === 'set' ? reading.value : undefined;
 }
 
 /** Replaces the value of `key`, or appends the entry to the root dictionary. */
 export function setPlistTopLevelValue(plist: string, key: string, valueXml: string): string {
-  const existing = readPlistTopLevelValue(plist, key);
-  if (existing !== undefined) {
-    return `${plist.slice(0, existing.start)}${valueXml}${plist.slice(existing.end)}`;
+  const existing = inspectPlistTopLevelValue(plist, key);
+  if (existing.state === 'set') {
+    return `${plist.slice(0, existing.value.start)}${valueXml}${plist.slice(existing.value.end)}`;
+  }
+  if (existing.state === 'unknown' && readPlistRootDictionary(plist) !== undefined) {
+    throw new Error(
+      `Info.plist's root dictionary is not a list of key and value pairs; cannot set ${key}.`,
+    );
   }
   return insertPlistTopLevelEntry(plist, key, valueXml);
 }
 
+/** Appends the entry at the end of the root dictionary, found by structure: a comment or a nested `</dict>` near the end does not move it. */
 export function insertPlistTopLevelEntry(plist: string, key: string, valueXml: string): string {
-  const close = /<\/dict>\s*<\/plist>\s*$/u.exec(plist);
-  if (close === null) {
+  const dictionary = readPlistRootDictionary(plist);
+  if (dictionary === undefined || dictionary.selfClosing) {
     throw new Error('Info.plist must end with its root </dict></plist>.');
   }
+  const close = dictionary.contentEnd;
   const newline = plist.includes('\r\n') ? '\r\n' : '\n';
-  const head = plist.slice(0, close.index).replace(/[ \t]*$/u, '');
+  const head = plist.slice(0, close).replace(/[ \t]*$/u, '');
   const separator = head.endsWith('\n') ? '' : newline;
-  return `${head}${separator}\t<key>${key}</key>${newline}\t${valueXml}${newline}${plist.slice(close.index)}`;
+  return `${head}${separator}\t<key>${key}</key>${newline}\t${valueXml}${newline}${plist.slice(close)}`;
 }
 
 function escapeRegExp(value: string): string {

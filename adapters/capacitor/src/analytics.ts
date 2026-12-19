@@ -134,7 +134,8 @@ export function toFirebaseAnalyticsEvent(value: unknown): CapacitorFirebaseAnaly
  *
  * When the SDK does not take a choice (Firebase not configured, a bridge
  * failure), the choice is tried again with each log and at the next start, and
- * logs are dropped meanwhile.
+ * logs are dropped meanwhile. The status says so: `collectionEnabled` is the
+ * game's choice, and `collectionConfirmed` is whether the SDK has taken it.
  */
 export function createCapacitorAnalyticsSink(options: CapacitorAnalyticsOptions = {}): PlatformAnalyticsSink {
   if (options.sink !== undefined) {
@@ -194,6 +195,9 @@ export function createCapacitorAnalyticsSink(options: CapacitorAnalyticsOptions 
         state: 'available',
         logTypes: platformAnalyticsLogTypes,
         collectionEnabled,
+        // Not waited for: a status never hangs on the native call. Until the
+        // SDK answered, or after it refused, the choice is only the game's.
+        collectionConfirmed: nativeChoicePending === undefined,
       };
     },
     async log(entry) {

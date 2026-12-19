@@ -3,9 +3,14 @@ import path from 'node:path';
 import { satisfies, valid, validRange } from 'semver';
 
 import {
+  readAndroidApplicationMetaData,
+  readAndroidManifestApplication,
+  readPlistRootEntry,
+  type NativeConfigReading,
+} from './native-config-xml.js';
+import {
   insertPlistTopLevelEntry,
   iosAppBundlesResource,
-  readPlistTopLevelValue,
   type NativeShellPolicyIssue,
 } from './native-shell-store-policy.js';
 
@@ -49,37 +54,47 @@ export const analyticsNativeSteps: Readonly<Record<'android' | 'ios', string>> =
     + `<key>${iosAnalyticsCollectionKey}</key><false/>.`,
 });
 
-function withoutXmlComments(source: string): string {
-  return source.replace(/<!--[\s\S]*?-->/gu, (comment) => comment.replace(/[^\n]/gu, ' '));
+/**
+ * The collection default the manifest's `<application>` sets. Firebase reads
+ * it from the application's meta-data, so an entry of the same name on an
+ * activity or any other component does not count, and neither does a
+ * commented-out one. `unknown` when the manifest cannot be read.
+ */
+export function inspectAndroidManifestAnalyticsCollection(manifest: string): NativeConfigReading<string> {
+  return readAndroidApplicationMetaData(manifest, androidAnalyticsCollectionMetaData);
 }
 
-/** The manifest's collection default, or `undefined` when it sets none. Comments do not count. */
+/** The manifest's collection default, or `undefined` when it sets none or cannot be read. */
 export function readAndroidManifestAnalyticsCollection(manifest: string): string | undefined {
-  const element = new RegExp(
-    `<meta-data\\b(?=[^>]*\\sandroid:name\\s*=\\s*["']${androidAnalyticsCollectionMetaData}["'])[^>]*>`,
-    'u',
-  ).exec(withoutXmlComments(manifest));
-  if (element === null) {
-    return undefined;
-  }
-  return /\sandroid:value\s*=\s*(?:"([^"]*)"|'([^']*)')/u.exec(element[0])?.slice(1).find(
-    (value) => value !== undefined,
-  ) ?? '';
+  const reading = inspectAndroidManifestAnalyticsCollection(manifest);
+  return reading.state === 'set' ? reading.value : undefined;
 }
 
 /**
  * The collection default a release build ends up with. Gradle merges the
  * release source set's manifest over the main one, so an entry there wins,
- * including one that removes the main entry (read as an empty value).
+ * including one that removes the main entry (read as an empty value). A
+ * release manifest that cannot be read leaves the answer `unknown`: it may
+ * override the main one. An empty source stands for a missing file, as the
+ * build preflight passes it.
  */
+export function inspectAndroidReleaseAnalyticsCollection(
+  manifest: string,
+  releaseManifest: string | undefined,
+): NativeConfigReading<string> {
+  const release: NativeConfigReading<string> = releaseManifest === undefined || releaseManifest.trim() === ''
+    ? { state: 'unset' }
+    : inspectAndroidManifestAnalyticsCollection(releaseManifest);
+  return release.state === 'unset' ? inspectAndroidManifestAnalyticsCollection(manifest) : release;
+}
+
+/** As `inspectAndroidReleaseAnalyticsCollection`, with `undefined` for no default and for an unreadable file. */
 export function readAndroidReleaseAnalyticsCollection(
   manifest: string,
   releaseManifest: string | undefined,
 ): string | undefined {
-  return (releaseManifest === undefined
-    ? undefined
-    : readAndroidManifestAnalyticsCollection(releaseManifest))
-    ?? readAndroidManifestAnalyticsCollection(manifest);
+  const reading = inspectAndroidReleaseAnalyticsCollection(manifest, releaseManifest);
+  return reading.state === 'set' ? reading.value : undefined;
 }
 
 /**
@@ -88,30 +103,47 @@ export function readAndroidReleaseAnalyticsCollection(
  * unchanged, as is one this cannot place the entry in.
  */
 export function applyAndroidManifestAnalyticsCollectionOff(manifest: string): string {
-  if (readAndroidManifestAnalyticsCollection(manifest) !== undefined) {
+  const application = readAndroidManifestApplication(manifest);
+  if (application === undefined || application === 'unknown' || application.selfClosing
+    || inspectAndroidManifestAnalyticsCollection(manifest).state !== 'unset') {
     return manifest;
   }
-  const code = withoutXmlComments(manifest);
-  const application = /<application\b[^>]*?>/u.exec(code);
-  const close = code.lastIndexOf('</application>');
-  if (application === null || application[0].endsWith('/>') || close < application.index) {
-    return manifest;
-  }
+  const close = application.contentEnd;
   const newline = manifest.includes('\r\n') ? '\r\n' : '\n';
   return `${manifest.slice(0, close).trimEnd()}${newline}        ${androidCollectionOffEntry}${newline}    ${
     manifest.slice(close)}`;
 }
 
-/** Whether the Info.plist sets Firebase's collection default to off. */
-export function iosInfoPlistKeepsAnalyticsOff(plist: string): boolean {
-  return /^<false\s*\/>$/u.test(
-    readPlistTopLevelValue(plist, iosAnalyticsCollectionKey)?.xml ?? '',
-  );
+/**
+ * Whether the Info.plist's root dictionary sets Firebase's collection default
+ * to off: `true` for `<false/>`, `false` for any other value. A key of the
+ * same name inside a nested value does not count. `unknown` when the file is
+ * not a property list this tool can read.
+ */
+export function inspectIosInfoPlistAnalyticsCollectionOff(plist: string): NativeConfigReading<boolean> {
+  const entry = readPlistRootEntry(plist, iosAnalyticsCollectionKey);
+  return entry.state === 'set'
+    ? { state: 'set', value: entry.value.name === 'false' && entry.value.selfClosing }
+    : entry;
 }
 
-/** Sets Firebase's collection default to off; a plist that already has the key is returned unchanged. */
+/** Whether the Info.plist sets Firebase's collection default to off; `false` also for an unreadable file. */
+export function iosInfoPlistKeepsAnalyticsOff(plist: string): boolean {
+  const reading = inspectIosInfoPlistAnalyticsCollectionOff(plist);
+  return reading.state === 'set' && reading.value;
+}
+
+/**
+ * Sets Firebase's collection default to off; a plist that already has the
+ * key is returned unchanged. Throws for a file that is not a property list
+ * this tool can read.
+ */
 export function applyIosInfoPlistAnalyticsCollectionOff(plist: string): string {
-  return readPlistTopLevelValue(plist, iosAnalyticsCollectionKey) === undefined
+  const reading = inspectIosInfoPlistAnalyticsCollectionOff(plist);
+  if (reading.state === 'unknown') {
+    throw new Error('Info.plist is not a property list with a root dictionary.');
+  }
+  return reading.state === 'unset'
     ? insertPlistTopLevelEntry(plist, iosAnalyticsCollectionKey, '<false/>')
     : plist;
 }
@@ -120,31 +152,64 @@ function readFile(file: string): string | undefined {
   return existsSync(file) && lstatSync(file).isFile() ? readFileSync(file, 'utf8') : undefined;
 }
 
+/** Whether the Android sources start with Firebase's collection off; `'unknown'` when a manifest cannot be read. */
+export function androidManifestsKeepAnalyticsOff(
+  manifest: string,
+  releaseManifest: string | undefined,
+): boolean | 'unknown' {
+  const reading = inspectAndroidReleaseAnalyticsCollection(manifest, releaseManifest);
+  return reading.state === 'unknown'
+    ? 'unknown'
+    : reading.state === 'set' && reading.value === 'false';
+}
+
+/**
+ * Whether every Info.plist given starts with Firebase's collection off. One
+ * that leaves it on answers `false`; otherwise one that cannot be read
+ * answers `'unknown'`.
+ */
+export function iosInfoPlistsKeepAnalyticsOff(plists: readonly string[]): boolean | 'unknown' {
+  const readings = plists.map((plist) => inspectIosInfoPlistAnalyticsCollectionOff(plist));
+  if (readings.some(
+    (reading) => reading.state === 'unset' || (reading.state === 'set' && !reading.value),
+  )) {
+    return false;
+  }
+  return readings.some((reading) => reading.state === 'unknown') ? 'unknown' : true;
+}
+
 /**
  * Whether the platform's native project starts with Firebase's collection
- * off; `undefined` without the file. Android answers for the release build,
- * iOS for the release Info.plist and the simulator one when it exists.
+ * off; `undefined` without the file, `'unknown'` when a file is there but
+ * cannot be read. Android answers for the release build, iOS for the release
+ * Info.plist and the simulator one when it exists.
  */
 export function nativeShellKeepsAnalyticsOff(
   shellRoot: string,
   platform: 'android' | 'ios',
-): boolean | undefined {
+): boolean | 'unknown' | undefined {
   if (platform === 'android') {
     const manifest = readFile(path.join(shellRoot, androidManifestFile));
     return manifest === undefined
       ? undefined
-      : readAndroidReleaseAnalyticsCollection(
-        manifest,
-        readFile(path.join(shellRoot, androidReleaseManifestFile)),
-      ) === 'false';
+      : androidManifestsKeepAnalyticsOff(
+          manifest,
+          readFile(path.join(shellRoot, androidReleaseManifestFile)),
+        );
   }
   const plist = readFile(path.join(shellRoot, iosInfoPlistFile));
   if (plist === undefined) {
     return undefined;
   }
   const smoke = readFile(path.join(shellRoot, iosSmokeInfoPlistFile));
-  return iosInfoPlistKeepsAnalyticsOff(plist)
-    && (smoke === undefined || iosInfoPlistKeepsAnalyticsOff(smoke));
+  return iosInfoPlistsKeepAnalyticsOff(smoke === undefined ? [plist] : [plist, smoke]);
+}
+
+/** The line for a native project whose collection default this tool could not read. */
+function unreadableCollectionDefault(platform: 'android' | 'ios'): string {
+  return `the ${platform === 'android' ? 'Android manifest' : 'iOS Info.plist'} could not be read, so `
+    + "whether Firebase's collection starts off is unknown; confirm it yourself. "
+    + analyticsNativeSteps[platform];
 }
 
 /**
@@ -251,12 +316,15 @@ export function planAnalyticsProvider(input: {
     }
   }
   for (const platform of ['android', 'ios'] as const) {
-    if (nativeShellKeepsAnalyticsOff(shellRoot, platform) === false) {
+    const off = nativeShellKeepsAnalyticsOff(shellRoot, platform);
+    if (off === false) {
       input.warnings.push(
         `${analyticsProviderId}: the existing ${platform === 'android' ? 'Android' : 'iOS'} project `
           + 'leaves Firebase collecting from the first launch until the game starts and the gateway '
           + `turns it off. ${analyticsNativeSteps[platform]}`,
       );
+    } else if (off === 'unknown') {
+      input.warnings.push(`${analyticsProviderId}: ${unreadableCollectionDefault(platform)}`);
     }
   }
   return {
@@ -326,6 +394,10 @@ export function inspectAnalyticsShell(input: {
       + 'project leaves Firebase collecting from the first launch until the game starts and the gateway '
       + `turns it off. ${analyticsNativeSteps[platform]}`,
   });
+  const unreadable = (platform: 'android' | 'ios'): NativeShellPolicyIssue => ({
+    level: 'warning',
+    message: `The shell installs ${analyticsPlugin}, but ${unreadableCollectionDefault(platform)}`,
+  });
   if (input.platform === 'android') {
     const config = readFile(path.join(input.shellApp, 'android/app/google-services.json'));
     if (config === undefined || config.trim() === '') {
@@ -336,10 +408,11 @@ export function inspectAnalyticsShell(input: {
           + 'Firebase console (the same file notifications use).',
       });
     }
-    if (input.androidManifest !== undefined
-      && readAndroidReleaseAnalyticsCollection(input.androidManifest, input.androidReleaseManifest)
-        !== 'false') {
-      issues.push(collectsByDefault('android'));
+    const off = input.androidManifest === undefined
+      ? true
+      : androidManifestsKeepAnalyticsOff(input.androidManifest, input.androidReleaseManifest);
+    if (off !== true) {
+      issues.push(off === false ? collectsByDefault('android') : unreadable('android'));
     }
     return issues;
   }
@@ -351,9 +424,11 @@ export function inspectAnalyticsShell(input: {
         + 'Download it from the Firebase console and add it to the App target in Xcode.',
     });
   }
-  if ([input.iosInfoPlist, input.iosSmokeInfoPlist]
-    .some((plist) => plist !== undefined && !iosInfoPlistKeepsAnalyticsOff(plist))) {
-    issues.push(collectsByDefault('ios'));
+  const off = iosInfoPlistsKeepAnalyticsOff(
+    [input.iosInfoPlist, input.iosSmokeInfoPlist].filter((plist) => plist !== undefined),
+  );
+  if (off !== true) {
+    issues.push(off === false ? collectsByDefault('ios') : unreadable('ios'));
   }
   return issues;
 }

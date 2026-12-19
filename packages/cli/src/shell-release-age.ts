@@ -55,27 +55,123 @@ function readScalar(text: string): string | undefined {
   return plain === '' || plain.startsWith('#') ? undefined : plain;
 }
 
+/** What a `pnpm-workspace.yaml` lists under `minimumReleaseAgeExclude`. */
+export type ReleaseAgeExcludeReading =
+  /** The list, and how many of its items this reader could not read as a plain or quoted scalar. */
+  | { readonly state: 'set'; readonly entries: readonly string[]; readonly unread: number }
+  /** The file has no such key. */
+  | { readonly state: 'unset' }
+  /** The key is there in a form this reader does not follow (an alias, a tag, an unclosed list). */
+  | { readonly state: 'unknown' };
+
+/** Whether `#` at `index` starts a YAML comment: at the start of a line or after white space. */
+function startsComment(text: string, index: number): boolean {
+  return text[index] === '#' && (index === 0 || /\s/u.test(text[index - 1] ?? ''));
+}
+
 /**
- * The `minimumReleaseAgeExclude` entries of a `pnpm-workspace.yaml`: the block
- * sequence pnpm writes, or a flow sequence on the key's line. Any other form
- * yields no entry, which only means that nothing is carried to the shell.
+ * The items of a flow sequence whose `[` is at `open`, which may run over
+ * several lines. Commas and brackets inside a quoted scalar belong to it, and
+ * a comment ends at its line. `undefined` for anything else: a nested
+ * collection, an escape sequence, two items without a comma, no closing
+ * bracket, or text after it.
  */
-export function readMinimumReleaseAgeExclude(content: string): readonly string[] {
-  const lines = content.replace(/^\uFEFF/u, '').split(/\r?\n/u);
+function readFlowSequence(text: string, open: number): readonly string[] | undefined {
+  const entries: string[] = [];
+  let itemAllowed = true;
+  let index = open + 1;
+  for (;;) {
+    while (index < text.length && (/\s/u.test(text[index] ?? '') || startsComment(text, index))) {
+      index = startsComment(text, index) ? lineEnd(text, index) : index + 1;
+    }
+    const character = text[index];
+    if (character === undefined) {
+      return undefined;
+    }
+    if (character === ']') {
+      const rest = text.slice(index + 1, lineEnd(text, index));
+      return /^[ \t\r]*(?:#.*)?$/u.test(rest) ? entries : undefined;
+    }
+    if (character === ',') {
+      if (itemAllowed) {
+        return undefined;
+      }
+      itemAllowed = true;
+      index += 1;
+      continue;
+    }
+    if (!itemAllowed) {
+      return undefined;
+    }
+    let entry: string;
+    if (character === "'") {
+      const quoted = /'((?:[^'\n]|'')*)'/uy;
+      quoted.lastIndex = index;
+      const match = quoted.exec(text);
+      if (match === null) {
+        return undefined;
+      }
+      entry = (match[1] ?? '').replaceAll("''", "'");
+      index += match[0].length;
+    } else if (character === '"') {
+      // An escape sequence is not decoded; no entry the caller keeps needs one.
+      const quoted = /"([^"\\\n]*)"/uy;
+      quoted.lastIndex = index;
+      const match = quoted.exec(text);
+      if (match === null) {
+        return undefined;
+      }
+      entry = match[1] ?? '';
+      index += match[0].length;
+    } else {
+      let end = index;
+      while (end < text.length && !',]\n'.includes(text[end] ?? '') && !startsComment(text, end)) {
+        end += 1;
+      }
+      entry = text.slice(index, end).trim();
+      if (entry === '' || /[[\]{}"']|^[&*!|>%@`]|:(?:\s|$)/u.test(entry)) {
+        return undefined;
+      }
+      index = end;
+    }
+    entries.push(entry);
+    itemAllowed = false;
+  }
+}
+
+function lineEnd(text: string, index: number): number {
+  const end = text.indexOf('\n', index);
+  return end === -1 ? text.length : end;
+}
+
+/**
+ * The `minimumReleaseAgeExclude` list of a `pnpm-workspace.yaml`: the block
+ * sequence pnpm writes, or a flow sequence that starts on the key's line. Any
+ * other form is `unknown`, which carries nothing to the shell and is named
+ * in the hint of a failed install.
+ */
+export function inspectMinimumReleaseAgeExclude(content: string): ReleaseAgeExcludeReading {
+  const text = content.replace(/^\uFEFF/u, '');
+  const lines = text.split(/\r?\n/u);
   const header = lines.findIndex((line) => excludeKey.test(line));
   if (header === -1) {
-    return [];
+    return { state: 'unset' };
   }
   const inline = (excludeKey.exec(lines[header] ?? '')?.[1] ?? '').trim();
   if (inline !== '' && !inline.startsWith('#')) {
-    const flow = /^\[(.*)\][ \t]*(?:#.*)?$/u.exec(inline);
-    return flow === null
-      ? []
-      : (flow[1] ?? '').split(',')
-        .map((item) => readScalar(item))
-        .filter((entry): entry is string => entry !== undefined);
+    if (!inline.startsWith('[')) {
+      return { state: 'unknown' };
+    }
+    // The offset of the key's line in the text, then of the bracket in that line.
+    let offset = 0;
+    for (let line = 0; line < header; line += 1) {
+      offset = text.indexOf('\n', offset) + 1;
+    }
+    const entries = readFlowSequence(text, text.indexOf('[', offset));
+    return entries === undefined ? { state: 'unknown' } : { state: 'set', entries, unread: 0 };
   }
   const entries: string[] = [];
+  let unread = 0;
   for (const line of lines.slice(header + 1)) {
     if (line.trim() === '' || /^[ \t]*#/u.test(line)) {
       continue;
@@ -85,11 +181,19 @@ export function readMinimumReleaseAgeExclude(content: string): readonly string[]
       break;
     }
     const entry = readScalar(item[1] ?? '');
-    if (entry !== undefined) {
+    if (entry === undefined) {
+      unread += 1;
+    } else {
       entries.push(entry);
     }
   }
-  return entries;
+  return { state: 'set', entries, unread };
+}
+
+/** The entries `inspectMinimumReleaseAgeExclude` could read; none for a missing or unreadable list. */
+export function readMinimumReleaseAgeExclude(content: string): readonly string[] {
+  const reading = inspectMinimumReleaseAgeExclude(content);
+  return reading.state === 'set' ? reading.entries : [];
 }
 
 /**
@@ -142,17 +246,23 @@ export interface ShellReleaseAgeExclusions {
   readonly entries: readonly string[];
   /** The pnpm flags that apply those entries to an install that ignores the workspace. */
   readonly flags: readonly string[];
+  /**
+   * Whether the list, or some of its items, is written in a form this tool
+   * does not read, so an entry the game declares may not have been carried.
+   */
+  readonly unread: boolean;
 }
 
 /** Reads the kit exclusions the game's workspace declares, for its shell's standalone install. */
 export function readShellReleaseAgeExclusions(gameRoot: string): ShellReleaseAgeExclusions {
   const workspaceFile = findPnpmWorkspaceFile(gameRoot);
   let entries: readonly string[] = [];
+  let unread = false;
   if (workspaceFile !== undefined) {
     try {
-      entries = kitReleaseAgeExclusions(
-        readMinimumReleaseAgeExclude(readFileSync(workspaceFile, 'utf8')),
-      );
+      const reading = inspectMinimumReleaseAgeExclude(readFileSync(workspaceFile, 'utf8'));
+      unread = reading.state === 'unknown' || (reading.state === 'set' && reading.unread > 0);
+      entries = kitReleaseAgeExclusions(reading.state === 'set' ? reading.entries : []);
     } catch {
       // An unreadable file carries nothing; the install then applies pnpm's default.
     }
@@ -161,6 +271,7 @@ export function readShellReleaseAgeExclusions(gameRoot: string): ShellReleaseAge
     workspaceFile,
     entries,
     flags: entries.map((entry) => `--config.minimum-release-age-exclude=${entry}`),
+    unread,
   };
 }
 
@@ -168,9 +279,13 @@ export function readShellReleaseAgeExclusions(gameRoot: string): ShellReleaseAge
 export function shellReleaseAgeFailureHint(exclusions: ShellReleaseAgeExclusions): string {
   const applied = exclusions.workspaceFile === undefined
     ? 'no pnpm-workspace.yaml governs this game, so none applied'
-    : exclusions.entries.length === 0
+    : `${exclusions.entries.length === 0
       ? `${exclusions.workspaceFile} lists none`
-      : `${String(exclusions.entries.length)} from ${exclusions.workspaceFile} applied`;
+      : `${String(exclusions.entries.length)} from ${exclusions.workspaceFile} applied`}${
+      exclusions.unread
+        ? '; part of that list is written in a form this tool does not read, so write it as one '
+          + 'quoted entry per line'
+        : ''}`;
   return 'If pnpm reported ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION (or, for a version it would newly '
     + 'resolve, ERR_PNPM_NO_MATURE_MATCHING_VERSION), the shell needs a version published inside '
     + "pnpm's release-age window. The shell install ignores the workspace, so only the @mpgd "

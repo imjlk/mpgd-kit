@@ -37,6 +37,7 @@ import {
   inspectIosInfoPlistOrientation,
   inspectIosInfoPlistStorePolicy,
   inspectIosProjectDeviceFamily,
+  inspectPlistTopLevelValue,
   iosAppBundlesResource,
   iosAppPrivacyManifestFile,
   iosAppPrivacyManifestXml,
@@ -146,6 +147,77 @@ assert.throws(
   () => setPlistTopLevelValue('<plist><array/></plist>', 'Key', '<true/>'),
   /root <\/dict><\/plist>/u,
 );
+
+// Keys are read from the root dictionary by structure. A key of the same name
+// inside a nested dictionary or an array of dictionaries is that value's,
+// whichever comes first in the file.
+{
+  const nested = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    '<dict>',
+    '\t<key>Scenes</key>',
+    '\t<array>',
+    '\t\t<dict>',
+    '\t\t\t<key>Flag</key>',
+    '\t\t\t<true/>',
+    '\t\t</dict>',
+    '\t</array>',
+    '\t<key>Settings</key>',
+    '\t<dict>',
+    '\t\t<key>Flag</key>',
+    '\t\t<string>nested</string>',
+    '\t</dict>',
+    '\t<key> Spaced </key>',
+    '\t<string>a &amp; b</string>',
+    '</dict>',
+    '</plist>',
+    '',
+  ].join('\n');
+  assert.equal(readPlistTopLevelValue(nested, 'Flag'), undefined);
+  assert.deepEqual(inspectPlistTopLevelValue(nested, 'Flag'), { state: 'unset' });
+  assert.equal(readPlistTopLevelValue(nested, 'Spaced')?.xml, '<string>a &amp; b</string>');
+  assert.match(readPlistTopLevelValue(nested, 'Settings')?.xml ?? '', /^<dict>[\s\S]*<\/dict>$/u);
+  // Setting the key adds a root entry and leaves both nested ones alone.
+  const withRoot = setPlistTopLevelValue(nested, 'Flag', '<false/>');
+  assert.equal(readPlistTopLevelValue(withRoot, 'Flag')?.xml, '<false/>');
+  assert.ok(withRoot.includes('<key>Flag</key>\n\t\t\t<true/>'));
+  assert.ok(withRoot.includes('<key>Flag</key>\n\t\t<string>nested</string>'));
+  assert.ok(withRoot.endsWith('\t<key>Flag</key>\n\t<false/>\n</dict>\n</plist>\n'));
+  // Replacing it then touches only the root entry.
+  const replaced = setPlistTopLevelValue(withRoot, 'Flag', '<true/>');
+  assert.equal(readPlistTopLevelValue(replaced, 'Flag')?.xml, '<true/>');
+  assert.ok(replaced.includes('<string>nested</string>'));
+  // The root dictionary's end is found by structure: a trailing comment that
+  // spells the end tags, or white space and a comment after </plist>, does
+  // not move or refuse the new entry.
+  const commented = '<plist>\n<dict>\n\t<key>A</key>\n\t<true/>\n</dict>\n<!-- </dict></plist> -->\n</plist>\n<!-- end -->\n';
+  assert.equal(
+    setPlistTopLevelValue(commented, 'B', '<false/>'),
+    '<plist>\n<dict>\n\t<key>A</key>\n\t<true/>\n\t<key>B</key>\n\t<false/>\n</dict>\n<!-- </dict></plist> -->\n</plist>\n<!-- end -->\n',
+  );
+  // Text around the document, as in a tool's output, is not read.
+  assert.equal(
+    readPlistTopLevelValue('Executable=/App\n<plist><dict><key>A</key><string>x</string></dict></plist>\ntrailing <', 'A')?.xml,
+    '<string>x</string>',
+  );
+  // A document that is not a dictionary of pairs is unknown: reading it for an
+  // edit fails, and nothing is appended by guesswork.
+  for (const unreadable of [
+    '<plist><dict><key>A</key></dict></plist>',
+    '<plist><dict><true/><key>A</key></dict></plist>',
+    '<plist><dict><key>A</key><key>B</key></dict></plist>',
+    '<plist><dict><key>A</key><true/></plist>',
+  ]) {
+    assert.deepEqual(inspectPlistTopLevelValue(unreadable, 'A'), { state: 'unknown' }, unreadable);
+    assert.throws(() => readPlistTopLevelValue(unreadable, 'A'), /not a root dictionary/u);
+    assert.throws(
+      () => setPlistTopLevelValue(unreadable, 'A', '<true/>'),
+      /key and value pairs|root <\/dict>/u,
+    );
+  }
+}
 
 // The build preflight reads the shell's release Info.plist through its project.
 const shell = mkdtempSync(path.join(tmpdir(), 'mpgd-store-policy-'));
