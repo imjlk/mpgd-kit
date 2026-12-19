@@ -153,9 +153,11 @@ asked again with the next log and at the next start (`collectionConfirmed` in
 - a switchable sink gets a log only while collection is requested, so nothing
   reaches it between a refusal and its SDK taking the refusal.
 
-While collection is not requested, a switchable sink whose status shows that
-its SDK did not take the refusal is asked again instead, as the sink would do
-on its next log. This also happens behind a closed gate. `log` resolves `true`
+While collection is not requested, a switchable sink whose status shows
+collection on, or a refusal its SDK did not take, is asked again instead, as
+the sink would do on its next log. This also happens behind a closed gate. A
+status that shows neither is left alone, and a sink has at most one status
+read from `log` at a time. `log` resolves `true`
 when at least one sink handed the log to its SDK.
 
 ## Hosts

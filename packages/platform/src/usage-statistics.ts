@@ -286,17 +286,25 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
   }));
   // Switches a sink to the request when a status read shows it is not there.
   // A switch asked for while the status was read, or one on its way, decides
-  // instead: the status may predate it.
+  // instead: the status may predate it. One read per sink at a time, however
+  // many logs ask for one.
+  const reading = new Set<PlatformAnalyticsSink>();
   const switchIfReported = async (
     sink: PlatformAnalyticsSink,
     switcher: CollectionSwitch,
     differs: (reported: PlatformAnalyticsStatus | undefined) => boolean,
   ): Promise<void> => {
-    if (switcher.busy()) {
+    if (switcher.busy() || reading.has(sink)) {
       return;
     }
+    reading.add(sink);
     const asked = switcher.asked();
-    const reported = await readStatus(sink);
+    let reported: PlatformAnalyticsStatus | undefined;
+    try {
+      reported = await readStatus(sink);
+    } finally {
+      reading.delete(sink);
+    }
     if (switcher.asked() === asked && differs(reported)) {
       await switcher.apply();
     }
@@ -336,9 +344,11 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
         // SDK did not take on the next log, as it would on its own. Ask it
         // again here when its status shows that.
         for (const { sink, switcher } of switches) {
-          void switchIfReported(sink, switcher, (reported) => reported !== undefined
-            && !requested()
-            && (reported.collectionEnabled !== false || reported.collectionConfirmed === false));
+          // Only a status that says collection is on, or that the refusal was
+          // not taken; a status that says neither is left alone.
+          void switchIfReported(sink, switcher, (reported) => !requested()
+            && (reported?.collectionEnabled === true
+              || (reported?.collectionEnabled === false && reported.collectionConfirmed === false)));
         }
       }
       if (gate !== 'open') {

@@ -391,6 +391,35 @@ describe('createUsageStatistics', () => {
     expect(settledSink.setCollectionEnabled).not.toHaveBeenCalled();
   });
 
+  it('repeats a refusal only on a clear status, with one status read per sink at a time', async () => {
+    const vague = switchableSink();
+    vague.getStatus.mockResolvedValue({ provider: 'test-analytics', state: 'available', logTypes: [] });
+    const usage = production({ sinks: [vague] });
+    await settled();
+    // A sink that reports no collection state is told what is requested once, at start.
+    expect(vague.setCollectionEnabled).toHaveBeenCalledExactlyOnceWith(false);
+    await usage.log(log);
+    await usage.log(log);
+    await settled();
+    expect(vague.setCollectionEnabled).toHaveBeenCalledOnce();
+
+    let answer: (status: PlatformAnalyticsStatus) => void = () => {};
+    const slow = switchableSink();
+    const busy = production({ sinks: [slow] });
+    await settled();
+    expect(slow.getStatus).toHaveBeenCalledOnce();
+    slow.getStatus.mockImplementationOnce(() => new Promise((resolve) => {
+      answer = resolve;
+    }));
+    await Promise.all([busy.log(log), busy.log(log), busy.log(log)]);
+    expect(slow.getStatus).toHaveBeenCalledTimes(2);
+    answer({ provider: 'test-analytics', state: 'available', logTypes: [], collectionEnabled: true });
+    await settled();
+    expect(slow.setCollectionEnabled).toHaveBeenCalledExactlyOnceWith(false);
+    await busy.log(log);
+    expect(slow.getStatus).toHaveBeenCalledTimes(3);
+  });
+
   it('does not confirm a choice that changed while the statuses were read', async () => {
     let answer: (status: PlatformAnalyticsStatus) => void = () => {};
     const sink = switchableSink();
