@@ -146,7 +146,7 @@ const devvitMcpLaunchDocs = [
   'packages/cli/templates/phaser-game/apps/target-devvit/README.md',
 ] as const;
 /** Verified Vite baseline for generated games and kit targets. */
-const expectedViteVersion = '8.4.1';
+const expectedViteVersion = '8.4.4';
 /**
  * Devvit targets pin Vite 7.3.x (@devvit/start 0.15.7 needs >=7.3.8); Vite 8
  * is not verified with @devvit/start yet.

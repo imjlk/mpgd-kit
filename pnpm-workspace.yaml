@@ -44,11 +44,18 @@ overrides:
   # Each pin stays inside the range the dependents declare, so no dependent is
   # forced onto an incompatible major or minor.
   'nanoid@3': '3.3.20' # postcss declares ^3.3.20
-  'postcss@8': '8.5.34' # vite 8 declares ^8.5.34, vite 7 declares ^8.5.6
+  'postcss@8': '8.5.35' # vite 8 declares ^8.5.35, vite 7 declares ^8.5.6
   'brace-expansion@1': '1.1.21' # minimatch 3 declares ^1.1.7
   'browserslist@4': '4.29.3' # @babel/helper-compilation-targets ^4.24.0, core-js-compat ^4.28.1
   'baseline-browser-mapping@2': '2.11.27' # browserslist declares ^2.10.38
-  'qs@6': '6.16.0' # googleapis-common ^6.7.0, express ^6.14.0, body-parser ^6.15.2
+  'qs@6': '6.17.2' # googleapis-common ^6.7.0, express ^6.14.0, body-parser ^6.15.2
+  'zod@4': '4.6.6' # appstore-connect-sdk ^4.3.5, @modelcontextprotocol/sdk ^3.25 || ^4.0; miniflare 5 already resolves 4.6.6
+  'semver@6': '6.3.2' # @babel/core and its helpers declare ^6.3.1
+  'semver@5': '5.7.3' # make-dir 2 declares ^5.6.0
+  # @devvit/cli pins semver to exactly 7.6.3, so the 7.x patch names the two
+  # dependents that declare a range (^7.8.5 and ^7.3.5).
+  '@apps-in-toss/web-framework>semver': '7.8.6'
+  'npm-package-arg>semver': '7.8.6'
   # @devvit/protos pins protobufjs to exactly 7.6.5, so only the Apps in Toss
   # path (declared ^7.5.4) is patched here.
   '@apps-in-toss/ait-format-proto>protobufjs': '7.6.6'
