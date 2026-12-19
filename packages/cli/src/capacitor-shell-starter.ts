@@ -1,18 +1,22 @@
 import {
   chmodSync,
+  closeSync,
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
+  rmdirSync,
   statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DOMParser, type Document, type Element } from '@xmldom/xmldom';
@@ -113,6 +117,8 @@ import {
 } from './shell-release-age.js';
 
 const shellPath = 'apps/mobile-capacitor';
+/** The game-relative directory of the game-owned Capacitor shell. */
+export const capacitorShellPath = shellPath;
 const webPath = `${shellPath}/www`;
 const referenceShellPath = '${MPGD_KIT_PATH}/apps/mobile-capacitor';
 const providerIdPattern = /^[a-z][a-z0-9-]*$/u;
@@ -934,25 +940,81 @@ export function applyCapacitorShellStarter(
   plan: CapacitorShellStarterPlan,
   installStagedFile: (temporary: string, destination: string) => void = renameSync,
 ): void {
-  const staged = plan.files.filter((file) => !plan.nativePlatformsToAdd.some((platform) =>
-    file.path.startsWith(`${shellPath}/${platform}/`))).map((file) => {
-    const destination = safeDestination(plan.gameRoot, file.path);
-    mkdirSync(path.dirname(destination), { recursive: true });
-    assertNotSymlink(destination);
-    const previous = existsSync(destination) ? lstatSync(destination) : undefined;
-    if (previous !== undefined && !previous.isFile()) {
-      throw new Error(`Managed shell destination must be a file: ${destination}`);
-    }
-    const temporary = `${destination}.mpgd-${randomUUID()}.tmp`;
-    return {
-      destination,
-      temporary,
-      previousMode: previous === undefined ? undefined : previous.mode & 0o7777,
-      content: file.content,
-    };
-  });
-  const installed: { destination: string; backup?: string }[] = [];
+  installGameFiles(
+    plan.gameRoot,
+    plan.files.filter((file) => !plan.nativePlatformsToAdd.some((platform) =>
+      file.path.startsWith(`${shellPath}/${platform}/`))),
+    installStagedFile,
+  );
+}
+
+/** A file `installGameFiles` writes. */
+export interface GameFileWrite {
+  readonly path: string;
+  readonly content: string;
+  /**
+   * The SHA-256 (hex) of the file the write replaces, or `null` when no
+   * file may be there. Checked again as each file is moved into place, so a
+   * file saved after it was read is kept and nothing is written. Omitted:
+   * not checked.
+   */
+  readonly expectedDigest?: string | null;
+}
+
+/** The SHA-256 (hex) `GameFileWrite.expectedDigest` compares. */
+export function gameFileDigest(content: Buffer): string {
+  return createHash('sha256').update(content).digest('hex');
+}
+
+/**
+ * Writes game-relative files as one step. Each is written beside its
+ * destination first and moved into place; when a move fails, the files
+ * already moved are put back as they were, and directories this call
+ * created are removed again while they are empty.
+ */
+export function installGameFiles(
+  gameRoot: string,
+  files: readonly GameFileWrite[],
+  installStagedFile: (temporary: string, destination: string) => void = renameSync,
+  linkStagedFile: (temporary: string, destination: string) => void = linkSync,
+): void {
+  const changed = (relative: string): Error =>
+    new Error(`${relative} changed since it was read, so nothing was written.`);
+  const createdDirectories: string[] = [];
+  const staged: {
+    readonly path: string;
+    readonly destination: string;
+    readonly temporary: string;
+    readonly previousMode: number | undefined;
+    readonly content: string;
+    readonly expectedDigest: string | null | undefined;
+  }[] = [];
+  const installed: { path: string; destination: string; content: string; backup?: string }[] = [];
+  let failed = false;
   try {
+    for (const file of files) {
+      const destination = safeDestination(gameRoot, file.path);
+      makeDirectories(path.dirname(destination), createdDirectories);
+      assertNotSymlink(destination);
+      const previous = existsSync(destination) ? lstatSync(destination) : undefined;
+      if (previous !== undefined && !previous.isFile()) {
+        throw new Error(`Managed shell destination must be a file: ${destination}`);
+      }
+      if (
+        (file.expectedDigest === null && previous !== undefined)
+        || (typeof file.expectedDigest === 'string' && previous === undefined)
+      ) {
+        throw changed(file.path);
+      }
+      staged.push({
+        path: file.path,
+        destination,
+        temporary: `${destination}.mpgd-${randomUUID()}.tmp`,
+        previousMode: previous === undefined ? undefined : previous.mode & 0o7777,
+        content: file.content,
+        expectedDigest: file.expectedDigest,
+      });
+    }
     for (const file of staged) {
       writeFileSync(file.temporary, file.content, {
         flag: 'wx',
@@ -963,19 +1025,60 @@ export function applyCapacitorShellStarter(
       }
     }
     for (const file of staged) {
-      const entry: { destination: string; backup?: string } = { destination: file.destination };
       if (file.previousMode !== undefined) {
-        entry.backup = `${file.destination}.mpgd-${randomUUID()}.backup`;
-        renameSync(file.destination, entry.backup);
+        const backup = `${file.destination}.mpgd-${randomUUID()}.backup`;
+        renameSync(file.destination, backup);
+        installed.push({
+          path: file.path,
+          destination: file.destination,
+          content: file.content,
+          backup,
+        });
+        // What was moved aside is what is replaced: compare that, not an earlier read.
+        if (
+          typeof file.expectedDigest === 'string'
+          && gameFileDigest(readFileSync(backup)) !== file.expectedDigest
+        ) {
+          throw changed(file.path);
+        }
+        installStagedFile(file.temporary, file.destination);
+      } else if (file.expectedDigest === null) {
+        // A link fails where a file has appeared since, which a move would
+        // replace. A file system without hard links gets an exclusive write,
+        // which fails there too.
+        try {
+          try {
+            linkStagedFile(file.temporary, file.destination);
+          } catch (error) {
+            if (errorCode(error) === 'EEXIST') {
+              throw error;
+            }
+            writeNewFile(file.destination, file.content);
+          }
+        } catch (error) {
+          throw errorCode(error) === 'EEXIST' ? changed(file.path) : error;
+        }
+        installed.push({ path: file.path, destination: file.destination, content: file.content });
+        unlinkSync(file.temporary);
+      } else {
+        installed.push({ path: file.path, destination: file.destination, content: file.content });
+        installStagedFile(file.temporary, file.destination);
       }
-      installed.push(entry);
-      installStagedFile(file.temporary, file.destination);
     }
   } catch (error) {
+    failed = true;
     const rollbackErrors: unknown[] = [];
     for (const entry of installed.reverse()) {
       try {
-        if (existsSync(entry.destination)) {
+        const current = existsSync(entry.destination) ? readFileSync(entry.destination) : undefined;
+        if (current !== undefined && !current.equals(Buffer.from(entry.content))) {
+          // Saved by someone else since this call wrote it, or before it could:
+          // that file is kept, and so is the one this call moved aside.
+          rollbackErrors.push(new Error(`${entry.path} was saved while the write was being undone, so it is kept${
+            entry.backup === undefined ? '' : `; the file it replaced is at ${entry.backup}`}.`));
+          continue;
+        }
+        if (current !== undefined) {
           unlinkSync(entry.destination);
         }
         if (entry.backup !== undefined && existsSync(entry.backup)) {
@@ -995,12 +1098,85 @@ export function applyCapacitorShellStarter(
         unlinkSync(file.temporary);
       }
     }
+    if (failed) {
+      // Only the directories this call created, deepest first, and only while
+      // empty: anything another process put there in the meantime stays.
+      for (const directory of [...new Set(createdDirectories)].sort(
+        (a, b) => b.length - a.length,
+      )) {
+        try {
+          rmdirSync(directory);
+        } catch {
+          // Not empty, or not removable: it stays, and the failure reported is the write's.
+        }
+      }
+    }
   }
   for (const entry of installed) {
     if (entry.backup !== undefined) {
       unlinkSync(entry.backup);
     }
   }
+}
+
+function errorCode(error: unknown): string | undefined {
+  return error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
+}
+
+/**
+ * Writes a file that must not exist yet. Only a write that fails after this
+ * call created the file removes it; a failed create leaves the name alone.
+ */
+function writeNewFile(destination: string, content: string): void {
+  const descriptor = openSync(destination, 'wx', 0o666);
+  let complete = false;
+  try {
+    writeFileSync(descriptor, content);
+    closeSync(descriptor);
+    complete = true;
+  } finally {
+    if (!complete) {
+      try {
+        closeSync(descriptor);
+      } catch {
+        // Closed already, by the close that failed.
+      }
+      unlinkSync(destination);
+    }
+  }
+}
+
+/**
+ * Creates `directory` and its missing parents one at a time, recording each
+ * as it is made, so a failure part of the way leaves a record of all of them.
+ * One another process makes in between is not recorded.
+ */
+function makeDirectories(directory: string, created: string[]): void {
+  const missing: string[] = [];
+  for (let current = directory; !existsSync(current); current = path.dirname(current)) {
+    missing.unshift(current);
+    if (path.dirname(current) === current) {
+      break;
+    }
+  }
+  for (const entry of missing) {
+    try {
+      mkdirSync(entry);
+      created.push(entry);
+    } catch (error) {
+      if (errorCode(error) !== 'EEXIST') {
+        throw error;
+      }
+    }
+  }
+}
+
+/**
+ * The absolute path of a game-relative file the CLI may write: inside the
+ * game, and reached through no symbolic link.
+ */
+export function safeGameDestination(gameRoot: string, relative: string): string {
+  return safeDestination(gameRoot, relative);
 }
 
 function safeDestination(gameRoot: string, relative: string): string {
@@ -1150,11 +1326,172 @@ export function installCapacitorShellStandalone(
   }
 }
 
+/** What a shell installs, as far as the edits to its native projects depend on it. */
+export interface NativeProjectFeatures {
+  readonly notifications: boolean;
+  readonly crashReporting: boolean;
+  readonly analytics: boolean;
+}
+
+/**
+ * One edit the initializer makes to a native project. Each is idempotent: a
+ * project that already has what the step adds is left as it is.
+ * `mpgd target shell migrate` runs the same steps on a copy of an existing
+ * project, to show what a shell generated by an earlier release lacks.
+ */
+export interface NativeProjectStep {
+  readonly id: string;
+  readonly platform: 'android' | 'ios';
+  /** What the step puts in place, as one line. */
+  readonly summary: string;
+  /**
+   * `generated`: the initializer runs it only on a project it generated in
+   * the same run. `added`: on every platform the run adds.
+   */
+  readonly when: 'generated' | 'added';
+  /**
+   * Runs after the rest of the platform's setup; the initializer reports its
+   * failure at the end instead of stopping there.
+   */
+  readonly deferred?: true;
+  readonly applies: (features: NativeProjectFeatures) => boolean;
+  /**
+   * Shell-relative files and directories the step reads; a path ending in `/`
+   * is a directory, any other a file. Without one of them the step does
+   * nothing, which is not the same as finding its edit in place.
+   */
+  readonly reads: readonly string[];
+  /**
+   * The step edits `ios/App/App/Info.plist`, the plist a generated project's
+   * Release configuration names. Another project's may name another one.
+   */
+  readonly editsInfoPlist?: true;
+  /**
+   * Edits the shell under `gameRoot`. A layout the step cannot edit is
+   * passed to `warn` as the manual step, or thrown.
+   */
+  readonly run: (gameRoot: string, warn: (message: string) => void) => void;
+}
+
+/** The initializer's native project edits, in the order it makes them. */
+export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
+  {
+    id: 'android-backup-policy',
+    platform: 'android',
+    summary: 'Android backups off: android:allowBackup="false" and backup rules that exclude every data domain.',
+    when: 'generated',
+    applies: () => true,
+    reads: ['android/app/src/main/AndroidManifest.xml'],
+    run: (gameRoot, warn) => materializeAndroidBackupPolicy(gameRoot, warn),
+  },
+  {
+    id: 'android-inexact-alarms',
+    platform: 'android',
+    summary: 'SCHEDULE_EXACT_ALARM removed from the merged manifest: reminders are inexact.',
+    when: 'generated',
+    applies: (features) => features.notifications,
+    reads: ['android/app/src/main/AndroidManifest.xml'],
+    run: (gameRoot) => materializeAndroidInexactAlarms(gameRoot),
+  },
+  {
+    id: 'android-advertising-renderer',
+    platform: 'android',
+    summary: 'The messaging service that shows advertising pushes with their opt-out action.',
+    when: 'generated',
+    applies: (features) => features.notifications,
+    reads: ['android/app/src/main/AndroidManifest.xml'],
+    run: (gameRoot) => materializeAndroidAdvertisingRenderer(gameRoot),
+  },
+  {
+    id: 'android-store-policy',
+    platform: 'android',
+    summary: 'The launcher activity\'s orientation, android:appCategory="game", and the advertising ID '
+      + 'permission as mpgd.game.json sets it.',
+    when: 'generated',
+    applies: () => true,
+    reads: ['android/app/src/main/AndroidManifest.xml'],
+    run: (gameRoot) => materializeAndroidStorePolicy(gameRoot),
+  },
+  {
+    id: 'android-keep-rules',
+    platform: 'android',
+    summary: "R8 keep rules for WorkManager's constructors, which a minified release with AdMob needs.",
+    when: 'generated',
+    applies: () => true,
+    reads: ['android/app/'],
+    run: (gameRoot, warn) => materializeAndroidKeepRules(gameRoot, warn),
+  },
+  {
+    id: 'android-crashlytics',
+    platform: 'android',
+    summary: 'The Crashlytics Gradle plugin in the root and app build scripts.',
+    when: 'generated',
+    applies: (features) => features.crashReporting,
+    reads: ['android/build.gradle', 'android/app/build.gradle'],
+    run: (gameRoot) => materializeAndroidCrashlytics(path.join(gameRoot, shellPath)),
+  },
+  {
+    id: 'ios-store-policy',
+    platform: 'ios',
+    summary: 'Store-facing Info.plist keys, orientation, device family, and the app privacy manifest.',
+    when: 'generated',
+    applies: () => true,
+    reads: ['ios/App/App/Info.plist', 'ios/App/App.xcodeproj/project.pbxproj'],
+    editsInfoPlist: true,
+    run: (gameRoot, warn) => materializeIosStorePolicy(gameRoot, warn),
+  },
+  {
+    id: 'ios-push-wiring',
+    platform: 'ios',
+    summary: 'The push entitlement and the AppDelegate and SceneDelegate forwarding.',
+    when: 'generated',
+    applies: (features) => features.notifications,
+    reads: ['ios/App/App.xcodeproj/project.pbxproj'],
+    run: (gameRoot, warn) => materializeIosPushWiring(gameRoot, warn),
+  },
+  {
+    id: 'ios-archive-scheme',
+    platform: 'ios',
+    summary: 'The shared App scheme the archive build names.',
+    when: 'added',
+    applies: () => true,
+    reads: ['ios/App/App.xcodeproj/project.pbxproj'],
+    run: (gameRoot) => materializeIosArchiveScheme(gameRoot),
+  },
+  {
+    id: 'android-analytics-collection',
+    platform: 'android',
+    summary: "Firebase Analytics collection off by default, until the game's code turns it on.",
+    when: 'generated',
+    deferred: true,
+    applies: (features) => features.analytics,
+    reads: ['android/app/src/main/AndroidManifest.xml'],
+    run: (gameRoot) => materializeNativeAnalyticsCollectionOff(path.join(gameRoot, shellPath), 'android'),
+  },
+  {
+    id: 'ios-analytics-collection',
+    platform: 'ios',
+    summary: "Firebase Analytics collection off by default, until the game's code turns it on.",
+    when: 'generated',
+    deferred: true,
+    applies: (features) => features.analytics,
+    reads: ['ios/App/App/Info.plist'],
+    editsInfoPlist: true,
+    run: (gameRoot) => materializeNativeAnalyticsCollectionOff(path.join(gameRoot, shellPath), 'ios'),
+  },
+] satisfies NativeProjectStep[]);
+
 function materializeNativeProjects(
   plan: CapacitorShellStarterPlan,
   runner: CapacitorShellCommandRunner,
   analyticsFailures: string[],
 ): void {
+  const features: NativeProjectFeatures = {
+    notifications: plan.notificationPlugins.length > 0,
+    crashReporting: plan.crashReportingPlugins.length > 0,
+    analytics: plan.analyticsPlugins.length > 0,
+  };
+  const warn = (message: string): void => console.warn(message);
   for (const platform of plan.nativePlatformsToAdd) {
     const generatedNow = !existsSync(path.join(plan.gameRoot, shellPath, platform));
     if (generatedNow) {
@@ -1165,26 +1502,15 @@ function materializeNativeProjects(
       );
     }
     const manifest = readJsonObject(path.join(plan.gameRoot, shellPath, 'mpgd.native-shell.json'));
-    if (platform === 'android' && generatedNow) {
-      materializeAndroidBackupPolicy(plan.gameRoot);
-      if (plan.notificationPlugins.length > 0) {
-        materializeAndroidInexactAlarms(plan.gameRoot);
-        materializeAndroidAdvertisingRenderer(plan.gameRoot);
-      }
-      materializeAndroidStorePolicy(plan.gameRoot);
-      materializeAndroidKeepRules(plan.gameRoot);
-      if (plan.crashReportingPlugins.length > 0) {
-        materializeAndroidCrashlytics(path.join(plan.gameRoot, shellPath));
-      }
-    }
-    if (platform === 'ios' && generatedNow) {
-      materializeIosStorePolicy(plan.gameRoot);
-      if (plan.notificationPlugins.length > 0) {
-        materializeIosPushWiring(plan.gameRoot);
+    // An existing game-owned project gets none of the `generated` steps.
+    const steps = nativeProjectSteps.filter((step) =>
+      step.platform === platform && (generatedNow || step.when === 'added') && step.applies(features));
+    for (const step of steps) {
+      if (step.deferred !== true) {
+        step.run(plan.gameRoot, warn);
       }
     }
     if (platform === 'ios') {
-      materializeIosArchiveScheme(plan.gameRoot);
       const relative = `${shellPath}/ios/App/App/Info-Smoke.plist`;
       const destination = safeDestination(plan.gameRoot, relative);
       if (!existsSync(destination)) {
@@ -1196,11 +1522,13 @@ function materializeNativeProjects(
       }
     }
     // Last, so a project with an unexpected layout still gets every other step.
-    if (generatedNow && plan.analyticsPlugins.length > 0) {
-      try {
-        materializeNativeAnalyticsCollectionOff(path.join(plan.gameRoot, shellPath), platform);
-      } catch (error) {
-        analyticsFailures.push(error instanceof Error ? error.message : String(error));
+    for (const step of steps) {
+      if (step.deferred === true) {
+        try {
+          step.run(plan.gameRoot, warn);
+        } catch (error) {
+          analyticsFailures.push(error instanceof Error ? error.message : String(error));
+        }
       }
     }
     assertNativePlatformComplete(
@@ -1295,7 +1623,10 @@ export const androidManifestBackupAttributes: readonly (readonly [string, string
  * SharedPreferences save store into Google backups; only a project created by
  * this run is touched, never an existing game-owned shell.
  */
-function materializeAndroidBackupPolicy(gameRoot: string): void {
+function materializeAndroidBackupPolicy(
+  gameRoot: string,
+  warn: (message: string) => void = (message) => console.warn(message),
+): void {
   const manifestFile = safeDestination(
     gameRoot,
     `${shellPath}/android/app/src/main/AndroidManifest.xml`,
@@ -1303,15 +1634,26 @@ function materializeAndroidBackupPolicy(gameRoot: string): void {
   if (!existsSync(manifestFile) || !lstatSync(manifestFile).isFile()) {
     return;
   }
-  const resources: readonly (readonly [string, string])[] = [
-    ['backup_rules.xml', androidBackupRulesXml],
-    ['data_extraction_rules.xml', androidDataExtractionRulesXml],
+  const resources: readonly (readonly [string, string, readonly string[]])[] = [
+    ['backup_rules.xml', androidBackupRulesXml, ['full-backup-content']],
+    [
+      'data_extraction_rules.xml',
+      androidDataExtractionRulesXml,
+      ['cloud-backup', 'device-transfer'],
+    ],
   ];
-  for (const [name, content] of resources) {
+  for (const [name, content, sections] of resources) {
     const resource = safeDestination(gameRoot, `${shellPath}/android/app/src/main/res/xml/${name}`);
     if (!existsSync(resource)) {
       mkdirSync(path.dirname(resource), { recursive: true });
       writeFileSync(resource, content);
+    } else if (!androidBackupRulesExcludeEverything(readFileSync(resource, 'utf8'), sections)) {
+      // The game's own rules are kept; the manifest is pointed at them all the same.
+      warn(
+        `[mpgd] The generated Android project already has res/xml/${name}, which is kept as it is. `
+          + `It does not exclude every data domain (${androidBackupDomains.join(', ')}) in ${
+            sections.map((section) => `<${section}>`).join(' and ')}; add the missing excludes yourself.`,
+      );
     }
   }
   const source = readFileSync(manifestFile, 'utf8');
@@ -1319,6 +1661,21 @@ function materializeAndroidBackupPolicy(gameRoot: string): void {
   if (hardened !== source) {
     writeFileSync(manifestFile, hardened);
   }
+}
+
+/**
+ * Whether backup rules exclude every data domain, whole, inside each named
+ * section. Read loosely: an exclude written another way is not counted.
+ */
+function androidBackupRulesExcludeEverything(xml: string, sections: readonly string[]): boolean {
+  const withoutComments = xml.replace(/<!--[\s\S]*?-->/gu, '');
+  return sections.every((section) => {
+    const body = new RegExp(`<${section}\\b[^>]*>([\\s\\S]*?)</${section}>`, 'u').exec(withoutComments)?.[1];
+    return body !== undefined && androidBackupDomains.every((domain) =>
+      [...body.matchAll(/<exclude\b([^>]*)\/?>/gu)].some(([, attributes = '']) =>
+        new RegExp(`\\bdomain\\s*=\\s*["']${domain}["']`, 'u').test(attributes)
+        && /\bpath\s*=\s*["']\.["']/u.test(attributes)));
+  });
 }
 
 function xmlAttributePattern(name: string): RegExp {
@@ -1332,12 +1689,15 @@ function xmlAttributePattern(name: string): RegExp {
  * the result is stable across repeated runs.
  */
 export function applyAndroidManifestBackupPolicy(manifest: string): string {
-  const root = /<manifest\b[^>]*?>/u.exec(manifest);
-  const application = /<application\b[^>]*?\/?>/u.exec(manifest);
+  // Located with comments blanked out (same length, so the offsets hold), so
+  // a commented-out element is not the one edited.
+  const code = withoutXmlComments(manifest);
+  const root = /<manifest\b[^>]*?>/u.exec(code);
+  const application = /<application\b[^>]*?\/?>/u.exec(code);
   if (root === null || application === null || application.index < root.index) {
     return manifest;
   }
-  let rootTag = root[0];
+  let rootTag = manifest.slice(root.index, root.index + root[0].length);
   if (!/\sxmlns:tools\s*=/u.test(rootTag)) {
     const androidNamespace = /\sxmlns:android\s*=\s*(?:"[^"]*"|'[^']*')/u.exec(rootTag);
     const toolsNamespace = ` xmlns:tools="${androidToolsNamespace}"`;
@@ -1346,7 +1706,7 @@ export function applyAndroidManifestBackupPolicy(manifest: string): string {
       : `${rootTag.slice(0, androidNamespace.index + androidNamespace[0].length)}${
         toolsNamespace}${rootTag.slice(androidNamespace.index + androidNamespace[0].length)}`;
   }
-  let applicationTag = application[0];
+  let applicationTag = manifest.slice(application.index, application.index + application[0].length);
   const existing = xmlAttributePattern('android:allowBackup').exec(applicationTag);
   const separator = existing?.[1] !== undefined && existing[1] !== ''
     ? existing[1]
@@ -1368,7 +1728,10 @@ export function applyAndroidManifestBackupPolicy(manifest: string): string {
  * (`applyIosInfoPlistStorePolicy`); an existing game-owned project is left
  * alone and the production build reports what it lacks.
  */
-function materializeIosStorePolicy(gameRoot: string): void {
+function materializeIosStorePolicy(
+  gameRoot: string,
+  warn: (message: string) => void = (message) => console.warn(message),
+): void {
   const settings = readNativeShellSettings(gameRoot);
   const plistFile = safeDestination(gameRoot, `${shellPath}/ios/App/App/Info.plist`);
   if (existsSync(plistFile) && lstatSync(plistFile).isFile()) {
@@ -1398,7 +1761,7 @@ function materializeIosStorePolicy(gameRoot: string): void {
   );
   const withManifest = addIosAppResource(next, iosAppPrivacyManifestFile);
   if (withManifest === undefined) {
-    console.warn(
+    warn(
       `[mpgd] The generated iOS project has an unexpected layout; add ${iosAppPrivacyManifestFile} `
         + 'to the App target yourself.',
     );
@@ -1422,7 +1785,10 @@ function materializeIosStorePolicy(gameRoot: string): void {
  * Whatever this cannot place in an unexpected layout is printed as the
  * manual step. Exported for the CLI's tests.
  */
-export function materializeIosPushWiring(gameRoot: string): void {
+export function materializeIosPushWiring(
+  gameRoot: string,
+  warn: (message: string) => void = (message) => console.warn(message),
+): void {
   const projectFile = safeDestination(
     gameRoot,
     `${shellPath}/ios/App/App.xcodeproj/project.pbxproj`,
@@ -1462,7 +1828,7 @@ export function materializeIosPushWiring(gameRoot: string): void {
     }
   }
   for (const issue of readIosPushWiringIssues(gameRoot) ?? []) {
-    console.warn(`[mpgd] The generated iOS project has an unexpected layout: ${issue.message}`);
+    warn(`[mpgd] The generated iOS project has an unexpected layout: ${issue.message}`);
   }
 }
 
@@ -1532,10 +1898,19 @@ function materializeAndroidStorePolicy(gameRoot: string): void {
  * WorkManager. An existing project is not rewritten; a native build warns
  * about one that lacks them.
  */
-function materializeAndroidKeepRules(gameRoot: string): void {
+function materializeAndroidKeepRules(
+  gameRoot: string,
+  warn: (message: string) => void = (message) => console.warn(message),
+): void {
   const rulesFile = safeDestination(gameRoot, `${shellPath}/${androidAppKeepRulesFile}`);
-  if (!existsSync(path.dirname(rulesFile))
-    || (existsSync(rulesFile) && !lstatSync(rulesFile).isFile())) {
+  if (!existsSync(path.dirname(rulesFile))) {
+    return;
+  }
+  if (existsSync(rulesFile) && !lstatSync(rulesFile).isFile()) {
+    warn(
+      `[mpgd] ${shellPath}/${androidAppKeepRulesFile} is not a file, so the R8 keep rules for WorkManager `
+        + "were not written; add them to the app's ProGuard rules yourself.",
+    );
     return;
   }
   const source = existsSync(rulesFile) ? readFileSync(rulesFile, 'utf8') : '';
@@ -1574,6 +1949,9 @@ function materializeIosArchiveScheme(gameRoot: string): void {
   const schemeRelative = `${shellPath}/ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`;
   const schemeFile = safeDestination(gameRoot, schemeRelative);
   if (existsSync(schemeFile)) {
+    // Kept as it is, and checked as the initializer checks it: one that does
+    // not archive the App target is the game's to fix.
+    assertIosArchiveScheme(path.join(gameRoot, shellPath));
     return;
   }
   const projectRelative = `${shellPath}/ios/App/App.xcodeproj/project.pbxproj`;
@@ -3705,7 +4083,11 @@ export function androidManifestRemovesExactAlarm(manifest: string): boolean {
 
 /** The manifest with each XML comment blanked to spaces, so offsets stay the same. */
 function withoutXmlComments(manifest: string): string {
-  return manifest.replace(/<!--[\s\S]*?-->/gu, (comment) => comment.replace(/[^\n]/gu, ' '));
+  // One space per UTF-16 code unit, so offsets in the result hold in the
+  // original even past a character outside the Basic Multilingual Plane.
+  return manifest.replace(/<!--[\s\S]*?-->/gu, (comment) =>
+    comment.replace(/[^\n]/gu, (character) => ' '.repeat(character.length)),
+  );
 }
 
 /**

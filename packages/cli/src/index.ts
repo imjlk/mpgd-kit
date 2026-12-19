@@ -35,6 +35,13 @@ import {
   planCapacitorShellStarter,
 } from './capacitor-shell-starter.js';
 import {
+  applyNativeShellMigration,
+  formatNativeShellDoctorReport,
+  formatNativeShellMigrationPlan,
+  inspectNativeShell,
+  planNativeShellMigration,
+} from './native-shell-doctor.js';
+import {
   doctorNativeDeployment,
   initializeDeployConfig,
   parseDeployTargets,
@@ -675,6 +682,20 @@ export function mpgdCliNeedsForcedExit(): boolean {
   return forcedExitPending;
 }
 
+/**
+ * Commands whose `--json` output owns stdout. `doctor` and `migrate` are the
+ * `target shell` ones; no other command of those names takes `--json`.
+ */
+const jsonOutputCommands: ReadonlySet<string> = new Set([
+  'verify-delivery',
+  'stage-target',
+  'publish-s3',
+  'upgrade',
+  'migrate-tools',
+  'doctor',
+  'migrate',
+]);
+
 export async function runMpgdCli(args: readonly string[]): Promise<void> {
   forcedExitPending = false;
   await cli([...args], entryCommand, {
@@ -689,7 +710,7 @@ export async function runMpgdCli(args: readonly string[]): Promise<void> {
     // partial document. Every other command keeps the default rendering.
     renderHeader: async (ctx) => {
       const values = ctx.values as Record<string, unknown>;
-      if ((ctx.name === 'verify-delivery' || ctx.name === 'stage-target' || ctx.name === 'publish-s3' || ctx.name === 'upgrade' || ctx.name === 'migrate-tools') && values.json === true) {
+      if (jsonOutputCommands.has(ctx.name ?? '') && values.json === true) {
         return '';
       }
       const title = ctx.env.description || ctx.env.name || '';
@@ -700,7 +721,7 @@ export async function runMpgdCli(args: readonly string[]): Promise<void> {
     renderValidationErrors: async (ctx, error) => {
       const messages = error.errors.map((entry) => String((entry as Error).message)).join('\n');
       const values = ctx.values as Record<string, unknown>;
-      if ((ctx.name === 'verify-delivery' || ctx.name === 'stage-target' || ctx.name === 'publish-s3' || ctx.name === 'upgrade' || ctx.name === 'migrate-tools') && values.json === true) {
+      if (jsonOutputCommands.has(ctx.name ?? '') && values.json === true) {
         process.stderr.write(`${messages}\n`);
         return '';
       }
@@ -4107,10 +4128,141 @@ const targetCommand = defineI18n({
         });
       },
     }),
+    shell: defineI18n({
+      name: 'shell',
+      description: 'Inspect and migrate the game-owned Capacitor shell.',
+      resource: commandResource({
+        en: 'Inspect and migrate the game-owned Capacitor shell.',
+        ko: '게임 소유 Capacitor 셸을 점검하고 마이그레이션합니다.',
+      }),
+      subCommands: {
+        doctor: defineI18n({
+          name: 'doctor',
+          description: 'Report what the game-owned Capacitor shell lacks against this CLI release; never writes.',
+          resource: commandResource(
+            {
+              en: 'Report what the game-owned Capacitor shell lacks against this CLI release: what a rerun of the initializer would do, the native project steps an older shell is missing, and what a production build enforces. Never writes.',
+              ko: '게임 소유 Capacitor 셸이 이 CLI 릴리스 기준으로 무엇이 부족한지 보고합니다. 초기화 재실행 시 변경 사항, 이전 릴리스로 만든 셸에 빠진 네이티브 프로젝트 단계, 프로덕션 빌드가 강제하는 항목을 다룹니다. 파일을 쓰지 않습니다.',
+            },
+            {
+              game: {
+                en: 'Game root. Defaults to the current directory.',
+                ko: '게임 루트. 기본값은 현재 디렉터리입니다.',
+              },
+              json: {
+                en: 'Write one machine-readable JSON document to stdout.',
+                ko: '표준 출력에 기계 판독용 JSON 문서 하나를 출력합니다.',
+              },
+            },
+          ),
+          args: {
+            game: { type: 'string', required: false, default: '.', description: 'Game root.' },
+            json: { type: 'boolean', required: false, description: 'Print JSON.' },
+          },
+          run: (ctx) => {
+            const report = inspectNativeShell({
+              gameRoot: path.resolve(readOptionalString(ctx.values.game) ?? '.'),
+              templateRoot: gameTemplateDir,
+            });
+            if (ctx.values.json === true) {
+              console.info(JSON.stringify(report, null, 2));
+            } else {
+              for (const line of formatNativeShellDoctorReport(report)) {
+                console.info(line);
+              }
+            }
+            const errors = report.findings.filter((finding) => finding.level === 'error').length;
+            if (errors > 0) {
+              // The report is the output; the exit code says a release build would fail.
+              process.exitCode = 1;
+            }
+          },
+        }),
+        migrate: defineI18n({
+          name: 'migrate',
+          description: 'Plan or apply the native project steps an existing shell lacks.',
+          resource: commandResource(
+            {
+              en: 'Plan the native project steps an existing game-owned shell lacks, as a diff, by running the edits the initializer makes to a newly generated project on a copy. Writes only with --apply.',
+              ko: '기존 게임 소유 셸에 빠진 네이티브 프로젝트 단계를 diff로 계획합니다. 초기화가 새로 생성한 프로젝트에 적용하는 편집을 사본에서 실행합니다. --apply를 줄 때만 파일을 씁니다.',
+            },
+            {
+              game: {
+                en: 'Game root. Defaults to the current directory.',
+                ko: '게임 루트. 기본값은 현재 디렉터리입니다.',
+              },
+              plan: {
+                en: 'Print the plan and its diff without writing (the default).',
+                ko: '파일을 쓰지 않고 계획과 diff를 출력합니다(기본값).',
+              },
+              apply: {
+                en: 'Write the planned changes into the game-owned native projects.',
+                ko: '계획된 변경을 게임 소유 네이티브 프로젝트에 씁니다.',
+              },
+              only: {
+                en: 'Comma-separated step IDs to plan or apply; every applicable step when omitted.',
+                ko: '계획하거나 적용할 단계 ID를 쉼표로 구분합니다. 생략하면 해당하는 모든 단계입니다.',
+              },
+              json: {
+                en: 'Write one machine-readable JSON document to stdout.',
+                ko: '표준 출력에 기계 판독용 JSON 문서 하나를 출력합니다.',
+              },
+            },
+          ),
+          args: {
+            game: { type: 'string', required: false, default: '.', description: 'Game root.' },
+            plan: { type: 'boolean', required: false, description: 'Print the plan without writing (the default).' },
+            apply: { type: 'boolean', required: false, description: 'Write the planned changes.' },
+            only: { type: 'string', required: false, description: 'Comma-separated step IDs.' },
+            json: { type: 'boolean', required: false, description: 'Print JSON.' },
+          },
+          run: (ctx) => {
+            const apply = ctx.values.apply === true;
+            if (apply && ctx.values.plan === true) {
+              throw new Error('Choose --plan or --apply, not both.');
+            }
+            // An empty --only names no step, which is refused: it is not "every step".
+            // The parser drops an empty value, so whether the flag was given is read apart.
+            const only = ctx.explicit.only === true
+              ? (typeof ctx.values.only === 'string' ? ctx.values.only : '')
+              : undefined;
+            const plan = planNativeShellMigration({
+              gameRoot: path.resolve(readOptionalString(ctx.values.game) ?? '.'),
+              ...(only === undefined ? {} : {
+                only: only.split(',').map((id) => id.trim()).filter((id) => id !== ''),
+              }),
+            });
+            const written = apply ? applyNativeShellMigration(plan) : [];
+            if (ctx.values.json === true) {
+              console.info(JSON.stringify({ ...plan, applied: apply }, null, 2));
+              return;
+            }
+            for (const line of formatNativeShellMigrationPlan(plan)) {
+              console.info(line);
+            }
+            console.info('');
+            if (plan.changes.length === 0) {
+              console.info('Nothing to write.');
+            } else if (apply) {
+              console.info(
+                `Wrote ${String(written.length)} file(s). Review them in version control, then rebuild the native targets.`,
+              );
+            } else {
+              console.info(
+                `Nothing was written. Rerun with --apply to write ${String(plan.changes.length)} file(s).`,
+              );
+            }
+          },
+        }),
+      },
+      run: () => {
+        console.info('Use "mpgd target shell doctor" or "mpgd target shell migrate [--apply]".');
+      },
+    }),
   },
   run: () => {
     console.info(
-      'Use "mpgd target init <target>", "mpgd target build <target>", "mpgd target smoke <target>", "mpgd target generate-package <target>", "mpgd target preflight <target>", or "mpgd target accept-package <target> --packages <paths>".',
+      'Use "mpgd target init <target>", "mpgd target build <target>", "mpgd target smoke <target>", "mpgd target generate-package <target>", "mpgd target preflight <target>", "mpgd target accept-package <target> --packages <paths>", or "mpgd target shell doctor".',
     );
   },
 });

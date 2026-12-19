@@ -486,7 +486,11 @@ function readAndroidActivityElements(
 }
 
 function maskXmlComments(xml: string): string {
-  return xml.replace(/<!--[\s\S]*?-->/gu, (comment) => comment.replace(/[^\n]/gu, ' '));
+  // One space per UTF-16 code unit, so offsets in the result hold in the
+  // original even past a character outside the Basic Multilingual Plane.
+  return xml.replace(/<!--[\s\S]*?-->/gu, (comment) =>
+    comment.replace(/[^\n]/gu, (character) => ' '.repeat(character.length)),
+  );
 }
 
 function xmlAttribute(name: string): RegExp {
