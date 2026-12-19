@@ -1,0 +1,176 @@
+# Usage statistics choice
+
+Some host analytics waits for the game before it collects: Google Analytics for
+Firebase in the Capacitor shells collects nothing until the game calls
+`gateway.analytics.setCollectionEnabled(true)`
+([platform analytics](PLATFORM_ANALYTICS.md#android-and-ios)). A game that asks
+the player first, or lets them turn statistics off in its settings, needs the
+same parts around that call. `@mpgd/platform/usage-statistics` provides them:
+
+- it keeps the player's choice on the device;
+- it applies the choice to every analytics sink that waits for the game, at
+  every start and on every change;
+- it keeps every build except the production build out of the production
+  analytics;
+- it reports the choice apart from what the host SDK confirmed.
+
+The helper is optional. A game that does not use it, or calls
+`setCollectionEnabled` itself, works as before. Nothing in it switches the
+game's first-party analytics (`@mpgd/analytics`, game-services).
+
+## What the kit does and what the game decides
+
+| The helper | The game |
+| --- | --- |
+| Keeps `granted`, `denied` or no choice yet on the device | Whether to ask, when, and in which words |
+| Switches every sink that has `setCollectionEnabled` | Which devices may collect at all, for example by audience or region (`eligible`) |
+| Keeps every build except `production` off (`mode`) | What applies before the player chose (`defaultChoice`) |
+| Reports the choice, what was requested, and whether the SDK took it | The settings row and the logs it forwards |
+| Sends logs only while collection is allowed in this build | The privacy policy and the store privacy answers |
+
+The kit makes no audience, regional or legal decision. Those rules differ by
+game and by store, and the game passes their outcome in.
+
+## Use
+
+Create one handle at start, after the platform gateway:
+
+```ts
+import {
+  createUsageStatistics,
+  createUsageStatisticsChoiceStore,
+} from '@mpgd/platform/usage-statistics';
+
+const usage = createUsageStatistics({
+  sinks: [gateway.analytics],
+  store: createUsageStatisticsChoiceStore({ key: 'mygame.usageStatistics' }),
+  mode: import.meta.env.MODE,
+  // Optional: the outcome of the game's own rules. Defaults to true.
+  eligible: true,
+  // Optional: what applies before the player chose. Defaults to 'denied'.
+  defaultChoice: 'denied',
+});
+
+// The game's own question, only where a choice changes anything.
+if (usage.gate === 'open' && usage.switchable && usage.choice() === undefined) {
+  showUsageStatisticsQuestion();
+}
+
+// The player's answer, from the question or the settings screen.
+await usage.setChoice(agreed ? 'granted' : 'denied');
+
+// Host logs go through the handle, so a staging build sends none.
+void usage.log({ logName: 'mygame_stage_clear', logType: 'event', params: { stage: 3 } });
+```
+
+Every method resolves and never throws into game code. `choice()` and
+`requested()` answer at once, so a settings screen can draw from them. Create
+only one handle per sink: two handles would undo each other's choices.
+
+## The gate
+
+`gate` says whether this build and device may collect:
+
+| `gate` | When | Effect |
+| --- | --- | --- |
+| `open` | `mode` is `production` and `eligible` is not `false` | The choice decides. |
+| `non-production` | `mode` is anything else | Collection stays off. |
+| `ineligible` | `eligible: false` | Collection stays off. |
+
+Pass the build's mode, `import.meta.env.MODE`. Only the exact text
+`production` opens the gate, as game-services decides its authority mode: a
+staging build, a development server and a mode such as `prod` keep collection
+off. Do not pass `import.meta.env.PROD` instead. Vite derives it from
+`NODE_ENV`, which is a different setting from the mode: `vite build --mode
+development` still builds with `NODE_ENV` set to `production`
+([Vite: env variables and modes](https://vite.dev/guide/env-and-mode)).
+
+Behind a closed gate the helper turns every switchable sink off at start, in
+case an earlier production launch on the same device left it on, and `log`
+sends nothing, also to a host that decides collection itself. The player's
+choice is still kept, so a staging build can try out the question.
+
+## The choice
+
+`createUsageStatisticsChoiceStore({ key })` keeps the choice as the text
+`granted` or `denied` in `localStorage`. Use one key per game: games served
+from one web origin share its storage. Pass `storage` for another Web Storage
+object, or implement `UsageStatisticsChoiceStore` for any other place.
+
+The choice stays on the device. The helper does not send it to a game service,
+and it is not part of an account.
+
+| Stored | `choice()` | Collection behind an open gate |
+| --- | --- | --- |
+| `granted` | `granted` | On |
+| `denied` | `denied` | Off; the sink deletes what it kept on the device |
+| Nothing | `undefined` | As `defaultChoice` says: off by default |
+| Unreadable: no storage, a storage error, or unknown text | `undefined` | Off for this launch, whatever `defaultChoice` says |
+
+`defaultChoice: 'granted'` collects from the first launch until the player
+turns it off. Use it only where the game's own rules need no consent first.
+When the store cannot be read, the lost choice may have been a refusal, so
+collection stays off for that launch. A choice the store cannot keep holds for
+the current launch only.
+
+## Status
+
+`getStatus()` keeps the player's choice apart from what reached the SDK:
+
+| Field | Meaning |
+| --- | --- |
+| `gate` | As above. |
+| `choice` | The player's choice, or `undefined`. |
+| `requested` | What the helper asked of the switchable sinks: `true` only behind an open gate with `granted` chosen or as the default. |
+| `confirmed` | Every switchable sink reports `collectionEnabled` equal to `requested` and has not reported `collectionConfirmed: false`. |
+| `switchable` | Whether any sink waits for the game's choice. |
+| `sinks` | Each sink's own `PlatformAnalyticsStatus`, or `undefined` where it could not be read. |
+
+`confirmed` is `false` while a choice is on its way to the SDK, after the SDK
+did not take it, and when no sink can be switched. A sink that did not take a
+choice tries again with the next log and at the next start (`collectionConfirmed`
+in [platform analytics](PLATFORM_ANALYTICS.md#api)). A settings screen that
+shows "on" can read both fields, and say that the change is still pending when
+`confirmed` is `false`.
+
+## Hosts
+
+| Host | `switchable` | What the helper does |
+| --- | --- | --- |
+| Firebase in the Capacitor shells | `true` | Switches collection; `denied` deletes Firebase's data on the device |
+| Apps in Toss | `false` | Never switches it: the host decides collection itself. Logs pass while the gate is open |
+| Targets without host analytics | `false` | Nothing to ask or switch |
+
+The Capacitor gateway keeps its own copy of the last choice
+(`mpgd.analytics.collectionEnabled`) and applies it when the gateway starts,
+before the game's code runs. The helper's stored choice decides when the two
+differ, for example after one of them was cleared. At start the helper asks
+each switchable sink for its status and switches only a sink that reports a
+different `collectionEnabled`, so a launch with an unchanged choice makes no
+native call.
+
+The native project still has to set Firebase's own default to off, so that
+nothing is collected before the gateway starts. The CLI writes that default
+into a shell it generates, and `mpgd target shell doctor` reports a shell
+without it ([platform analytics](PLATFORM_ANALYTICS.md#android-and-ios),
+[native shell doctor](NATIVE_SHELL_DOCTOR.md)).
+
+## Moving from direct calls
+
+A game that already calls `setCollectionEnabled` and keeps its own record of
+the player's answer must carry that answer over. Otherwise the helper finds no
+choice, applies `defaultChoice`, and turns collection off for players who had
+agreed. Either write the old answer into the new key once before creating the
+handle, or pass a `UsageStatisticsChoiceStore` that reads the old record.
+
+## Not covered
+
+- The question, its wording and where it appears.
+- Audience, regional and legal decisions; the game passes their outcome as
+  `eligible` or `defaultChoice`.
+- Crash reporting, which has its own switch
+  (`gateway.crashReporter.setCollectionEnabled`, see
+  [crash reporting](CRASH_REPORTING.md)).
+- What a game may send: see
+  [what a log may carry](PLATFORM_ANALYTICS.md#what-a-log-may-carry) and the
+  [store privacy disclosures](STORE_PRIVACY_DISCLOSURES.md).

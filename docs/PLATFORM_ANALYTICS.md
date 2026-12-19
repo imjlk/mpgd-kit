@@ -57,6 +57,12 @@ after the SDK refused it, and logs are dropped until it is `true`. A settings
 screen that shows "on" should read both; a refusal that is not confirmed means
 the SDK may still be doing what it did before.
 
+The optional [usage statistics choice](USAGE_STATISTICS.md) helper
+(`@mpgd/platform/usage-statistics`) keeps the player's choice on the device,
+applies it to the sinks at every start, keeps builds other than the production
+build off, and reports the choice apart from what the SDK confirmed. How and
+when to ask stays with the game.
+
 ## What a log may carry
 
 `readPlatformAnalyticsLog` checks every log, in the game's gateway and again in
@@ -155,6 +161,10 @@ await gateway.analytics?.setCollectionEnabled?.(true);
 // The player withdrew: stops collection and deletes Firebase's data on the device.
 await gateway.analytics?.setCollectionEnabled?.(false);
 ```
+
+A game that asks the player can let the
+[usage statistics choice](USAGE_STATISTICS.md) helper keep the answer and make
+these calls.
 
 The choice is kept in the WebView's `localStorage`
 (`mpgd.analytics.collectionEnabled`; pass `analytics: { collectionPreference }`
