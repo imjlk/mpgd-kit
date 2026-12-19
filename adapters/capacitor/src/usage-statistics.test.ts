@@ -9,6 +9,7 @@ import {
 import {
   createCapacitorAnalyticsSink,
   type AnalyticsCollectionPreferenceStore,
+  type CapacitorAnalyticsOptions,
   type CapacitorFirebaseAnalyticsPlugin,
 } from './analytics.js';
 import { createCapacitorPlatformGateway } from './index.js';
@@ -124,17 +125,32 @@ describe('usage statistics over the Capacitor Firebase sink', () => {
     expect(await usage.log(log)).toBe(false);
   });
 
-  it('has nothing to switch on a gateway without the plugin', async () => {
-    const gateway = createCapacitorPlatformGateway({
-      target: 'android',
-      appVersion: '1.2.3',
-      buildId: 'build-1',
-      bridge: { request: async () => ({ ok: true as const, data: {} }) } as never,
-      crashReporting: false,
-      analytics: false,
-    });
-    const usage = createUsageStatistics({ sinks: [gateway.analytics], store: memoryStore(), mode: 'production' });
-    expect(usage.switchable).toBe(false);
-    expect(await usage.getStatus()).toMatchObject({ switchable: false, confirmed: false });
+  it('has nothing to switch on a gateway without the plugin or with analytics turned off', async () => {
+    const plugin = createPlugin();
+    const gateway = (analytics: CapacitorAnalyticsOptions | false) =>
+      createCapacitorPlatformGateway({
+        target: 'android',
+        appVersion: '1.2.3',
+        buildId: 'build-1',
+        bridge: { request: async () => ({ ok: true as const, data: {} }) } as never,
+        crashReporting: false,
+        analytics,
+      });
+    for (const analytics of [{ isPluginAvailable: () => false, plugin }, false] as const) {
+      const usage = createUsageStatistics({
+        sinks: [gateway(analytics).analytics],
+        store: memoryStore('granted'),
+        mode: 'production',
+      });
+      expect(usage.switchable, String(analytics)).toBe(false);
+      await usage.setChoice('granted');
+      expect(await usage.getStatus()).toMatchObject({
+        switchable: false,
+        confirmed: false,
+        sinks: [{ provider: 'none', state: 'unsupported' }],
+      });
+      expect(await usage.log(log)).toBe(false);
+    }
+    expect(plugin.setEnabled).not.toHaveBeenCalled();
   });
 });
