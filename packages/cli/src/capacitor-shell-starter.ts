@@ -1,18 +1,20 @@
 import {
   chmodSync,
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
+  rmdirSync,
   statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DOMParser, type Document, type Element } from '@xmldom/xmldom';
@@ -944,34 +946,75 @@ export function applyCapacitorShellStarter(
   );
 }
 
+/** A file `installGameFiles` writes. */
+export interface GameFileWrite {
+  readonly path: string;
+  readonly content: string;
+  /**
+   * The SHA-256 (hex) of the file the write replaces, or `null` when no
+   * file may be there. Checked again as each file is moved into place, so a
+   * file saved after it was read is kept and nothing is written. Omitted:
+   * not checked.
+   */
+  readonly expectedDigest?: string | null;
+}
+
+/** The SHA-256 (hex) `GameFileWrite.expectedDigest` compares. */
+export function gameFileDigest(content: Buffer): string {
+  return createHash('sha256').update(content).digest('hex');
+}
+
 /**
  * Writes game-relative files as one step. Each is written beside its
  * destination first and moved into place; when a move fails, the files
- * already moved are put back as they were.
+ * already moved are put back as they were, and directories this call
+ * created are removed again while they are empty.
  */
 export function installGameFiles(
   gameRoot: string,
-  files: readonly { readonly path: string; readonly content: string }[],
+  files: readonly GameFileWrite[],
   installStagedFile: (temporary: string, destination: string) => void = renameSync,
 ): void {
-  const staged = files.map((file) => {
-    const destination = safeDestination(gameRoot, file.path);
-    mkdirSync(path.dirname(destination), { recursive: true });
-    assertNotSymlink(destination);
-    const previous = existsSync(destination) ? lstatSync(destination) : undefined;
-    if (previous !== undefined && !previous.isFile()) {
-      throw new Error(`Managed shell destination must be a file: ${destination}`);
-    }
-    const temporary = `${destination}.mpgd-${randomUUID()}.tmp`;
-    return {
-      destination,
-      temporary,
-      previousMode: previous === undefined ? undefined : previous.mode & 0o7777,
-      content: file.content,
-    };
-  });
+  const changed = (relative: string): Error =>
+    new Error(`${relative} changed since it was read, so nothing was written.`);
+  const createdDirectories: string[] = [];
+  const staged: {
+    readonly path: string;
+    readonly destination: string;
+    readonly temporary: string;
+    readonly previousMode: number | undefined;
+    readonly content: string;
+    readonly expectedDigest: string | null | undefined;
+  }[] = [];
   const installed: { destination: string; backup?: string }[] = [];
+  let failed = false;
   try {
+    for (const file of files) {
+      const destination = safeDestination(gameRoot, file.path);
+      const created = mkdirSync(path.dirname(destination), { recursive: true });
+      if (created !== undefined) {
+        createdDirectories.push(created);
+      }
+      assertNotSymlink(destination);
+      const previous = existsSync(destination) ? lstatSync(destination) : undefined;
+      if (previous !== undefined && !previous.isFile()) {
+        throw new Error(`Managed shell destination must be a file: ${destination}`);
+      }
+      if (
+        (file.expectedDigest === null && previous !== undefined)
+        || (typeof file.expectedDigest === 'string' && previous === undefined)
+      ) {
+        throw changed(file.path);
+      }
+      staged.push({
+        path: file.path,
+        destination,
+        temporary: `${destination}.mpgd-${randomUUID()}.tmp`,
+        previousMode: previous === undefined ? undefined : previous.mode & 0o7777,
+        content: file.content,
+        expectedDigest: file.expectedDigest,
+      });
+    }
     for (const file of staged) {
       writeFileSync(file.temporary, file.content, {
         flag: 'wx',
@@ -982,15 +1025,34 @@ export function installGameFiles(
       }
     }
     for (const file of staged) {
-      const entry: { destination: string; backup?: string } = { destination: file.destination };
       if (file.previousMode !== undefined) {
-        entry.backup = `${file.destination}.mpgd-${randomUUID()}.backup`;
-        renameSync(file.destination, entry.backup);
+        const backup = `${file.destination}.mpgd-${randomUUID()}.backup`;
+        renameSync(file.destination, backup);
+        installed.push({ destination: file.destination, backup });
+        // What was moved aside is what is replaced: compare that, not an earlier read.
+        if (
+          typeof file.expectedDigest === 'string'
+          && gameFileDigest(readFileSync(backup)) !== file.expectedDigest
+        ) {
+          throw changed(file.path);
+        }
+        installStagedFile(file.temporary, file.destination);
+      } else if (file.expectedDigest === null) {
+        // A link fails where a file has appeared since, which a move would replace.
+        try {
+          linkSync(file.temporary, file.destination);
+        } catch (error) {
+          throw (error as NodeJS.ErrnoException).code === 'EEXIST' ? changed(file.path) : error;
+        }
+        installed.push({ destination: file.destination });
+        unlinkSync(file.temporary);
+      } else {
+        installed.push({ destination: file.destination });
+        installStagedFile(file.temporary, file.destination);
       }
-      installed.push(entry);
-      installStagedFile(file.temporary, file.destination);
     }
   } catch (error) {
+    failed = true;
     const rollbackErrors: unknown[] = [];
     for (const entry of installed.reverse()) {
       try {
@@ -1014,11 +1076,32 @@ export function installGameFiles(
         unlinkSync(file.temporary);
       }
     }
+    if (failed) {
+      for (const directory of createdDirectories.reverse()) {
+        removeEmptyDirectories(directory);
+      }
+    }
   }
   for (const entry of installed) {
     if (entry.backup !== undefined) {
       unlinkSync(entry.backup);
     }
+  }
+}
+
+/** Removes `directory` and the directories under it, bottom up, while they hold nothing. */
+function removeEmptyDirectories(directory: string): void {
+  try {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        removeEmptyDirectories(path.join(directory, entry.name));
+      }
+    }
+    if (readdirSync(directory).length === 0) {
+      rmdirSync(directory);
+    }
+  } catch {
+    // A directory that cannot be read or removed stays; the failure reported is the write's.
   }
 }
 
@@ -1207,6 +1290,16 @@ export interface NativeProjectStep {
   readonly deferred?: true;
   readonly applies: (features: NativeProjectFeatures) => boolean;
   /**
+   * Shell-relative files and directories the step reads. Without one of them
+   * it does nothing, which is not the same as finding its edit in place.
+   */
+  readonly reads: readonly string[];
+  /**
+   * The step edits `ios/App/App/Info.plist`, the plist a generated project's
+   * Release configuration names. Another project's may name another one.
+   */
+  readonly editsInfoPlist?: true;
+  /**
    * Edits the shell under `gameRoot`. A layout the step cannot edit is
    * passed to `warn` as the manual step, or thrown.
    */
@@ -1221,7 +1314,8 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     summary: 'Android backups off: android:allowBackup="false" and backup rules that exclude every data domain.',
     when: 'generated',
     applies: () => true,
-    run: (gameRoot) => materializeAndroidBackupPolicy(gameRoot),
+    reads: ['android/app/src/main/AndroidManifest.xml'],
+    run: (gameRoot, warn) => materializeAndroidBackupPolicy(gameRoot, warn),
   },
   {
     id: 'android-inexact-alarms',
@@ -1229,6 +1323,7 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     summary: 'SCHEDULE_EXACT_ALARM removed from the merged manifest: reminders are inexact.',
     when: 'generated',
     applies: (features) => features.notifications,
+    reads: ['android/app/src/main/AndroidManifest.xml'],
     run: (gameRoot) => materializeAndroidInexactAlarms(gameRoot),
   },
   {
@@ -1237,6 +1332,7 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     summary: 'The messaging service that shows advertising pushes with their opt-out action.',
     when: 'generated',
     applies: (features) => features.notifications,
+    reads: ['android/app/src/main/AndroidManifest.xml'],
     run: (gameRoot) => materializeAndroidAdvertisingRenderer(gameRoot),
   },
   {
@@ -1246,6 +1342,7 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
       + 'permission as mpgd.game.json sets it.',
     when: 'generated',
     applies: () => true,
+    reads: ['android/app/src/main/AndroidManifest.xml'],
     run: (gameRoot) => materializeAndroidStorePolicy(gameRoot),
   },
   {
@@ -1254,6 +1351,7 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     summary: "R8 keep rules for WorkManager's constructors, which a minified release with AdMob needs.",
     when: 'generated',
     applies: () => true,
+    reads: ['android/app'],
     run: (gameRoot) => materializeAndroidKeepRules(gameRoot),
   },
   {
@@ -1262,6 +1360,7 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     summary: 'The Crashlytics Gradle plugin in the root and app build scripts.',
     when: 'generated',
     applies: (features) => features.crashReporting,
+    reads: ['android/build.gradle', 'android/app/build.gradle'],
     run: (gameRoot) => materializeAndroidCrashlytics(path.join(gameRoot, shellPath)),
   },
   {
@@ -1270,6 +1369,8 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     summary: 'Store-facing Info.plist keys, orientation, device family, and the app privacy manifest.',
     when: 'generated',
     applies: () => true,
+    reads: ['ios/App/App/Info.plist', 'ios/App/App.xcodeproj/project.pbxproj'],
+    editsInfoPlist: true,
     run: (gameRoot, warn) => materializeIosStorePolicy(gameRoot, warn),
   },
   {
@@ -1278,6 +1379,7 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     summary: 'The push entitlement and the AppDelegate and SceneDelegate forwarding.',
     when: 'generated',
     applies: (features) => features.notifications,
+    reads: ['ios/App/App.xcodeproj/project.pbxproj'],
     run: (gameRoot, warn) => materializeIosPushWiring(gameRoot, warn),
   },
   {
@@ -1286,6 +1388,7 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     summary: 'The shared App scheme the archive build names.',
     when: 'added',
     applies: () => true,
+    reads: ['ios/App/App.xcodeproj/project.pbxproj'],
     run: (gameRoot) => materializeIosArchiveScheme(gameRoot),
   },
   {
@@ -1295,6 +1398,7 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     when: 'generated',
     deferred: true,
     applies: (features) => features.analytics,
+    reads: ['android/app/src/main/AndroidManifest.xml'],
     run: (gameRoot) => materializeNativeAnalyticsCollectionOff(path.join(gameRoot, shellPath), 'android'),
   },
   {
@@ -1304,6 +1408,8 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     when: 'generated',
     deferred: true,
     applies: (features) => features.analytics,
+    reads: ['ios/App/App/Info.plist'],
+    editsInfoPlist: true,
     run: (gameRoot) => materializeNativeAnalyticsCollectionOff(path.join(gameRoot, shellPath), 'ios'),
   },
 ] satisfies NativeProjectStep[]);
@@ -1450,7 +1556,10 @@ export const androidManifestBackupAttributes: readonly (readonly [string, string
  * SharedPreferences save store into Google backups; only a project created by
  * this run is touched, never an existing game-owned shell.
  */
-function materializeAndroidBackupPolicy(gameRoot: string): void {
+function materializeAndroidBackupPolicy(
+  gameRoot: string,
+  warn: (message: string) => void = (message) => console.warn(message),
+): void {
   const manifestFile = safeDestination(
     gameRoot,
     `${shellPath}/android/app/src/main/AndroidManifest.xml`,
@@ -1458,15 +1567,26 @@ function materializeAndroidBackupPolicy(gameRoot: string): void {
   if (!existsSync(manifestFile) || !lstatSync(manifestFile).isFile()) {
     return;
   }
-  const resources: readonly (readonly [string, string])[] = [
-    ['backup_rules.xml', androidBackupRulesXml],
-    ['data_extraction_rules.xml', androidDataExtractionRulesXml],
+  const resources: readonly (readonly [string, string, readonly string[]])[] = [
+    ['backup_rules.xml', androidBackupRulesXml, ['full-backup-content']],
+    [
+      'data_extraction_rules.xml',
+      androidDataExtractionRulesXml,
+      ['cloud-backup', 'device-transfer'],
+    ],
   ];
-  for (const [name, content] of resources) {
+  for (const [name, content, sections] of resources) {
     const resource = safeDestination(gameRoot, `${shellPath}/android/app/src/main/res/xml/${name}`);
     if (!existsSync(resource)) {
       mkdirSync(path.dirname(resource), { recursive: true });
       writeFileSync(resource, content);
+    } else if (!androidBackupRulesExcludeEverything(readFileSync(resource, 'utf8'), sections)) {
+      // The game's own rules are kept; the manifest is pointed at them all the same.
+      warn(
+        `[mpgd] The generated Android project already has res/xml/${name}, which is kept as it is. `
+          + `It does not exclude every data domain (${androidBackupDomains.join(', ')}) in ${
+            sections.map((section) => `<${section}>`).join(' and ')}; add the missing excludes yourself.`,
+      );
     }
   }
   const source = readFileSync(manifestFile, 'utf8');
@@ -1474,6 +1594,21 @@ function materializeAndroidBackupPolicy(gameRoot: string): void {
   if (hardened !== source) {
     writeFileSync(manifestFile, hardened);
   }
+}
+
+/**
+ * Whether backup rules exclude every data domain, whole, inside each named
+ * section. Read loosely: an exclude written another way is not counted.
+ */
+function androidBackupRulesExcludeEverything(xml: string, sections: readonly string[]): boolean {
+  const withoutComments = xml.replace(/<!--[\s\S]*?-->/gu, '');
+  return sections.every((section) => {
+    const body = new RegExp(`<${section}\\b[^>]*>([\\s\\S]*?)</${section}>`, 'u').exec(withoutComments)?.[1];
+    return body !== undefined && androidBackupDomains.every((domain) =>
+      [...body.matchAll(/<exclude\b([^>]*)\/?>/gu)].some(([, attributes = '']) =>
+        new RegExp(`\\bdomain\\s*=\\s*["']${domain}["']`, 'u').test(attributes)
+        && /\bpath\s*=\s*["']\.["']/u.test(attributes)));
+  });
 }
 
 function xmlAttributePattern(name: string): RegExp {

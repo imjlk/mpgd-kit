@@ -19,13 +19,16 @@ import path from 'node:path';
 import { shellUsesFirebaseAnalytics } from './analytics-starter.js';
 import {
   capacitorShellPath,
+  gameFileDigest,
   installGameFiles,
   nativeProjectSteps,
   planCapacitorShellStarter,
   safeGameDestination,
   type NativeProjectFeatures,
+  type NativeProjectStep,
 } from './capacitor-shell-starter.js';
 import { shellUsesCrashlytics } from './crash-reporting-starter.js';
+import { readIosReleaseInfoPlist } from './native-shell-identity.js';
 import { shellUsesFirebaseMessaging } from './native-shell-store-policy.js';
 import { inspectNativeStorePolicy } from './native-store-policy-inspection.js';
 import { readShellReleaseAgeExclusions } from './shell-release-age.js';
@@ -48,6 +51,11 @@ export interface NativeShellFileChange {
   readonly path: string;
   /** The file as the game has it; `undefined` for a file the migration adds. */
   readonly before: string | undefined;
+  /**
+   * The SHA-256 (hex) of the file's bytes when the plan was made; absent for
+   * a file the migration adds. `--apply` compares it, not the decoded text.
+   */
+  readonly beforeDigest?: string;
   readonly after: string;
 }
 
@@ -191,14 +199,21 @@ export function applyNativeShellMigration(
 ): readonly string[] {
   for (const change of plan.changes) {
     const destination = safeGameDestination(plan.gameRoot, change.path);
-    if (readRegularFile(destination, change.path) !== change.before) {
+    const bytes = readRegularBytes(destination, change.path);
+    if ((bytes === undefined ? undefined : gameFileDigest(bytes)) !== change.beforeDigest) {
       throw new Error(`${change.path} changed since the migration was planned; plan it again.`);
     }
   }
   // Written as the initializer writes its own files: all of them, or none.
+  // Each file is compared again as it is replaced, and a file the plan adds
+  // is not written over one that has appeared since.
   installGameFiles(
     plan.gameRoot,
-    plan.changes.map((change) => ({ path: change.path, content: change.after })),
+    plan.changes.map((change) => ({
+      path: change.path,
+      content: change.after,
+      expectedDigest: change.beforeDigest ?? null,
+    })),
     installStagedFile,
   );
   return plan.changes.map((change) => change.path);
@@ -223,27 +238,19 @@ export function inspectNativeShell(input: {
     input.templateRoot,
   );
   const initializer = initializerOf(shell.gameRoot);
-  let storeReleaseFailure: string | undefined;
-  const { migration, storeRelease, settledNotes } = withStage(shell, (stage) => {
-    let found: readonly StoreReleaseIssue[] = [];
-    let copied = new Set<string>();
-    try {
-      found = readStoreRelease(shell.gameRoot, shell);
-      copied = new Set(readStoreRelease(stage.root, shell).map((issue) => storeReleaseKey(issue)));
-    } catch (error) {
-      storeReleaseFailure = messageOf(error);
-    }
+  const { migration, storeRelease, storeReleaseFailures, settledNotes } = withStage(shell, (stage) => {
+    // Each platform is read on its own: one that cannot be read does not
+    // hide what the other reports.
+    const found = readStoreRelease(shell.gameRoot, shell);
+    const copied = readStoreRelease(stage.root, shell);
     const copiedPlan = initializerOf(stage.root);
     const plan = migrateStage(shell, stage, undefined);
     // The same checks on the migrated copy tell which of them the migration
     // settles. One the copy never showed (it depends on a file that is not
     // copied) is not counted as settled.
-    let migrated = new Set<string>();
-    try {
-      migrated = new Set(readStoreRelease(stage.root, shell).map((issue) => storeReleaseKey(issue)));
-    } catch {
-      migrated = copied;
-    }
+    const migrated = readStoreRelease(stage.root, shell);
+    const copiedKeys = new Set(copied.issues.map((issue) => storeReleaseKey(issue)));
+    const migratedKeys = new Set(migrated.issues.map((issue) => storeReleaseKey(issue)));
     const migratedPlan = initializerOf(stage.root);
     const migratedNotes = new Set(initializerNotes(migratedPlan));
     // A copy the initializer refuses only after the migration tells nothing
@@ -251,10 +258,13 @@ export function inspectNativeShell(input: {
     const comparable = migratedPlan.refusal === undefined || migratedPlan.refusal === copiedPlan.refusal;
     return {
       migration: plan,
-      storeRelease: found.map((issue) => ({
+      storeRelease: found.issues.map((issue) => ({
         ...issue,
-        settled: copied.has(storeReleaseKey(issue)) && !migrated.has(storeReleaseKey(issue)),
+        settled: copiedKeys.has(storeReleaseKey(issue))
+          && !migratedKeys.has(storeReleaseKey(issue))
+          && !migrated.failures.has(issue.platform),
       })),
+      storeReleaseFailures: found.failures,
       settledNotes: new Set(
         comparable ? initializerNotes(copiedPlan).filter((note) => !migratedNotes.has(note)) : [],
       ),
@@ -329,11 +339,12 @@ export function inspectNativeShell(input: {
     }
   }
 
-  if (storeReleaseFailure !== undefined) {
+  for (const [platform, failure] of storeReleaseFailures) {
     findings.push({
       source: 'store-release',
       level: 'error',
-      message: `The store release checks could not read the shell: ${storeReleaseFailure}`,
+      platform,
+      message: `The store release checks could not read the ${platformName(platform)} project: ${failure}`,
       fix: 'manual',
     });
   }
@@ -348,7 +359,15 @@ export function inspectNativeShell(input: {
   }
 
   const releaseAge = readShellReleaseAgeExclusions(shell.gameRoot);
-  if (releaseAge.unread) {
+  if (releaseAge.readFailure !== undefined) {
+    findings.push({
+      source: 'install',
+      level: 'warning',
+      message: `${releaseAge.workspaceFile ?? 'pnpm-workspace.yaml'} could not be read (${releaseAge.readFailure}), `
+        + "so the shell's own install gets none of its minimumReleaseAgeExclude entries.",
+      fix: 'manual',
+    });
+  } else if (releaseAge.unread) {
     findings.push({
       source: 'install',
       level: 'warning',
@@ -415,7 +434,7 @@ export function formatNativeShellDoctorReport(report: NativeShellDoctorReport): 
       lines.push(
         `  ${finding.level}${finding.platform === undefined ? '' : ` [${finding.platform}]`}: ${
           finding.message}`,
-        `    fix: ${fixLine(finding)}`,
+        `    fix: ${fixLine(finding, report)}`,
       );
     }
   }
@@ -450,14 +469,21 @@ export function formatNativeShellMigrationPlan(plan: NativeShellMigrationPlan): 
     );
   }
   for (const change of plan.changes) {
-    lines.push('', ...unifiedDiff(change));
+    lines.push('');
+    for (const line of unifiedDiff(change)) {
+      lines.push(line);
+    }
   }
   return lines;
 }
 
-function fixLine(finding: NativeShellDoctorFinding): string {
+function fixLine(finding: NativeShellDoctorFinding, report: NativeShellDoctorReport): string {
   if (finding.fix === 'init') {
-    return 'rerun mpgd target init capacitor (--dry-run prints the plan)';
+    // The initializer asks for the identity again; the shell records it.
+    return `rerun mpgd target init capacitor --game ${report.gameRoot} --app-id ${report.shell.appId} `
+      + `--display-name ${JSON.stringify(report.shell.displayName)}${
+        report.shell.providers.length === 0 ? '' : ` --providers ${report.shell.providers.join(',')}`
+      } (add --dry-run to see its plan first)`;
   }
   if (finding.fix === 'migrate') {
     return 'mpgd target shell migrate --apply (without --apply it prints the diff)';
@@ -490,6 +516,18 @@ function migrateStage(
       || !step.applies(shell.features)
       || (only !== undefined && !only.includes(step.id))
     ) {
+      continue;
+    }
+    const blocker = stepBlocker(step, stage);
+    if (blocker !== undefined) {
+      steps.push({
+        id: step.id,
+        platform: step.platform,
+        summary: step.summary,
+        state: 'manual',
+        files: [],
+        notes: [blocker],
+      });
       continue;
     }
     const notes: string[] = [];
@@ -572,11 +610,56 @@ function migrateStage(
       changes.push({
         path: file,
         before: before?.toString('utf8'),
+        ...(before === undefined ? {} : { beforeDigest: gameFileDigest(before) }),
         after: content.toString('utf8'),
       });
     }
   }
   return { gameRoot: shell.gameRoot, platforms: shell.platforms, steps, changes };
+}
+
+/**
+ * Why a step is not run on the copy, when it is not: a file it reads is
+ * missing or not read, or it edits a plist the Release configuration does
+ * not use. A step without its input does nothing, which is not "in place".
+ */
+function stepBlocker(step: NativeProjectStep, stage: Stage): string | undefined {
+  const within = (paths: ReadonlySet<string>, relative: string): string | undefined =>
+    [...paths].find((entry) => relative === entry || relative.startsWith(`${entry}/`));
+  for (const read of step.reads) {
+    const relative = `${capacitorShellPath}/${read}`;
+    const linked = within(stage.linkedDirectories, relative);
+    if (linked !== undefined) {
+      return `${linked} is a symbolic link to a directory, which the migration does not read, so this step `
+        + 'could not be checked.';
+    }
+    const unreadable = within(stage.unreadable, relative);
+    if (unreadable !== undefined) {
+      return `${unreadable} is not a regular file or directory in the game, so this step was not run.`;
+    }
+    if (lstatIfPresent(path.join(stage.root, relative)) === undefined) {
+      return `${relative} is missing, so this step was not run.`;
+    }
+  }
+  if (step.editsInfoPlist === true) {
+    const project = path.join(
+      stage.root,
+      capacitorShellPath,
+      'ios/App/App.xcodeproj/project.pbxproj',
+    );
+    let releasePlist: string;
+    try {
+      releasePlist = path.posix.normalize(readIosReleaseInfoPlist(readFileSync(project, 'utf8')));
+    } catch (error) {
+      return `The plist of the Release configuration could not be read (${messageOf(error)}), so this step, `
+        + `which edits ${capacitorShellPath}/ios/App/App/Info.plist, was not run.`;
+    }
+    if (releasePlist !== 'App/Info.plist') {
+      return `The Release configuration reads ${capacitorShellPath}/ios/App/${releasePlist}, and this step edits `
+        + `${capacitorShellPath}/ios/App/App/Info.plist; make its edit in the Release plist yourself.`;
+    }
+  }
+  return undefined;
 }
 
 /** Why a step may not write `file`, when it may not. */
@@ -648,20 +731,38 @@ function storeReleaseKey(issue: StoreReleaseIssue): string {
 }
 
 /** What a production build of each native project the shell has would report. */
-function readStoreRelease(gameRoot: string, shell: ShellRecord): readonly StoreReleaseIssue[] {
-  const targets = readJsonObject(
-    path.join(gameRoot, 'mpgd.targets.json'),
-    'mpgd.targets.json',
-  ).targets;
-  return shell.platforms.flatMap((platform) => {
+interface StoreReleaseReading {
+  readonly issues: readonly StoreReleaseIssue[];
+  /** Why a platform's checks could not run. */
+  readonly failures: ReadonlyMap<NativeShellPlatform, string>;
+}
+
+function readStoreRelease(gameRoot: string, shell: ShellRecord): StoreReleaseReading {
+  const issues: StoreReleaseIssue[] = [];
+  const failures = new Map<NativeShellPlatform, string>();
+  let targets: unknown;
+  try {
+    targets = readJsonObject(path.join(gameRoot, 'mpgd.targets.json'), 'mpgd.targets.json').targets;
+  } catch (error) {
+    for (const platform of shell.platforms) {
+      failures.set(platform, messageOf(error));
+    }
+    return { issues, failures };
+  }
+  for (const platform of shell.platforms) {
     const target = isRecord(targets) ? targets[platform] : undefined;
-    return inspectNativeStorePolicy({
-      platform,
-      shellApp: path.join(gameRoot, capacitorShellPath),
-      gameRoot,
-      ...(isRecord(target) && target.metadata !== undefined ? { metadata: target.metadata } : {}),
-    }).map((issue) => ({ platform, level: issue.level, message: issue.message }));
-  });
+    try {
+      issues.push(...inspectNativeStorePolicy({
+        platform,
+        shellApp: path.join(gameRoot, capacitorShellPath),
+        gameRoot,
+        ...(isRecord(target) && target.metadata !== undefined ? { metadata: target.metadata } : {}),
+      }).map((issue) => ({ platform, level: issue.level, message: issue.message })));
+    } catch (error) {
+      failures.set(platform, messageOf(error));
+    }
+  }
+  return { issues, failures };
 }
 
 function readShellRecord(gameRootInput: string): ShellRecord {
@@ -669,6 +770,16 @@ function readShellRecord(gameRootInput: string): ShellRecord {
     throw new Error(`Game root does not exist: ${gameRootInput}`);
   }
   const gameRoot = realpathSync(gameRootInput);
+  try {
+    safeGameDestination(gameRoot, capacitorShellPath);
+  } catch (error) {
+    // The initializer refuses the same layout, and `--apply` would too.
+    throw new Error(
+      `${capacitorShellPath} is reached through a symbolic link, which neither the initializer nor the `
+        + `migration writes through: ${messageOf(error)}`,
+      { cause: error },
+    );
+  }
   const shellRoot = path.join(gameRoot, capacitorShellPath);
   const manifestFile = path.join(shellRoot, 'mpgd.native-shell.json');
   if (!existsSync(manifestFile)) {
@@ -733,6 +844,7 @@ function withStage<Result>(shell: ShellRecord, work: (stage: Stage) => Result): 
     for (const name of stagedGameFiles) {
       stageEntry(path.join(shell.gameRoot, name), path.join(root, name), name, stage);
     }
+    rebaseTargetPaths(path.join(root, 'mpgd.targets.json'), shell.gameRoot, root);
     stageEntry(
       path.join(shell.gameRoot, capacitorShellPath),
       path.join(root, capacitorShellPath),
@@ -753,6 +865,45 @@ function withStage<Result>(shell: ShellRecord, work: (stage: Stage) => Result): 
     // The link goes first and on its own: the game's packages are never removed.
     rmSync(path.join(root, 'node_modules'), { force: true });
     rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Points a target's absolute paths into the game at the copy, so the
+ * initializer reads the copy's game where the game's names itself. Paths
+ * outside the game are left as they are.
+ */
+function rebaseTargetPaths(file: string, gameRoot: string, stageRoot: string): void {
+  let document: unknown;
+  try {
+    document = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return;
+  }
+  const targets = isRecord(document) ? document.targets : undefined;
+  if (!isRecord(targets)) {
+    return;
+  }
+  let changed = false;
+  for (const target of Object.values(targets)) {
+    if (!isRecord(target)) {
+      continue;
+    }
+    for (const [key, value] of Object.entries(target)) {
+      if (typeof value !== 'string' || !path.isAbsolute(value)) {
+        continue;
+      }
+      const resolved = existsSync(value) ? realpathSync(value) : path.resolve(value);
+      const within = path.relative(gameRoot, resolved);
+      if (within.startsWith('..') || path.isAbsolute(within)) {
+        continue;
+      }
+      (target as Record<string, unknown>)[key] = within === '' ? stageRoot : path.join(stageRoot, within);
+      changed = true;
+    }
+  }
+  if (changed) {
+    writeFileSync(file, `${JSON.stringify(document, null, 2)}\n`);
   }
 }
 
@@ -788,7 +939,11 @@ function stageEntry(source: string, destination: string, relative: string, stage
     return;
   }
   if (entry.isFile()) {
-    copyFileSync(source, destination);
+    try {
+      copyFileSync(source, destination);
+    } catch {
+      stage.unreadable.add(relative);
+    }
     return;
   }
   const target = entry.isSymbolicLink() ? statIfPresent(source) : undefined;
@@ -866,8 +1021,8 @@ function restoreTree(root: string, gameRoot: string, files: readonly string[], s
   }
 }
 
-/** A regular file's text, `undefined` when nothing is there; anything else is refused. */
-function readRegularFile(file: string, relative: string): string | undefined {
+/** A regular file's bytes, `undefined` when nothing is there; anything else is refused. */
+function readRegularBytes(file: string, relative: string): Buffer | undefined {
   const stat = lstatIfPresent(file);
   if (stat === undefined) {
     return undefined;
@@ -875,7 +1030,7 @@ function readRegularFile(file: string, relative: string): string | undefined {
   if (!stat.isFile()) {
     throw new Error(`${relative} is not a regular file; the migration does not replace it.`);
   }
-  return readFileSync(file, 'utf8');
+  return readFileSync(file);
 }
 
 /** A step's message as a note about the game's project: no log prefix, no path of the copy. */
@@ -955,8 +1110,11 @@ export function unifiedDiff(change: NativeShellFileChange): readonly string[] {
     hunks.push(
       `@@ -${String(oldCount === 0 ? (first?.oldLine ?? 1) - 1 : (first?.oldLine ?? 1))},${String(oldCount)} `
         + `+${String(newCount === 0 ? (first?.newLine ?? 1) - 1 : (first?.newLine ?? 1))},${String(newCount)} @@`,
-      ...slice.map((edit) => `${edit.kind === 'same' ? ' ' : edit.kind === 'added' ? '+' : '-'}${edit.text}`),
     );
+    // One at a time: a long hunk would pass the argument limit as a spread.
+    for (const edit of slice) {
+      hunks.push(`${edit.kind === 'same' ? ' ' : edit.kind === 'added' ? '+' : '-'}${edit.text}`);
+    }
     index = stop + 1;
   }
   return [...header, ...hunks];

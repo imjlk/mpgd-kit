@@ -682,6 +682,20 @@ export function mpgdCliNeedsForcedExit(): boolean {
   return forcedExitPending;
 }
 
+/**
+ * Commands whose `--json` output owns stdout. `doctor` and `migrate` are the
+ * `target shell` ones; no other command of those names takes `--json`.
+ */
+const jsonOutputCommands: ReadonlySet<string> = new Set([
+  'verify-delivery',
+  'stage-target',
+  'publish-s3',
+  'upgrade',
+  'migrate-tools',
+  'doctor',
+  'migrate',
+]);
+
 export async function runMpgdCli(args: readonly string[]): Promise<void> {
   forcedExitPending = false;
   await cli([...args], entryCommand, {
@@ -696,7 +710,7 @@ export async function runMpgdCli(args: readonly string[]): Promise<void> {
     // partial document. Every other command keeps the default rendering.
     renderHeader: async (ctx) => {
       const values = ctx.values as Record<string, unknown>;
-      if ((ctx.name === 'verify-delivery' || ctx.name === 'stage-target' || ctx.name === 'publish-s3' || ctx.name === 'upgrade' || ctx.name === 'migrate-tools') && values.json === true) {
+      if (jsonOutputCommands.has(ctx.name ?? '') && values.json === true) {
         return '';
       }
       const title = ctx.env.description || ctx.env.name || '';
@@ -707,7 +721,7 @@ export async function runMpgdCli(args: readonly string[]): Promise<void> {
     renderValidationErrors: async (ctx, error) => {
       const messages = error.errors.map((entry) => String((entry as Error).message)).join('\n');
       const values = ctx.values as Record<string, unknown>;
-      if ((ctx.name === 'verify-delivery' || ctx.name === 'stage-target' || ctx.name === 'publish-s3' || ctx.name === 'upgrade' || ctx.name === 'migrate-tools') && values.json === true) {
+      if (jsonOutputCommands.has(ctx.name ?? '') && values.json === true) {
         process.stderr.write(`${messages}\n`);
         return '';
       }

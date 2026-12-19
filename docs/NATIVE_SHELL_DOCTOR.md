@@ -34,18 +34,22 @@ It runs four checks and prints one section for each:
 - **Native project steps.** Each edit the initializer makes to a new project,
   as `in place`, `pending` (the migration can make it) or `manual` (the
   project is laid out in a way the step does not edit; the note names what to
-  do by hand).
+  do by hand). A `pending` step can carry a note too: the plan holds the part
+  the step could make, and the note names the rest.
 - **Store release checks.** What `mpgd target build android` and
   `mpgd target build ios` report before they package the shell: an `error`
-  fails a production build, a `warning` is printed by every build.
+  fails a production build, a `warning` is printed by every build. Each
+  platform is checked on its own, so one that cannot be read is reported
+  without hiding the other's results.
 - **Shell install.** Whether the game's `minimumReleaseAgeExclude` list is
-  written in a form the shell's own install can carry.
+  written in a form the shell's own install can carry, and whether the
+  workspace file could be read at all.
 
 Every finding ends with what resolves it:
 
 | `fix` | Meaning |
 | --- | --- |
-| `init` | Rerun `mpgd target init capacitor`; `--dry-run` prints its plan |
+| `init` | Rerun `mpgd target init capacitor`. The report prints the command with the `--game`, `--app-id`, `--display-name` and `--providers` the shell records; add `--dry-run` to see its plan first |
 | `migrate` | `mpgd target shell migrate --apply` settles it |
 | `manual` | The game's own edit: a file from a console, a signing setting, a layout the tool does not edit |
 
@@ -72,7 +76,7 @@ migrated project ends where a newly generated one starts.
 
 | Step | Applies to | Puts in place |
 | --- | --- | --- |
-| `android-backup-policy` | every shell | `android:allowBackup="false"` and backup rules that exclude every data domain |
+| `android-backup-policy` | every shell | `android:allowBackup="false"` and backup rules that exclude every data domain. Rules files the project already has are kept; the step's note names one that leaves a domain in |
 | `android-inexact-alarms` | notifications | `SCHEDULE_EXACT_ALARM` removed from the merged manifest |
 | `android-advertising-renderer` | notifications | The messaging service that shows advertising pushes with their opt-out action |
 | `android-store-policy` | every shell | The launcher activity's orientation, `android:appCategory="game"`, and the advertising ID permission as `mpgd.game.json` sets it |
@@ -93,16 +97,26 @@ providers requested on a command line.
   deliberate.
 - A step that cannot finish changes nothing: its state is `manual`, and its
   note says what to add by hand.
+- A step whose input is missing, such as the Android manifest or the Xcode
+  project, is not run. It is `manual`, not `in place`, and its note names the
+  missing file.
+- `ios-store-policy` and `ios-analytics-collection` edit
+  `ios/App/App/Info.plist`, the plist a generated project's Release
+  configuration reads. When the Release configuration reads another plist,
+  both steps are `manual` and their note names it.
 - A file the game keeps as a symbolic link is read, and never written
   through: a step that would edit it is `manual`, and its note says to make
   the edit in the file the link points to.
 - A directory kept as a symbolic link is not read. A step that would write
   under it is `manual`, and so is a step that found nothing to do on that
-  platform, since it could not be checked.
-- `--apply` checks every file against the content the plan was made from and
-  writes nothing when one of them has changed in between. It writes all of
-  the plan or none of it: when a write fails, the files already written are
-  put back as they were.
+  platform, since it could not be checked. A shell directory reached through
+  a symbolic link is refused, as the initializer refuses it.
+- `--apply` checks every file against the bytes the plan was made from and
+  writes nothing when one of them has changed in between. Each file is
+  compared again as it is replaced, and a file the plan adds is not written
+  over one that has appeared since. It writes all of the plan or none of it:
+  when a write fails, the files already written are put back as they were,
+  and directories the write created are removed again.
 - The migration installs nothing and runs neither `cap sync` nor a build.
   Review the written files in version control, then rebuild the native targets.
 

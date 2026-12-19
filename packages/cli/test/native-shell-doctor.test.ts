@@ -258,13 +258,18 @@ const stateOf = (plan: ReturnType<typeof planNativeShellMigration>): Record<stri
 async function runCli(args: readonly string[]): Promise<string> {
   const printed: string[] = [];
   const originalInfo = console.info;
-  console.info = (...values: unknown[]): void => {
+  const originalLog = console.log;
+  const capture = (...values: unknown[]): void => {
     printed.push(values.map(String).join(' '));
   };
+  // The framework prints its banner with console.log.
+  console.info = capture;
+  console.log = capture;
   try {
     await runMpgdCli(args);
   } finally {
     console.info = originalInfo;
+    console.log = originalLog;
   }
   return printed.join('\n');
 }
@@ -320,6 +325,17 @@ assert.equal(new Set(nativeShellMigrationStepIds).size, nativeShellMigrationStep
       .filter((line) => line.startsWith('@@')),
     ['@@ -2,10 +2,10 @@'],
   );
+  // A long hunk is built line by line: as a spread it would pass the argument limit.
+  {
+    const many = (prefix: string): string =>
+      Array.from({ length: 150_000 }, (_, index) => `${prefix}${String(index)}`).join('\n');
+    const change = { path: 'big.txt', before: many('a'), after: many('b') };
+    assert.equal(unifiedDiff(change).length, 2 + 1 + 300_000);
+    assert.equal(
+      formatNativeShellMigrationPlan({ gameRoot: '/game', platforms: [], steps: [], changes: [change] }).length,
+      1 + 1 + 2 + 1 + 300_000,
+    );
+  }
   assert.deepEqual(unifiedDiff({ path: 'file.txt', before: 'same\nend', after: 'same\nend\n' }), [
     '--- a/file.txt',
     '+++ b/file.txt',
@@ -765,6 +781,272 @@ try {
     );
   }
 
+  // A file saved while --apply runs is kept, and nothing else is written: each
+  // file is compared again as it is replaced, and a file the plan adds is not
+  // written over one that has appeared. Directories the write created go too.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    rmSync(path.join(root, 'apps/mobile-capacitor/ios/App/App.xcodeproj/xcshareddata'), {
+      recursive: true,
+    });
+    const plan = planNativeShellMigration({ gameRoot: root });
+    const changeOf = (file: string): (typeof plan.changes)[number] => {
+      const change = plan.changes.find((entry) => entry.path === file);
+      assert.ok(change, file);
+      return change;
+    };
+    const contentOf = (file: string): string => readFileSync(path.join(root, file), 'utf8');
+    const rules = contentOf(rulesPath);
+    const manifest = contentOf(manifestPath);
+    const shellFiles = (): readonly string[] =>
+      readdirSync(path.join(root, 'apps/mobile-capacitor'), { recursive: true, encoding: 'utf8' }).sort();
+
+    // The manifest is saved after the plan was checked, before it is replaced.
+    const saved = `${manifest}<!-- saved -->\n`;
+    assert.throws(
+      () =>
+        applyNativeShellMigration(
+          { ...plan, changes: [changeOf(rulesPath), changeOf(manifestPath)] },
+          (temporary, destination) => {
+            writeFileSync(path.join(root, manifestPath), saved);
+            renameSync(temporary, destination);
+          },
+        ),
+      new RegExp(
+        `${manifestPath.replaceAll('.', '\\.')} changed since it was read, so nothing was written\\.`,
+        'u',
+      ),
+    );
+    assert.equal(contentOf(rulesPath), rules);
+    assert.equal(contentOf(manifestPath), saved);
+    writeFileSync(path.join(root, manifestPath), manifest);
+
+    // The scheme appears after the plan was checked: it is not written over.
+    const filesBefore = shellFiles();
+    assert.throws(
+      () =>
+        applyNativeShellMigration(
+          { ...plan, changes: [changeOf(rulesPath), changeOf(schemePath)] },
+          (temporary, destination) => {
+            mkdirSync(path.dirname(path.join(root, schemePath)), { recursive: true });
+            writeFileSync(path.join(root, schemePath), 'theirs');
+            renameSync(temporary, destination);
+          },
+        ),
+      /App\.xcscheme changed since it was read, so nothing was written\./u,
+    );
+    assert.equal(contentOf(rulesPath), rules);
+    assert.equal(contentOf(schemePath), 'theirs');
+    rmSync(path.join(root, 'apps/mobile-capacitor/ios/App/App.xcodeproj/xcshareddata'), {
+      recursive: true,
+    });
+    assert.deepEqual(shellFiles(), filesBefore);
+
+    // A write that fails takes back the directories it created for the scheme.
+    assert.throws(
+      () =>
+        applyNativeShellMigration(
+          { ...plan, changes: [changeOf(schemePath), changeOf(rulesPath)] },
+          () => {
+            throw new Error('The disk is full.');
+          },
+        ),
+      /The disk is full\./u,
+    );
+    assert.equal(
+      existsSync(path.join(root, 'apps/mobile-capacitor/ios/App/App.xcodeproj/xcshareddata')),
+      false,
+    );
+    assert.deepEqual(shellFiles(), filesBefore);
+    assert.equal(contentOf(rulesPath), rules);
+  }
+
+  // A step without the file it reads is not run, and not called in place.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    rmSync(path.join(root, manifestPath));
+    const plan = planNativeShellMigration({ gameRoot: root });
+    for (const id of ['android-backup-policy', 'android-store-policy']) {
+      const step = plan.steps.find((entry) => entry.id === id);
+      assert.equal(step?.state, 'manual');
+      assert.deepEqual(step?.notes, [`${manifestPath} is missing, so this step was not run.`]);
+    }
+    assert.equal(stateOf(plan)['android-keep-rules'], 'pending');
+    assert.equal(
+      plan.changes.some((change) => change.path === manifestPath),
+      false,
+    );
+  }
+
+  // Backup rules the game already has are kept; rules that leave a domain in
+  // are named for the game to finish.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const extraction = 'apps/mobile-capacitor/android/app/src/main/res/xml/data_extraction_rules.xml';
+    mkdirSync(path.dirname(path.join(root, extraction)), { recursive: true });
+    const own = '<data-extraction-rules>\n  <cloud-backup>\n'
+      + ['root', 'file', 'database', 'sharedpref', 'external']
+        .map((domain) => `    <exclude domain="${domain}" path="." />\n`).join('')
+      + '  </cloud-backup>\n</data-extraction-rules>\n';
+    writeFileSync(path.join(root, extraction), own);
+    const step = planNativeShellMigration({ gameRoot: root }).steps.find(
+      (entry) => entry.id === 'android-backup-policy',
+    );
+    assert.equal(step?.state, 'pending');
+    assert.ok(step?.files.includes(manifestPath));
+    assert.equal(step?.files.includes(extraction), false);
+    assert.ok(
+      step?.notes.some((note) =>
+        note.includes('res/xml/data_extraction_rules.xml, which is kept as it is')
+        && note.includes('<cloud-backup> and <device-transfer>')),
+    );
+    // Rules that exclude every domain in both sections pass without a note.
+    writeFileSync(
+      path.join(root, extraction),
+      own.replace('</data-extraction-rules>', `  <device-transfer>\n${
+        ['root', 'file', 'database', 'sharedpref', 'external']
+          .map((domain) => `    <exclude path="." domain='${domain}'/>\n`).join('')}  </device-transfer>\n</data-extraction-rules>`),
+    );
+    assert.deepEqual(
+      planNativeShellMigration({ gameRoot: root }).steps.find((entry) => entry.id === 'android-backup-policy')?.notes,
+      [],
+    );
+  }
+
+  // A Release configuration that names another plist: the steps that edit
+  // Info.plist say so instead of editing a file the release does not use.
+  {
+    const root = createShell(['analytics']);
+    roots.push(root);
+    const projectPath = 'apps/mobile-capacitor/ios/App/App.xcodeproj/project.pbxproj';
+    const project = readFileSync(path.join(root, projectPath), 'utf8');
+    const renamed = project.replace(
+      /(\/\* Release \*\/ = \{ isa = XCBuildConfiguration; buildSettings = \{[^}]*?)INFOPLIST_FILE = App\/Info\.plist;/u,
+      '$1INFOPLIST_FILE = App/Release.plist;',
+    );
+    assert.notEqual(renamed, project);
+    writeFileSync(path.join(root, projectPath), renamed);
+    writeFileSync(
+      path.join(root, 'apps/mobile-capacitor/ios/App/App/Release.plist'),
+      readFileSync(path.join(root, plistPath)),
+    );
+    const plan = planNativeShellMigration({ gameRoot: root });
+    for (const id of ['ios-store-policy', 'ios-analytics-collection']) {
+      const step = plan.steps.find((entry) => entry.id === id);
+      assert.equal(step?.state, 'manual', id);
+      assert.deepEqual(step?.notes, [
+        'The Release configuration reads apps/mobile-capacitor/ios/App/App/Release.plist, and this step edits '
+          + 'apps/mobile-capacitor/ios/App/App/Info.plist; make its edit in the Release plist yourself.',
+      ]);
+    }
+    assert.equal(
+      plan.changes.some((change) => change.path === plistPath),
+      false,
+    );
+  }
+
+  // A platform whose store checks cannot run does not hide the other's.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const android = (report: ReturnType<typeof inspectNativeShell>): readonly string[] =>
+      report.findings
+        .filter((finding) => finding.source === 'store-release' && finding.platform === 'android')
+        .map((finding) => finding.message);
+    const before = android(inspectNativeShell({ gameRoot: root }));
+    assert.ok(before.length > 0);
+    const projectPath = 'apps/mobile-capacitor/ios/App/App.xcodeproj/project.pbxproj';
+    writeFileSync(
+      path.join(root, projectPath),
+      readFileSync(path.join(root, projectPath), 'utf8').replace(
+        /(\/\* Release \*\/ = \{ isa = XCBuildConfiguration; buildSettings = \{[^}]*?)INFOPLIST_FILE = App\/Info\.plist;/u,
+        '$1INFOPLIST_FILE = "$(SRCROOT)/App/Info.plist";',
+      ),
+    );
+    const report = inspectNativeShell({ gameRoot: root });
+    assert.deepEqual(android(report), before);
+    const failure = report.findings.filter(
+      (finding) => finding.source === 'store-release' && finding.platform === 'ios',
+    );
+    assert.equal(failure.length, 1);
+    assert.equal(failure[0]?.level, 'error');
+    assert.match(
+      failure[0]?.message ?? '',
+      /^The store release checks could not read the iOS project: /u,
+    );
+  }
+
+  // A shell reached through a linked directory is refused, as the initializer refuses it.
+  {
+    const root = createShell();
+    roots.push(root);
+    renameSync(path.join(root, 'apps'), path.join(root, 'apps-real'));
+    symlinkSync(path.join(root, 'apps-real'), path.join(root, 'apps'));
+    for (const run of [
+      () => planNativeShellMigration({ gameRoot: root }),
+      () => inspectNativeShell({ gameRoot: root }),
+    ]) {
+      assert.throws(run, /apps\/mobile-capacitor is reached through a symbolic link/u);
+    }
+  }
+
+  // A target that names the game by its absolute path: the copy is checked as
+  // the game, so the refusal the migration settles is marked so.
+  {
+    const root = createShell();
+    roots.push(root);
+    const targetsFile = path.join(root, 'mpgd.targets.json');
+    const targets = JSON.parse(readFileSync(targetsFile, 'utf8')) as {
+      targets: Record<string, Record<string, unknown>>;
+    };
+    for (const target of Object.values(targets.targets)) {
+      target.gameApp = realpathSync(root);
+    }
+    writeFileSync(targetsFile, JSON.stringify(targets, null, 2));
+    rmSync(path.join(root, schemePath));
+    assert.throws(() => planCapacitorShellStarter(input(root)), /archive scheme is missing/u);
+    const refusal = inspectNativeShell({ gameRoot: root }).findings.filter(
+      (finding) => finding.source === 'initializer',
+    );
+    assert.deepEqual(
+      refusal.map((finding) => finding.fix),
+      ['migrate'],
+    );
+  }
+
+  // A workspace file that cannot be read is reported, not taken for an empty list.
+  {
+    const root = createShell();
+    roots.push(root);
+    mkdirSync(path.join(root, 'pnpm-workspace.yaml'));
+    const install = inspectNativeShell({ gameRoot: root }).findings.filter(
+      (finding) => finding.source === 'install',
+    );
+    assert.equal(install.length, 1);
+    assert.match(
+      install[0]?.message ?? '',
+      /pnpm-workspace\.yaml could not be read \(.+\), so the shell's own install gets none of its minimumReleaseAgeExclude entries\./u,
+    );
+  }
+
+  // The initializer's fix names the identity the shell records.
+  {
+    const root = createShell();
+    roots.push(root);
+    rmSync(shellFile(root, 'ios'), { recursive: true });
+    const lines = formatNativeShellDoctorReport(inspectNativeShell({ gameRoot: root }));
+    assert.ok(
+      lines.includes(
+        `    fix: rerun mpgd target init capacitor --game ${realpathSync(root)} --app-id ${appId} --display-name ${
+          JSON.stringify(displayName)} (add --dry-run to see its plan first)`,
+      ),
+      lines.join('\n'),
+    );
+  }
+
   // The commands: the doctor and the plan print and write nothing; --apply writes.
   {
     const root = createOlderShell();
@@ -773,7 +1055,7 @@ try {
     const doctor = await runCli(['target', 'shell', 'doctor', '--game', root]);
     assert.match(
       doctor,
-      /^Native shell: apps\/mobile-capacitor \(dev\.example\.shell, "Shell Game"\)/u,
+      /^Native shell: apps\/mobile-capacitor \(dev\.example\.shell, "Shell Game"\)$/mu,
     );
     assert.match(doctor, /pending \[android\] android-keep-rules: /u);
     assert.match(doctor, /0 errors, \d+ warnings\. Nothing was written\./u);
@@ -784,6 +1066,15 @@ try {
       readonly findings: readonly { readonly source: string; readonly step?: string }[];
     };
     assert.ok(json.findings.some((finding) => finding.step === 'android-keep-rules'));
+    // The plan in JSON is one document too, with nothing before it.
+    const planJson = JSON.parse(
+      await runCli(['target', 'shell', 'migrate', '--game', root, '--json']),
+    ) as { readonly changes: readonly { readonly path: string; readonly beforeDigest?: string }[] };
+    assert.ok(
+      planJson.changes.some(
+        (change) => change.path === rulesPath && change.beforeDigest !== undefined,
+      ),
+    );
 
     const planned = await runCli([
       'target',
