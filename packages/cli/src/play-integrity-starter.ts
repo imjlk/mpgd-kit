@@ -142,7 +142,7 @@ export function planPlayIntegrityProvider(input: {
       `${playIntegrityProviderId}: ${androidGatewayFile} is missing; where the game creates its `
         + `Android gateway, ${playIntegrityGatewayStep}.`,
     );
-  } else if (!/\bcloudProjectNumber\b/u.test(gateway)) {
+  } else if (!/\bcloudProjectNumber\b/u.test(withoutComments(gateway))) {
     input.warnings.push(
       `${playIntegrityProviderId}: ${androidGatewayFile} sets no cloudProjectNumber; `
         + `${playIntegrityGatewayStep}.`,
@@ -155,6 +155,17 @@ export function planPlayIntegrityProvider(input: {
       platforms: ['android'],
     },
   };
+}
+
+/**
+ * `source` without its block and line comments, so that a note about the
+ * option is not taken for the option. A `//` right after a colon (a URL in a
+ * string) is kept.
+ */
+function withoutComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//gu, '')
+    .replace(/(^|[^:])\/\/.*$/gmu, '$1');
 }
 
 /** A warning for a shell that still lists the plugin although Play Integrity is not requested. */

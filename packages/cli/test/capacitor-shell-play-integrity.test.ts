@@ -315,11 +315,25 @@ try {
       path.join(root, gatewayFile),
       "createCapacitorPlatformGateway({ target: 'android' });\n",
     );
-    assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), [
+    const reminder = [
       `play-integrity: ${gatewayFile} sets no cloudProjectNumber; pass integrity: { cloudProjectNumber } `
         + '(the number of the Google Cloud project linked in Play Console) to '
         + 'createCapacitorPlatformGateway; until then gateway.integrity answers not-configured.',
-    ]);
+    ];
+    assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), reminder);
+    // A note about the option is not the option.
+    writeFileSync(
+      path.join(root, gatewayFile),
+      '// TODO: cloudProjectNumber\n/* integrity: { cloudProjectNumber } */\n'
+        + "createCapacitorPlatformGateway({ target: 'android', site: 'https://example.com' });\n",
+    );
+    assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), reminder);
+    writeFileSync(
+      path.join(root, gatewayFile),
+      "const site = 'https://example.com'; // the site\n"
+        + "createCapacitorPlatformGateway({ target: 'android', site, integrity: { cloudProjectNumber } });\n",
+    );
+    assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), []);
 
     // Dropping the provider never removes the plugin; the plan says so.
     const dropped = planCapacitorShellStarter(input(root, []));
