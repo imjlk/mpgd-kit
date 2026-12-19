@@ -507,7 +507,7 @@ linked Cloud project. `mpgd` does not verify it for a game either.
 `CapacitorPlayIntegrity.prepare({ cloudProjectNumber, refresh? })`,
 `CapacitorPlayIntegrity.requestToken({ requestHash })`,
 `playIntegrityErrorCodes`, `readPlayIntegrityError(error)`. See its
-[README](../native-plugins/capacitor-play-integrity/README.md).
+[README](https://github.com/imjlk/mpgd-kit/blob/main/native-plugins/capacitor-play-integrity/README.md).
 
 ## Later
 
