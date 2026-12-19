@@ -39,9 +39,25 @@ describe('platform integrity request hash', () => {
     await expect(createPlatformIntegrityRequestHash([])).rejects.toThrow(TypeError);
     await expect(createPlatformIntegrityRequestHash(['a', 7 as unknown as string])).rejects.toThrow(TypeError);
     await expect(createPlatformIntegrityRequestHash('abc' as unknown as string[])).rejects.toThrow(TypeError);
+    // A hole in a sparse array is a missing part, not an empty one.
+    await expect(createPlatformIntegrityRequestHash(new Array<string>(1))).rejects.toThrow(TypeError);
+    const sparse = ['a', 'b', 'c'];
+    delete sparse[1];
+    await expect(createPlatformIntegrityRequestHash(sparse)).rejects.toThrow(TypeError);
+    await expect(createPlatformIntegrityRequestHash([''])).resolves.toHaveLength(43);
   });
 
-  it('accepts digests and refuses plain data', () => {
+  it('rejects an unpaired surrogate, which would hash like U+FFFD', async () => {
+    for (const part of ['\uD800', 'a\uDC00', 'a\uD83D', '\uDE00\uD83D', '\uD83D\uD83D\uDE00']) {
+      await expect(createPlatformIntegrityRequestHash(['a', part])).rejects.toThrow(TypeError);
+    }
+    // A surrogate pair and U+FFFD itself are ordinary text.
+    const expected = createHash('sha256').update('4:').update('\u{1F600}', 'utf8').digest('base64url');
+    expect(await createPlatformIntegrityRequestHash(['\uD83D\uDE00'])).toBe(expected);
+    await expect(createPlatformIntegrityRequestHash(['\uFFFD'])).resolves.toHaveLength(43);
+  });
+
+  it('accepts the shape of a digest and refuses what is plainly not one', () => {
     for (const value of [
       'a'.repeat(16),
       createHash('sha256').update('x').digest('hex'),
@@ -51,6 +67,8 @@ describe('platform integrity request hash', () => {
     ]) {
       expect(isPlatformIntegrityRequestHash(value)).toBe(true);
     }
+    // A shape check only: a plain id of the same shape passes, so callers hash first.
+    expect(isPlatformIntegrityRequestHash('player1234567890')).toBe(true);
     for (const value of [
       '',
       'a'.repeat(15),

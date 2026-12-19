@@ -120,10 +120,14 @@ const codePattern = /^[A-Z][A-Z0-9_]{0,63}$/u;
 const tokenPattern = /^[\x21-\x7e]+$/u;
 
 /**
- * Whether `value` is a request hash the port accepts: 16 to 128 characters of
- * hex, base64, or base64url, which is what a digest looks like. Anything else
- * (an e-mail address, a JSON body, an id with punctuation) is refused, so
- * plain player data does not reach the platform by accident.
+ * Whether `value` has the shape of a request hash the port accepts: 16 to 128
+ * characters of hex, base64, or base64url, which is what a digest looks like.
+ *
+ * It checks the shape, not the content. What is plainly not a digest (an
+ * e-mail address, a JSON body, an id with punctuation) is refused, but a plain
+ * alphanumeric id of that length passes and would reach the platform as
+ * written: hash the nonce or the request first
+ * (`createPlatformIntegrityRequestHash`).
  */
 export function isPlatformIntegrityRequestHash(value: unknown): value is string {
   return typeof value === 'string'
@@ -150,12 +154,24 @@ export function isPlatformIntegrityRequestHash(value: unknown): value is string 
  *   check (see docs/PLAY_INTEGRITY.md).
  *
  * Needs Web Crypto (`crypto.subtle`), which browsers, WebViews, Node, and
- * Cloudflare Workers provide; rejects without it or with an empty list.
+ * Cloudflare Workers provide. Rejects without it, with an empty list, and with
+ * a part that is missing, not a string, or not well-formed Unicode: an
+ * unpaired surrogate is encoded as U+FFFD, so two different parts would share
+ * a hash. A server that hashes text a client sent treats that rejection as a
+ * request it cannot bind.
  */
 export async function createPlatformIntegrityRequestHash(parts: readonly string[]): Promise<string> {
-  if (!Array.isArray(parts) || parts.length === 0
-    || parts.some((part) => typeof part !== 'string')) {
+  if (!Array.isArray(parts) || parts.length === 0) {
     throw new TypeError('An integrity request hash needs at least one string part.');
+  }
+  // The iterator also visits the holes of a sparse array, as `undefined`.
+  for (const part of parts as readonly unknown[]) {
+    if (typeof part !== 'string') {
+      throw new TypeError('Every part of an integrity request hash must be a string.');
+    }
+    if (!isWellFormedText(part)) {
+      throw new TypeError('Every part of an integrity request hash must be well-formed Unicode.');
+    }
   }
   const { subtle, encoder } = readWebCrypto();
   const chunks: Uint8Array[] = [];
@@ -173,6 +189,23 @@ export async function createPlatformIntegrityRequestHash(parts: readonly string[
     offset += chunk.byteLength;
   }
   return toBase64Url(new Uint8Array(await subtle.digest('SHA-256', input)));
+}
+
+/** Whether `text` has no unpaired surrogate, as `String.prototype.isWellFormed` answers. */
+function isWellFormedText(text: string): boolean {
+  for (let index = 0; index < text.length; index += 1) {
+    const unit = text.charCodeAt(index);
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = text.charCodeAt(index + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) {
+        return false;
+      }
+      index += 1;
+    } else if (unit >= 0xdc00 && unit <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
 }
 
 const unsupportedStatus: PlatformIntegrityStatus = Object.freeze({
