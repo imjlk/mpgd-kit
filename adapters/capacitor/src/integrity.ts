@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
   createUnsupportedPlatformIntegrityProvider,
   isPlatformIntegrityRequestHash,
+  readPlatformIntegrityTokenResult,
   type PlatformIntegrityFailure,
   type PlatformIntegrityFailureReason,
   type PlatformIntegrityProvider,
@@ -230,11 +231,18 @@ export function createCapacitorIntegrityProvider(input: {
         const token = typeof answer === 'object' && answer !== null
           ? (answer as { readonly token?: unknown }).token
           : undefined;
-        if (typeof token !== 'string' || token.length === 0) {
-          // A native build that answers without a token cannot serve requests.
+        // The same rule the server applies to what the game sends it: a token
+        // it would discard (empty, or with white space) is no success here.
+        const result = readPlatformIntegrityTokenResult({
+          ok: true,
+          provider: capacitorIntegrityProvider,
+          token,
+        });
+        if (result === undefined) {
+          // A native build that answers without a usable token cannot serve requests.
           return { ok: false, provider: capacitorIntegrityProvider, reason: 'unavailable' };
         }
-        return { ok: true, provider: capacitorIntegrityProvider, token };
+        return result;
       } catch (error) {
         const failure = failureOf(error);
         if (failure.code === 'PLAY_INTEGRITY_NOT_PREPARED') {

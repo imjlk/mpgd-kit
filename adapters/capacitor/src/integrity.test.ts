@@ -288,8 +288,9 @@ describe('createCapacitorIntegrityProvider', () => {
     expect(plugin.prepare).toHaveBeenCalledTimes(2);
   });
 
-  it('answers unavailable when the native side returns no token', async () => {
-    for (const answer of [{}, { token: '' }, { token: 7 }, undefined, null]) {
+  it('answers unavailable when the native side returns no usable token', async () => {
+    // A token the server's reader would discard is not handed out as a success.
+    for (const answer of [{}, { token: '' }, { token: 7 }, { token: ' ' }, { token: 'a b' }, { token: 'token\n' }, undefined, null]) {
       const plugin = createPlugin();
       plugin.requestToken.mockResolvedValueOnce(answer as unknown as { token: string });
       const { provider } = createProvider({ plugin });

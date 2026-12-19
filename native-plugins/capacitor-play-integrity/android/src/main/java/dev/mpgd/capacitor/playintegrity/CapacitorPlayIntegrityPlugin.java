@@ -38,7 +38,10 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Set<Answer> openAnswers = new HashSet<>();
     private StandardIntegrityManager manager;
+    /** The project of the provider that is ready or being prepared. */
     private Long cloudProjectNumber;
+    /** The project of the last {@code prepare}: what a token request without a project asks for. */
+    private Long preparedProjectNumber;
     private StandardIntegrityTokenProvider provider;
 
     /** Listeners of the prepare in flight; null when none is. */
@@ -106,6 +109,7 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
             return;
         }
         boolean refresh = Boolean.TRUE.equals(call.getBoolean("refresh", false));
+        preparedProjectNumber = number;
         Answer answer = new Answer(call);
         withProviderFor(number, refresh, failure -> settlePrepare(answer, number, failure));
     }
@@ -159,7 +163,9 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
             reject(call, PlayIntegrityPolicy.invalidArgument("requestHash must be 1 to 500 bytes."));
             return;
         }
-        Long project = cloudProjectNumber;
+        // Not the active provider's project: a request that named another
+        // project in between does not change what an unnamed one asks for.
+        Long project = preparedProjectNumber;
         JSObject data = call.getData();
         if (data.has("cloudProjectNumber") && !data.isNull("cloudProjectNumber")) {
             // A value that is not a string reads as null here and is refused,
@@ -219,13 +225,14 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
                     })
                     .addOnFailureListener(error -> {
                         Integer errorCode = errorCodeOf(error);
-                        if (first
-                            && errorCode != null
-                            && PlayIntegrityPolicy.needsNewProvider(errorCode)
-                            && !answer.settled) {
-                            if (provider == current) {
-                                provider = null;
-                            }
+                        boolean stale = errorCode != null && PlayIntegrityPolicy.needsNewProvider(errorCode);
+                        if (stale && provider == current) {
+                            // Dropped also when this call cannot ask again (it
+                            // already did, or it timed out): a later prepare
+                            // must not answer from a provider Play refused.
+                            provider = null;
+                        }
+                        if (stale && first && !answer.settled) {
                             requestWithProvider(answer, requestHash, project, false);
                             return;
                         }
