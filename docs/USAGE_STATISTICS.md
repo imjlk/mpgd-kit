@@ -137,8 +137,9 @@ the current launch only.
 | `switchable` | Whether any sink waits for the game's choice. |
 | `sinks` | Each sink's own `PlatformAnalyticsStatus`, or `undefined` where it could not be read. |
 
-`confirmed` is `false` while a switch is on its way to the SDK, when the
-player changed the choice while the statuses were read, after the SDK did not
+`confirmed` is `false` while a switch is on its way to the SDK or a switch
+that timed out has not answered, when the player changed the choice or a switch
+ran while the statuses were read, after the SDK did not
 take it, and when no sink can be switched. A sink that did not take a choice is
 asked again with the next log and at the next start (`collectionConfirmed` in
 [platform analytics](PLATFORM_ANALYTICS.md#api)). A settings screen that shows
@@ -219,9 +220,12 @@ build's native project.
 A game that already calls `setCollectionEnabled` and keeps its own record of
 the player's answer must carry that answer over. Otherwise the helper finds no
 choice, applies `defaultChoice`, and turns collection off for players who had
-agreed. Either write the old answer into the new key once before creating the
-handle, or pass a `UsageStatisticsChoiceStore` that reads the old record. A
-game that kept no record of its own relied on the Capacitor gateway's copy,
+agreed. Either write the old answer into the new key once, before creating
+the Capacitor gateway, since the gateway reads the helper's collection
+preference when it is created; or pass a `UsageStatisticsChoiceStore` that reads
+the old record, and pass that same store to both
+`createUsageStatisticsCollectionPreference` and `createUsageStatistics`. A game
+that kept no record of its own relied on the Capacitor gateway's copy,
 `mpgd.analytics.collectionEnabled` (`true` or `false`), which the gateway no
 longer reads once it gets the helper's collection preference.
 

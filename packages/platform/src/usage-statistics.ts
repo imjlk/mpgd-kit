@@ -103,7 +103,9 @@ export function createUsageStatisticsChoiceStore(options: UsageStatisticsChoiceS
       return value;
     },
     write(choice) {
-      storage().setItem(key, choice);
+      // A storage object may answer with a promise despite its type; its
+      // failure must not surface as an unhandled rejection.
+      void Promise.resolve(storage().setItem(key, choice)).catch(() => {});
     },
   };
 }
@@ -186,7 +188,8 @@ export interface UsageStatisticsStatus {
   /**
    * Whether the host SDKs took `requested`: every switchable sink reports
    * `collectionEnabled` equal to it and has not reported
-   * `collectionConfirmed: false`. `false` while a switch is on its way,
+   * `collectionConfirmed: false`. `false` while a switch is on its way or a
+   * timed-out switch has not answered,
    * when the player changed the choice while the statuses were read, after an SDK did
    * not take it (it is asked again with the next log and at the next start),
    * and when no sink can be switched.
@@ -362,7 +365,9 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
       choice = next;
       choices += 1;
       try {
-        store.write(next);
+        // A store may answer with a promise despite its type; its failure must
+        // not surface as an unhandled rejection either.
+        void Promise.resolve(store.write(next)).catch(() => {});
       } catch {
         // Kept for this launch.
       }
@@ -398,13 +403,20 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
     },
     async getStatus() {
       const revision = choices;
-      const switching = (): boolean => switches.some(({ switcher }) => switcher.busy());
-      const switchingBefore = switching();
+      const unsettled = (): boolean => switches.some(({ switcher }) => switcher.busy() || switcher.unanswered());
+      const asked = (): readonly number[] => switches.map(({ switcher }) => switcher.asked());
+      const unsettledBefore = unsettled();
+      const askedBefore = asked();
       const statuses = await Promise.all(sinks.map(readStatus));
       const enabled = requested();
       const switched = statuses.filter((_, index) => switchableFlags[index] === true);
-      // A status read while a switch was on its way may predate it.
-      const current = revision === choices && !switchingBefore && !switching();
+      // A status read while a switch was on its way, or across one, may predate
+      // it; a switch that timed out may still land.
+      const askedAfter = asked();
+      const current = revision === choices
+        && !unsettledBefore
+        && !unsettled()
+        && askedBefore.every((count, index) => count === askedAfter[index]);
       return Object.freeze({
         gate,
         choice,
@@ -557,6 +569,8 @@ interface CollectionSwitch {
   busy(): boolean;
   /** Settles when the switches asked for so far have settled. */
   settled(): Promise<void>;
+  /** Whether a call that timed out has not answered yet, and may still land. */
+  unanswered(): boolean;
 }
 
 /**
@@ -574,6 +588,7 @@ function createCollectionSwitch(
   let waiting: Promise<void> | undefined;
   let asked = 0;
   let calling = false;
+  let unanswered = 0;
   const apply = (): Promise<void> => {
     if (waiting !== undefined) {
       return waiting;
@@ -586,11 +601,14 @@ function createCollectionSwitch(
       try {
         const { answer, result } = await askSink(() => sink.setCollectionEnabled?.(enabled));
         if (result === timedOut) {
+          unanswered += 1;
           void answer.then(() => {
+            unanswered -= 1;
             if (requested() !== enabled) {
               void apply();
             }
           }, () => {
+            unanswered -= 1;
             // It did not switch; the status says so.
           });
         }
@@ -610,5 +628,6 @@ function createCollectionSwitch(
     asked: () => asked,
     busy: () => waiting !== undefined || calling,
     settled: () => last,
+    unanswered: () => unanswered > 0,
   };
 }

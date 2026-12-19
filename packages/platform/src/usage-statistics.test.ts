@@ -456,6 +456,60 @@ describe('createUsageStatistics', () => {
     );
   });
 
+  it('does not confirm from a status read that spans a switch', async () => {
+    let answer: (status: PlatformAnalyticsStatus) => void = () => {};
+    const sink = switchableSink();
+    const usage = production({ sinks: [sink] });
+    await settled();
+    sink.getStatus.mockImplementationOnce(() => new Promise((resolve) => {
+      answer = resolve;
+    }));
+    const reading = usage.getStatus();
+    // The SDK drops the refusal; a log sends it again, and it settles during the read.
+    sink.refuse();
+    await usage.log(log);
+    await settled();
+    expect(sink.setCollectionEnabled).toHaveBeenCalledExactlyOnceWith(false);
+    answer({
+      provider: 'test-analytics',
+      state: 'available',
+      logTypes: [],
+      collectionEnabled: false,
+      collectionConfirmed: true,
+    });
+    expect(await reading).toMatchObject({ requested: false, confirmed: false });
+  });
+
+  it('keeps the choice when a store or a storage object answers with a failing promise', async () => {
+    // Plain functions: a vitest mock would observe the promise and hide an unhandled rejection.
+    const written: string[] = [];
+    const rejecting = (choice: string): Promise<never> => {
+      written.push(choice);
+      return Promise.reject(new Error('quota'));
+    };
+    const usage = production({
+      sinks: [switchableSink()],
+      store: { read: () => undefined, write: rejecting as unknown as UsageStatisticsChoiceStore['write'] },
+    });
+    await usage.setChoice('granted');
+    expect(written).toEqual(['granted']);
+    expect(usage.choice()).toBe('granted');
+
+    const stored: string[] = [];
+    const setItem = (key: string, value: string): Promise<never> => {
+      stored.push(`${key}=${value}`);
+      return Promise.reject(new Error('quota'));
+    };
+    const store = createUsageStatisticsChoiceStore({
+      key: 'mygame.usageStatistics',
+      storage: { getItem: () => null, setItem: setItem as unknown as UsageStatisticsStorage['setItem'] },
+    });
+    expect(() => store.write('denied')).not.toThrow();
+    expect(stored).toEqual(['mygame.usageStatistics=denied']);
+    // An unhandled rejection would fail the run.
+    await settled();
+  });
+
   it('does not confirm a choice while its switch is on its way', async () => {
     const sink = switchableSink();
     const usage = production({ sinks: [sink] });
@@ -661,6 +715,8 @@ describe('createUsageStatistics', () => {
       await grant;
       await usage.setChoice('denied');
       expect(sink.setCollectionEnabled.mock.calls).toEqual([[true], [false]]);
+      // The sink reports the refusal, but the grant may still land.
+      expect(await usage.getStatus()).toMatchObject({ requested: false, confirmed: false });
 
       // The grant lands after the refusal and turns collection back on.
       landLate();
