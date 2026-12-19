@@ -1061,24 +1061,32 @@ function verifierFor(
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual([minted, fetched], [0, 0]);
 
-  // The same for a token source that answers and a caller that aborts before the request.
-  const afterToken = new AbortController();
-  const second = createPlayIntegrityClient({
-    getAccessToken: () => {
-      afterToken.abort();
-      return accessToken;
-    },
-    fetch: async () => {
-      fetched += 1;
-      return Response.json({ tokenPayloadExternal: {} });
-    },
-  });
-  assert.equal(
-    (await apiErrorOf(second.decodeIntegrityToken({ packageName, integrityToken, signal: afterToken.signal }))).code,
-    'PLAY_INTEGRITY_API_ABORTED',
-  );
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.equal(fetched, 0);
+  // Wherever the abort falls after the token source answered, the request
+  // never starts with a signal that is already aborted. The abort is moved
+  // one turn of the job queue at a time across the point where the request
+  // is queued.
+  for (let turns = 0; turns <= 12; turns += 1) {
+    const afterToken = new AbortController();
+    let startedAborted = 0;
+    const racing = createPlayIntegrityClient({
+      getAccessToken: () => {
+        let turn = Promise.resolve();
+        for (let passed = 0; passed < turns; passed += 1) {
+          turn = turn.then(() => undefined);
+        }
+        void turn.then(() => afterToken.abort());
+        return accessToken;
+      },
+      fetch: async (_url, init) => {
+        startedAborted += init?.signal?.aborted === true ? 1 : 0;
+        return Response.json({ tokenPayloadExternal: {} });
+      },
+    });
+    await racing.decodeIntegrityToken({ packageName, integrityToken, signal: afterToken.signal })
+      .catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(startedAborted, 0, `an abort ${String(turns)} turns after the token`);
+  }
 }
 
 // The caller's abort also ends a response whose body stalls after the headers
