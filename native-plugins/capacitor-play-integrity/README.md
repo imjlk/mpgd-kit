@@ -12,9 +12,10 @@ The full setup, from Play Console to the server check, is in
 [Play Integrity](../../docs/PLAY_INTEGRITY.md).
 
 Kit's checks compile the plugin, run its policy tests on the JVM, and assemble
-its release AAR. They do not establish a real verdict: Play answers only an
-install it distributed, for an app linked to a Google Cloud project. Validate
-it in a game-owned Play Console project before relying on it.
+its release AAR. They do not establish a real verdict: that takes a device
+with Google Play and an app linked to a Google Cloud project, and a passing
+one takes an install Play distributed. Validate it in a game-owned Play
+Console project before relying on it.
 
 ## Install
 
@@ -80,7 +81,7 @@ a rejection.
 | `PLAY_INTEGRITY_NOT_PREPARED` | `requestToken` before any `prepare` named the project | No |
 | `PLAY_INTEGRITY_UNAVAILABLE` | No plugin in this shell, or not Android | No |
 | `PLAY_INTEGRITY_TIMEOUT` | No answer within 60 seconds | Yes |
-| `PLAY_INTEGRITY_INTERRUPTED` | The activity was destroyed mid-call | Yes |
+| `PLAY_INTEGRITY_INTERRUPTED` | The activity was destroyed mid-call, or another `prepare` changed the project while the call waited | Yes |
 | `PLAY_INTEGRITY_UNKNOWN_ERROR` | A failure Play did not classify | No |
 | `PLAY_INTEGRITY_API_NOT_AVAILABLE` | Play Integrity is not available on this device | No |
 | `PLAY_INTEGRITY_PLAY_STORE_NOT_FOUND` | No official Play Store app | No |

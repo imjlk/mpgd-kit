@@ -24,10 +24,11 @@ common on legitimate devices (an old Play Store, no network, a custom ROM, a
 build installed from a file).
 
 The kit's checks compile the plugin, run its tests, and exercise the server
-code against sample payloads. None of them produces a real verdict: Play
-answers only an install it distributed, for an app linked to a Google Cloud
-project. Run the [device check](#on-a-device) in a game-owned Play Console
-project before relying on it.
+code against sample payloads. None of them produces a real verdict: that takes
+a device with Google Play and an app linked to a Google Cloud project, and a
+passing one takes an install Play distributed. Run the
+[device check](#on-a-device) in a game-owned Play Console project before
+relying on it.
 
 ## How a request is protected
 
@@ -283,7 +284,9 @@ or permission problem, an outage), `MALFORMED_VERDICT`.
 **The log hook.** `onVerification` receives one event per verification:
 package, action, outcome, findings, mode, the three verdicts, device labels,
 version code, token age, and error or client-failure codes. It carries no
-token, no request hash, no certificate digest, and no player identity. Log it,
+token, no request hash, no certificate digest, and no player identity: a
+client names its own failure code, so the event keeps it only when it is one
+the plugin reports (`playIntegrityClientFailureCodes`). Log it,
 or count it in Analytics Engine, and watch the share of each finding per app
 version before deciding anything. A throwing hook never changes the answer,
 and one that takes longer than `timeoutMs` is not waited for; hand slow work
@@ -412,7 +415,7 @@ would refuse them all.
 
 ### On a device
 
-A real verdict needs all of:
+A passing verdict needs all of:
 
 1. the app created in Play Console and linked to the Cloud project;
 2. a build installed **from Play** (an internal testing track is enough) on a
@@ -420,11 +423,21 @@ A real verdict needs all of:
 3. the project number in the gateway and the service-account secret on the
    server.
 
+That build is the positive control. Google's verdict reference also describes
+answers for other installs (`UNLICENSED` for an app the user sideloaded,
+`UNRECOGNIZED_VERSION` for a certificate or package Play does not know), so a
+build installed another way is expected to be flagged, not left without a
+verdict.
+
 Then check, in the server's log events:
 
 - a Play-installed build on a certified phone: `outcome: passed`;
-- a build installed from a file (`adb install`): `APP_NOT_LICENSED`, and
-  `APP_NOT_RECOGNIZED` as well when it is signed with another key than Play's;
+- a build installed from a file (`adb install`) for an account that never got
+  the app from Play: `APP_NOT_LICENSED`, and `APP_NOT_RECOGNIZED` as well when
+  it is signed with another key than Play's. The licensing verdict is about
+  the account's entitlement: Google notes that on some older devices an
+  account keeps it after uninstalling the app, so use an account without one
+  for this check;
 - an emulator, or a rooted device: `DEVICE_INTEGRITY_NOT_MET` (Play sends no
   device label), or a `TOKEN_MISSING` with a `PLAY_INTEGRITY_*` client code
   where there is no Play Store;
