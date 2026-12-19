@@ -177,18 +177,28 @@ export function createCapacitorIntegrityProvider(input: {
     if (prepared) {
       return Promise.resolve(undefined);
     }
-    preparing ??= (async () => {
+    if (preparing !== undefined) {
+      return preparing;
+    }
+    const attempt = (async () => {
       try {
         await plugin.prepare({ cloudProjectNumber });
         prepared = true;
         return undefined;
       } catch (error) {
         return failureOf(error);
-      } finally {
-        preparing = undefined;
       }
     })();
-    return preparing;
+    preparing = attempt;
+    // Cleared once the attempt has settled, not inside it: a plugin that
+    // throws before it returns a promise settles the attempt before
+    // `preparing` is assigned, and the failure would be kept for good.
+    void attempt.then(() => {
+      if (preparing === attempt) {
+        preparing = undefined;
+      }
+    });
+    return attempt;
   };
 
   return {

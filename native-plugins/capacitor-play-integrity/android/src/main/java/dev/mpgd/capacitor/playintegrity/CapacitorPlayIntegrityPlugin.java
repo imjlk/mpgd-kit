@@ -51,6 +51,13 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
      */
     private int prepareGeneration;
 
+    /**
+     * Ends the prepare in flight when Play never answers it. Without it the
+     * listeners list would stay, and every later call would join a prepare
+     * that is never going to finish.
+     */
+    private Runnable prepareDeadline;
+
     private boolean destroyed;
 
     @Override
@@ -67,6 +74,7 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
     protected void handleOnDestroy() {
         destroyed = true;
         prepareGeneration += 1;
+        clearPrepareDeadline();
         preparing = null;
         provider = null;
         // Each answer clears its own timer; a call still queued for the main
@@ -175,7 +183,8 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
                             return;
                         }
                         answer.reject(failureOf(error));
-                    });
+                    })
+                    .addOnCanceledListener(() -> answer.reject(PlayIntegrityPolicy.unknown()));
             } catch (RuntimeException error) {
                 logUnexpected("token request", error);
                 answer.reject(PlayIntegrityPolicy.unknown());
@@ -202,22 +211,38 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
     private void startPrepare() {
         prepareGeneration += 1;
         final int generation = prepareGeneration;
+        clearPrepareDeadline();
         final StandardIntegrityManager active = manager;
         final Long number = cloudProjectNumber;
         if (active == null || number == null) {
             finishPrepare(generation, null, PlayIntegrityPolicy.unavailable());
             return;
         }
+        // A prepare Play never answers (or cancels) must not keep later calls
+        // waiting behind it: after the bound its listeners get a timeout and
+        // the next call starts a new prepare. A late answer of this prepare is
+        // still used when no newer prepare has started.
+        final Runnable deadline = () -> finishPrepare(generation, null, PlayIntegrityPolicy.timeout());
+        prepareDeadline = deadline;
+        mainHandler.postDelayed(deadline, PlayIntegrityPolicy.CALL_TIMEOUT_MILLIS);
         try {
             active
                 .prepareIntegrityToken(
                     PrepareIntegrityTokenRequest.builder().setCloudProjectNumber(number).build())
                 .addOnSuccessListener(prepared -> finishPrepare(
                     generation, prepared, prepared == null ? PlayIntegrityPolicy.unknown() : null))
-                .addOnFailureListener(error -> finishPrepare(generation, null, failureOf(error)));
+                .addOnFailureListener(error -> finishPrepare(generation, null, failureOf(error)))
+                .addOnCanceledListener(() -> finishPrepare(generation, null, PlayIntegrityPolicy.unknown()));
         } catch (RuntimeException error) {
             logUnexpected("prepare", error);
             finishPrepare(generation, null, PlayIntegrityPolicy.unknown());
+        }
+    }
+
+    private void clearPrepareDeadline() {
+        if (prepareDeadline != null) {
+            mainHandler.removeCallbacks(prepareDeadline);
+            prepareDeadline = null;
         }
     }
 
@@ -226,6 +251,7 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
         if (destroyed || generation != prepareGeneration) {
             return;
         }
+        clearPrepareDeadline();
         List<ProviderListener> listeners = preparing;
         preparing = null;
         provider = failure == null ? prepared : null;

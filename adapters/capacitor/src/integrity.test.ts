@@ -188,6 +188,17 @@ describe('createCapacitorIntegrityProvider', () => {
     expect(plugin.prepare).toHaveBeenCalledTimes(3);
   });
 
+  it('does not keep the failure of a plugin that throws before it returns a promise', async () => {
+    const plugin = createPlugin();
+    plugin.prepare.mockImplementationOnce(() => {
+      throw new Error('the native method is missing');
+    });
+    const { provider } = createProvider({ plugin });
+    await expect(provider.prepare()).resolves.toBe(false);
+    await expect(provider.requestToken(requestHash)).resolves.toMatchObject({ ok: true });
+    expect(plugin.prepare).toHaveBeenCalledTimes(2);
+  });
+
   it('maps a rejected token request by the plugin code and its retry answer', async () => {
     const cases: readonly (readonly [Error | unknown, object])[] = [
       [rejection('PLAY_INTEGRITY_NETWORK_ERROR', true), { reason: 'transient', code: 'PLAY_INTEGRITY_NETWORK_ERROR' }],
