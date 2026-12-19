@@ -992,9 +992,17 @@ export function installGameFiles(
   try {
     for (const file of files) {
       const destination = safeDestination(gameRoot, file.path);
-      const created = mkdirSync(path.dirname(destination), { recursive: true });
+      const directory = path.dirname(destination);
+      const created = mkdirSync(directory, { recursive: true });
       if (created !== undefined) {
-        createdDirectories.push(created);
+        // This call created every directory from `created` down to `directory`.
+        const first = path.resolve(created);
+        for (let current = directory; ; current = path.dirname(current)) {
+          createdDirectories.push(current);
+          if (current === first || path.dirname(current) === current) {
+            break;
+          }
+        }
       }
       assertNotSymlink(destination);
       const previous = existsSync(destination) ? lstatSync(destination) : undefined;
@@ -1087,8 +1095,16 @@ export function installGameFiles(
       }
     }
     if (failed) {
-      for (const directory of createdDirectories.reverse()) {
-        removeEmptyDirectories(directory);
+      // Only the directories this call created, deepest first, and only while
+      // empty: anything another process put there in the meantime stays.
+      for (const directory of [...new Set(createdDirectories)].sort(
+        (a, b) => b.length - a.length,
+      )) {
+        try {
+          rmdirSync(directory);
+        } catch {
+          // Not empty, or not removable: it stays, and the failure reported is the write's.
+        }
       }
     }
   }
@@ -1115,22 +1131,6 @@ function writeNewFile(destination: string, content: string): void {
       unlinkSync(destination);
     }
     throw error;
-  }
-}
-
-/** Removes `directory` and the directories under it, bottom up, while they hold nothing. */
-function removeEmptyDirectories(directory: string): void {
-  try {
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        removeEmptyDirectories(path.join(directory, entry.name));
-      }
-    }
-    if (readdirSync(directory).length === 0) {
-      rmdirSync(directory);
-    }
-  } catch {
-    // A directory that cannot be read or removed stays; the failure reported is the write's.
   }
 }
 

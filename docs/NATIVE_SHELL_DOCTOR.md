@@ -49,7 +49,7 @@ Every finding ends with what resolves it:
 
 | `fix` | Meaning |
 | --- | --- |
-| `init` | Rerun `mpgd target init capacitor`. The report prints the command with the `--game`, `--app-id`, `--display-name` and `--providers` the shell records; add `--dry-run` to see its plan first |
+| `init` | Rerun `mpgd target init capacitor`. The report prints the command with the `--game`, `--app-id`, `--display-name` and `--providers` the shell records, quoted for a POSIX shell; add `--dry-run` to see its plan first |
 | `migrate` | `mpgd target shell migrate --apply` settles it |
 | `manual` | The game's own edit: a file from a console, a signing setting, a layout the tool does not edit |
 
@@ -95,8 +95,9 @@ providers requested on a command line.
   `android-backup-policy` turns backups off in a project that turned them on.
   Read the diff, and leave a step out with `--only` when the game's value is
   deliberate.
-- A step that cannot finish changes nothing: its state is `manual`, and its
-  note says what to add by hand.
+- A `manual` step changes nothing: a step that cannot make any of its edit
+  is `manual`, and its note says what to add by hand. A `pending` step with
+  a note has made the part in its diff, and the note names the rest.
 - A step whose input is missing, such as the Android manifest or the Xcode
   project, is not run. It is `manual`, not `in place`, and its note names the
   missing file.

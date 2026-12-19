@@ -477,12 +477,20 @@ export function formatNativeShellMigrationPlan(plan: NativeShellMigrationPlan): 
   return lines;
 }
 
+/**
+ * A value as one POSIX shell word: as it is when it holds only characters a
+ * shell leaves alone, otherwise in single quotes, which expand nothing.
+ */
+function shellQuote(value: string): string {
+  return /^[\w@%+=:,./-]+$/u.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
+}
+
 function fixLine(finding: NativeShellDoctorFinding, report: NativeShellDoctorReport): string {
   if (finding.fix === 'init') {
     // The initializer asks for the identity again; the shell records it.
-    return `rerun mpgd target init capacitor --game ${report.gameRoot} --app-id ${report.shell.appId} `
-      + `--display-name ${JSON.stringify(report.shell.displayName)}${
-        report.shell.providers.length === 0 ? '' : ` --providers ${report.shell.providers.join(',')}`
+    return `rerun mpgd target init capacitor --game ${shellQuote(report.gameRoot)} `
+      + `--app-id ${shellQuote(report.shell.appId)} --display-name ${shellQuote(report.shell.displayName)}${
+        report.shell.providers.length === 0 ? '' : ` --providers ${shellQuote(report.shell.providers.join(','))}`
       } (add --dry-run to see its plan first)`;
   }
   if (finding.fix === 'migrate') {

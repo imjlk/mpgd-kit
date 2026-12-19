@@ -894,6 +894,33 @@ try {
     );
     assert.equal(readFileSync(path.join(root, 'added/other.txt'), 'utf8'), 'theirs');
     assert.deepEqual(readdirSync(path.join(root, 'added')).sort(), ['new.txt', 'other.txt']);
+
+    // A failed write removes the directories it created, and only those: one
+    // another process made inside them in the meantime stays, with its parents.
+    const failing = (made?: string) => (): void => {
+      if (made !== undefined) {
+        mkdirSync(path.join(root, made), { recursive: true });
+      }
+      throw new Error('The disk is full.');
+    };
+    assert.throws(
+      () => installGameFiles(root, [{ path: 'made/deep/a.txt', content: 'a' }], failing()),
+      /The disk is full\./u,
+    );
+    assert.equal(existsSync(path.join(root, 'made')), false);
+    assert.throws(
+      () =>
+        installGameFiles(
+          root,
+          [{ path: 'made/deep/a.txt', content: 'a' }],
+          failing('made/deep/theirs'),
+        ),
+      /The disk is full\./u,
+    );
+    assert.deepEqual(
+      readdirSync(path.join(root, 'made'), { recursive: true, encoding: 'utf8' }).sort(),
+      ['deep', path.join('deep', 'theirs')],
+    );
   }
 
   // A step without the file it reads is not run, and not called in place.
@@ -1074,8 +1101,33 @@ try {
     const lines = formatNativeShellDoctorReport(inspectNativeShell({ gameRoot: root }));
     assert.ok(
       lines.includes(
-        `    fix: rerun mpgd target init capacitor --game ${realpathSync(root)} --app-id ${appId} --display-name ${
-          JSON.stringify(displayName)} (add --dry-run to see its plan first)`,
+        `    fix: rerun mpgd target init capacitor --game ${realpathSync(root)} --app-id ${appId} --display-name '${displayName}' (add --dry-run to see its plan first)`,
+      ),
+      lines.join('\n'),
+    );
+  }
+
+  // The printed command is quoted for a shell: a path with a space and a name
+  // with quotes or a dollar sign each stay one argument, unexpanded.
+  {
+    const root = createShell();
+    roots.push(root);
+    rmSync(shellFile(root, 'ios'), { recursive: true });
+    const report = inspectNativeShell({ gameRoot: root });
+    const lines = formatNativeShellDoctorReport({
+      ...report,
+      gameRoot: '/games/my game',
+      shell: {
+        ...report.shell,
+        displayName: `It's $HOME "now"`,
+        providers: ['analytics', 'crash-reporting'],
+      },
+    });
+    assert.ok(
+      lines.includes(
+        "    fix: rerun mpgd target init capacitor --game '/games/my game' --app-id dev.example.shell "
+          + `--display-name 'It'\\''s $HOME "now"' --providers analytics,crash-reporting `
+          + '(add --dry-run to see its plan first)',
       ),
       lines.join('\n'),
     );
