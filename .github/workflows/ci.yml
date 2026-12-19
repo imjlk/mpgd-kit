@@ -800,7 +800,12 @@ jobs:
         # tests, and assembles the release AAR.
         working-directory: apps/mobile-capacitor/android
         run: ./gradlew -PmpgdPlayBillingPluginTest=true :mpgd-capacitor-play-billing:testDebugUnitTest :mpgd-capacitor-play-billing:assembleRelease
-      - name: Assemble the packed Google Play Billing provider
+      - name: Build and test optional Play Integrity plugin
+        # Java over Google's Play Integrity library: compiles the plugin, runs
+        # its JVM policy tests, and assembles the release AAR.
+        working-directory: apps/mobile-capacitor/android
+        run: ./gradlew -PmpgdPlayIntegrityPluginTest=true :mpgd-capacitor-play-integrity:testDebugUnitTest :mpgd-capacitor-play-integrity:assembleRelease
+      - name: Assemble the packed Google Play Billing provider and Play Integrity plugin
         run: pnpm smoke:native-packed-store-plugins android
       - run: pnpm smoke:target android
 

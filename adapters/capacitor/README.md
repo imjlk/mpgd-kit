@@ -513,6 +513,39 @@ the device. Pass `analytics: false` to leave the plugin alone, or
 before the game starts, and the event mapping are in
 [platform analytics](../../docs/PLATFORM_ANALYTICS.md#android-and-ios).
 
+## Integrity
+
+`gateway.integrity` (`@mpgd/platform/integrity`) asks Google Play for an
+integrity token bound to one request, when the Android shell has
+`@mpgd/capacitor-play-integrity`
+(`mpgd target init capacitor --providers play-integrity`) and the game passes
+the number of the Google Cloud project linked in Play Console. The adapter
+reaches the native plugin by its registered name, so the game does not depend
+on the npm package.
+
+```ts
+import { createPlatformIntegrityRequestHash } from '@mpgd/platform/integrity';
+
+const gateway = createCapacitorPlatformGateway({
+  target: 'android',
+  appVersion,
+  buildId,
+  integrity: { cloudProjectNumber: '123456789012' },
+});
+const requestHash = await createPlatformIntegrityRequestHash(['claim-reward', nonce]);
+const integrity = await gateway.integrity?.requestToken(requestHash);
+// Send `integrity` with the request, whether it holds a token or a failure.
+```
+
+The provider never throws and never decides: the game's server has Google
+decode the token and reads the verdict (`@mpgd/game-services/play-integrity`).
+It answers `play-integrity`, `available` when configured, `not-configured`
+without a project number, and `none`, `unsupported` on iOS or in a shell
+without the plugin. Nothing is asked of Play until the game calls `prepare`
+or `requestToken`. Pass `integrity: false` to leave `gateway.integrity` out.
+Setup, request binding, the observe-only start and the privacy answers are in
+[Play Integrity](../../docs/PLAY_INTEGRITY.md).
+
 ## App Store server-side transaction signatures
 
 The server-side verifier lives in `@mpgd/game-services/app-store-server`

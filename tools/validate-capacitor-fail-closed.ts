@@ -242,6 +242,65 @@ for (const name of ['@mpgd/capacitor-play-billing', '@mpgd/capacitor-storekit'])
   );
 }
 
+// Play Integrity is optional and Android only. The adapter reaches the
+// plugin by its registered name and never imports the package, so a shell
+// without it, and every iOS shell, answers `unsupported` instead of
+// failing; the reference shell does not bundle it; and neither the plugin
+// nor the adapter decides anything about a token: the game's server does.
+{
+  const integrityPackage = manifest(
+    read('native-plugins/capacitor-play-integrity/package.json'),
+    'Play Integrity plugin',
+  );
+  assert.deepEqual(
+    Object.keys(integrityPackage.capacitor ?? {}),
+    ['android'],
+    '@mpgd/capacitor-play-integrity: Android is its only Capacitor platform',
+  );
+  assert.equal(
+    referenceShell.dependencies?.['@mpgd/capacitor-play-integrity'],
+    undefined,
+    'The reference shell must not bundle @mpgd/capacitor-play-integrity',
+  );
+  const nativeIntegrity = read(
+    'native-plugins/capacitor-play-integrity/android/src/main/java/dev/mpgd/capacitor/playintegrity/CapacitorPlayIntegrityPlugin.java',
+  );
+  assert.match(nativeIntegrity, /@CapacitorPlugin\(name = "CapacitorPlayIntegrity"\)/u);
+  const adapterIntegrity = read('adapters/capacitor/src/integrity.ts');
+  assert.match(
+    adapterIntegrity,
+    /capacitorPlayIntegrityPluginName = 'CapacitorPlayIntegrity'/u,
+    'The adapter must reach the Play Integrity plugin by its registered name',
+  );
+  for (const file of ['adapters/capacitor/src/integrity.ts', 'adapters/capacitor/src/index.ts']) {
+    assert.doesNotMatch(
+      read(file),
+      /from '@mpgd\/capacitor-play-integrity'/u,
+      `${file}: the adapter must not import the Play Integrity plugin package`,
+    );
+  }
+  assert.match(
+    adapterIntegrity,
+    /input\.target === 'android' && isPluginAvailable\(capacitorPlayIntegrityPluginName\)/u,
+    'The adapter must ask for the Play Integrity plugin on Android only',
+  );
+  assert.match(
+    read('native-plugins/capacitor-play-integrity/src/errors.ts'),
+    /'UNIMPLEMENTED'/u,
+    'Play Integrity: a missing native plugin must map to PLAY_INTEGRITY_UNAVAILABLE',
+  );
+  for (const [file, source] of [
+    ['plugin', nativeIntegrity],
+    ['adapter', adapterIntegrity],
+  ] as const) {
+    assert.doesNotMatch(
+      source,
+      /decodeIntegrityToken|playintegrity\.googleapis\.com/u,
+      `The Play Integrity ${file} must not decode a token: only the game's server does`,
+    );
+  }
+}
+
 // The generated and private starter gateways register the store providers
 // through the plugins' service-provider factories and never finish, consume,
 // or grant on their own; the reconciler does that after the ledger grant.

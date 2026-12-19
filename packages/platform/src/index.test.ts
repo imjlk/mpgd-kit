@@ -136,6 +136,7 @@ describe('main entry import closure', () => {
       'commerce-contract.ts',
       'crash-reporting.ts',
       'index.ts',
+      'integrity.ts',
       'notifications-contract.ts',
       'purchase-presentation.ts',
       'reviews-contract.ts',
