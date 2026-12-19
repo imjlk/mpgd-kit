@@ -291,3 +291,8 @@ edits plugin files in `node_modules`, so it would change those shared copies.
   ```bash
   pnpm --dir apps/mobile-capacitor install --ignore-workspace --config.enable-global-virtual-store=false --config.package-import-method=clone-or-copy
   ```
+
+  A shell whose `package.json` takes versions from a catalog (`catalog:`)
+  cannot be installed this way, because `--ignore-workspace` reads no
+  catalog: rerun `mpgd target init capacitor`, which passes those entries to
+  the shell install (see [Game development](GAME_DEVELOPMENT.md)).

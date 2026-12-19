@@ -32,7 +32,12 @@ import { shellUsesCrashlytics } from './crash-reporting-starter.js';
 import { readIosReleaseInfoPlist } from './native-shell-identity.js';
 import { shellUsesFirebaseMessaging } from './native-shell-store-policy.js';
 import { inspectNativeStorePolicy } from './native-store-policy-inspection.js';
-import { readShellReleaseAgeExclusions } from './shell-release-age.js';
+import {
+  foreignShellWorkspaceFileMessage,
+  readShellCatalog,
+  shellHasForeignWorkspaceFile,
+} from './shell-catalog.js';
+import { findPnpmWorkspaceFile, readShellReleaseAgeExclusions } from './shell-release-age.js';
 
 /**
  * Reads a game-owned Capacitor shell against the CLI release that runs it.
@@ -263,10 +268,14 @@ export function inspectNativeShell(input: {
 }): NativeShellDoctorReport {
   const shell = readShellRecord(input.gameRoot);
   const findings: NativeShellDoctorFinding[] = [];
+  // The copy reads the shell's catalogs from the game's workspace file, which
+  // may sit above the game and so outside the copy.
+  const workspaceFile = findPnpmWorkspaceFile(shell.gameRoot) ?? null;
   const initializerOf = (gameRoot: string): InitializerReading => readInitializer(
     gameRoot,
     shell,
     input.templateRoot,
+    workspaceFile,
   );
   const initializer = initializerOf(shell.gameRoot);
   const { migration, storeRelease, storeReleaseFailures, settledNotes } = withStage(shell, (stage) => {
@@ -409,6 +418,19 @@ export function inspectNativeShell(input: {
       message: `Part of minimumReleaseAgeExclude in ${releaseAge.workspaceFile ?? 'pnpm-workspace.yaml'} is `
         + 'written in a form this tool does not read, so an @mpgd entry the game declares may not reach '
         + "the shell's own install; write the list as one quoted entry per line.",
+      fix: 'manual',
+    });
+  }
+  // A catalog entry that cannot be resolved is the initializer's refusal
+  // above; a workspace file of the shell's own stops the install only.
+  const shellDirectory = path.join(shell.gameRoot, capacitorShellPath);
+  const catalog = readShellCatalog(shellDirectory, releaseAge.workspaceFile);
+  if (catalog.references.length > 0 && catalog.problems.length === 0
+    && shellHasForeignWorkspaceFile(shellDirectory)) {
+    findings.push({
+      source: 'install',
+      level: 'error',
+      message: foreignShellWorkspaceFileMessage(catalog, capacitorShellPath),
       fix: 'manual',
     });
   }
@@ -760,6 +782,7 @@ function readInitializer(
   gameRoot: string,
   shell: ShellRecord,
   templateRoot: string | undefined,
+  workspaceFile: string | null,
 ): InitializerReading {
   try {
     const plan = planCapacitorShellStarter({
@@ -767,6 +790,7 @@ function readInitializer(
       appId: shell.appId,
       displayName: shell.displayName,
       ...(templateRoot === undefined ? {} : { templateRoot }),
+      workspaceFile,
     });
     return {
       changedFiles: plan.changedFiles,

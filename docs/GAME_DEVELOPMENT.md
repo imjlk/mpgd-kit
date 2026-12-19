@@ -310,8 +310,9 @@ incomplete `android` or `ios` directory, repair or remove only that game-owned
 directory before retrying; the initializer refuses to replace it.
 
 The shell is installed on its own (`pnpm install --ignore-workspace`), so it
-keeps a lockfile and `node_modules` of its own and reads no
-`pnpm-workspace.yaml`. pnpm holds back versions published within its
+keeps a lockfile and `node_modules` of its own and reads none of the game's
+`pnpm-workspace.yaml` (a shell with catalog dependencies reads one the
+initializer writes, as described below). pnpm holds back versions published within its
 `minimumReleaseAge` window (one day by default) and stops an install whose
 lockfile names one (`ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`). On the day of a
 kit release the shell pins `@mpgd` versions that new, so the initializer
@@ -326,10 +327,42 @@ pnpm's default window, and the install fails until the version is old enough.
 A failed shell install ends with a note that names this cause and how many
 entries were applied. When the shell has no lockfile yet, pnpm takes the new
 versions anyway and records them in a `pnpm-workspace.yaml` inside the shell;
-the initializer removes that file, which no shell install reads, and prints
-what it listed (a new file that holds anything else is kept and reported). A
-`pnpm-workspace.yaml` the shell already had is left alone; delete one that
-an earlier CLI release left behind.
+the initializer removes that file, which a later standalone install does not
+read, and prints what it listed (a new file that holds anything else is kept
+and reported). A `pnpm-workspace.yaml` the shell already had is left alone;
+delete one that an earlier CLI release left behind.
+
+A shell dependency may take its version from a
+[catalog](https://pnpm.io/catalogs) of that same `pnpm-workspace.yaml`
+(`"typescript": "catalog:"` or `"catalog:<name>"`). pnpm reads catalogs only
+from a workspace file, with no flag or setting for them, and a standalone
+install reads no workspace file, so it would stop with
+`ERR_PNPM_CATALOG_ENTRY_NOT_FOUND_FOR_SPEC`. For such a shell the initializer
+resolves each `catalog:` dependency of `apps/mobile-capacitor/package.json`
+from the game's workspace file, writes those entries and nothing else into a
+temporary `apps/mobile-capacitor/pnpm-workspace.yaml` that starts with an
+`# mpgd:` marker line, installs the shell as the root of a workspace of its
+own (without `--ignore-workspace`), and removes the file when the install
+ends, also after a failure. The shell keeps its own lockfile and
+`node_modules`; the lockfile records the catalog versions. The checks on the
+shell's pinned `@capacitor/cli` and `typescript` read the catalog version. The
+`@mpgd` release-age entries are passed as above, and versions pnpm records in
+the temporary file go with it and are listed.
+
+A `catalog:` dependency the initializer cannot resolve stops it before pnpm
+runs or anything is written, and the message names each one with the reason:
+the workspace file defines no such catalog or no such entry, writes the
+catalog in a form the CLI does not read (such as an anchor, an alias, a tag
+or a multi-line value), defines the default catalog both as `catalog` and as
+`catalogs.default`, or gives a value YAML does not read as a string (quote
+it) or a `workspace:`, `file:`, `link:` or path value, which the shell's own
+install cannot resolve from its directory. Define the entry in the game's
+`pnpm-workspace.yaml` or pin an exact version in the shell's `package.json`.
+The initializer never writes over a `pnpm-workspace.yaml` the shell already
+has: it stops and names the file, and `mpgd target shell doctor` reports it.
+A file with the marker line that an interrupted install left behind is
+removed, and reported, at the next run. Shells without `catalog:`
+dependencies are installed as before.
 
 `--providers` takes comma-separated ids and records all of them in
 `mpgd.native-shell.json`. Two ids also install a kit store plugin:

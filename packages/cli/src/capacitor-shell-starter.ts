@@ -109,6 +109,21 @@ import {
 } from './native-shell-identity.js';
 import { planNotificationsBuildApprovals } from './pnpm-build-approvals.js';
 import {
+  catalogVersionOf,
+  describeShellSpecifier,
+  foreignShellWorkspaceFileMessage,
+  readShellCatalog,
+  removeShellCatalogWorkspaceFile,
+  resolveShellCatalog,
+  shellCatalogFailure,
+  shellCatalogFileNotice,
+  shellWorkspaceRootEnvironment,
+  withCatalogVersions,
+  writeShellCatalogWorkspaceFile,
+  type ShellCatalogResolution,
+} from './shell-catalog.js';
+import {
+  findPnpmWorkspaceFile,
   hasShellWorkspaceFile,
   readShellReleaseAgeExclusions,
   removeWrittenShellWorkspaceFile,
@@ -250,6 +265,12 @@ export interface CapacitorShellStarterInput {
    * only checks the gateway and warns.
    */
   readonly templateRoot?: string;
+  /**
+   * The pnpm-workspace.yaml whose catalogs the shell's `catalog:`
+   * dependencies name: the one that installs the game. `null` for none;
+   * when omitted, the nearest one at or above the game root.
+   */
+  readonly workspaceFile?: string | null;
 }
 
 export interface CapacitorShellStarterPlan {
@@ -367,15 +388,34 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     );
   }
   const existingShellPackageFile = path.join(gameRoot, shellPath, 'package.json');
-  const existingShellManifestDependencies = existsSync(existingShellPackageFile)
-    ? readJsonObject(existingShellPackageFile).dependencies
+  const existingShellManifest = existsSync(existingShellPackageFile)
+    ? readJsonObject(existingShellPackageFile)
     : undefined;
+  // A `catalog:` dependency of the shell is checked as the version its
+  // catalog entry holds. One that cannot be resolved would stop the shell's
+  // install, so the plan stops first, before anything is written.
+  const shellCatalog = existingShellManifest === undefined
+    ? undefined
+    : resolveShellCatalog(
+        existingShellManifest,
+        input.workspaceFile === undefined
+          ? findPnpmWorkspaceFile(gameRoot)
+          : (input.workspaceFile ?? undefined),
+      );
+  if (shellCatalog !== undefined && shellCatalog.problems.length > 0) {
+    throw new Error(shellCatalogFailure(shellCatalog, shellPath));
+  }
+  const existingShellManifestDependencies = existingShellManifest?.dependencies;
   assertAdMobMatchesCapacitor(capacitorMajor, [
     ['The game', gameDependencies[admobCapacitorPlugin]],
     [
       'The shell',
       isRecord(existingShellManifestDependencies)
-        ? existingShellManifestDependencies[admobCapacitorPlugin]
+        ? catalogVersionOf(
+            shellCatalog,
+            admobCapacitorPlugin,
+            existingShellManifestDependencies[admobCapacitorPlugin],
+          )
         : undefined,
     ],
   ]);
@@ -529,11 +569,15 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     ...(notifications?.files ?? []),
   ];
   const notificationPlugins = notifications?.shellPlugins ?? [];
+  // The provider plans compare the shell's versions: catalog entries stand for theirs.
   const existingShellDependencies = packageContent === undefined
     ? undefined
-    : requireObject(
-        parseJsonObject(packageContent, 'existing shell package').dependencies,
-        'existing shell dependencies',
+    : withCatalogVersions(
+        requireObject(
+          parseJsonObject(packageContent, 'existing shell package').dependencies,
+          'existing shell dependencies',
+        ),
+        shellCatalog,
       );
   const crashReporting = requestedProviderIds.includes(crashReportingProviderId)
     ? planCrashReportingProvider({ gameRoot, shellPath, existingShellDependencies, warnings })
@@ -645,6 +689,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
       shellDependencies,
       capacitorVersion,
       typescriptVersion,
+      shellCatalog,
     );
   }
   if (configContent !== undefined) {
@@ -1198,7 +1243,13 @@ function safeDestination(gameRoot: string, relative: string): string {
 }
 
 export interface CapacitorShellCommandRunner {
-  run(command: string, args: readonly string[], cwd: string): void;
+  /** `options.env`: variables to set for the command on top of the CLI's own environment. */
+  run(
+    command: string,
+    args: readonly string[],
+    cwd: string,
+    options?: { readonly env?: Readonly<Record<string, string>> },
+  ): void;
 }
 
 /**
@@ -1288,13 +1339,29 @@ export function materializeCapacitorShellStarter(
  *   naming kit versions published within pnpm's release-age window stops the
  *   install. The game's entries for kit packages are passed as flags; they are
  *   read after the game's own install, where pnpm may have just added one.
+ * - no catalog applies. A shell with `catalog:` dependencies is installed
+ *   with the entries it uses in a workspace file of its own instead
+ *   (`shell-catalog.ts`), which is otherwise the same standalone install.
  */
 export function installCapacitorShellStandalone(
   gameRoot: string,
   runner: CapacitorShellCommandRunner,
 ): void {
   const shellDirectory = path.join(gameRoot, shellPath);
+  // A catalog file an interrupted install left behind is the CLI's own.
+  const leftover = removeShellCatalogWorkspaceFile(shellDirectory);
+  const leftoverNotice = leftover === undefined
+    ? undefined
+    : shellCatalogFileNotice(shellPath, leftover, true);
+  if (leftoverNotice !== undefined) {
+    console.warn(`[mpgd] ${leftoverNotice}`);
+  }
   const releaseAge = readShellReleaseAgeExclusions(gameRoot);
+  const catalog = readShellCatalog(shellDirectory, releaseAge.workspaceFile);
+  if (catalog.references.length > 0) {
+    installShellWithCatalog(gameRoot, shellDirectory, runner, releaseAge, catalog);
+    return;
+  }
   const hadWorkspaceFile = hasShellWorkspaceFile(shellDirectory);
   try {
     runner.run(
@@ -1322,6 +1389,59 @@ export function installCapacitorShellStandalone(
     const written = hadWorkspaceFile ? undefined : removeWrittenShellWorkspaceFile(shellDirectory);
     if (written !== undefined) {
       console.warn(`[mpgd] ${writtenShellWorkspaceFileNotice(shellPath, written)}`);
+    }
+  }
+}
+
+/**
+ * The standalone install of a shell with `catalog:` dependencies: the
+ * entries it uses go into a pnpm-workspace.yaml of the shell's own, which
+ * pnpm reads as the root of a workspace of one (so not with
+ * --ignore-workspace), and which is removed when the install ends. The
+ * environment keeps pnpm on that file even when the caller's names another
+ * workspace. pnpm records versions it takes early in that file, and the
+ * notice lists them.
+ */
+function installShellWithCatalog(
+  gameRoot: string,
+  shellDirectory: string,
+  runner: CapacitorShellCommandRunner,
+  releaseAge: ReturnType<typeof readShellReleaseAgeExclusions>,
+  catalog: ShellCatalogResolution,
+): void {
+  if (catalog.problems.length > 0) {
+    throw new Error(shellCatalogFailure(catalog, shellPath));
+  }
+  if (!writeShellCatalogWorkspaceFile(catalog, shellDirectory)) {
+    throw new Error(foreignShellWorkspaceFileMessage(catalog, shellPath));
+  }
+  try {
+    runner.run(
+      'pnpm',
+      [
+        '--dir',
+        shellPath,
+        'install',
+        '--ignore-scripts',
+        '--no-frozen-lockfile',
+        ...shellLocalStoreFlags,
+        ...releaseAge.flags,
+      ],
+      gameRoot,
+      { env: shellWorkspaceRootEnvironment(realpathSync(shellDirectory)) },
+    );
+  } catch (error) {
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)} ${shellReleaseAgeFailureHint(releaseAge)}`,
+      { cause: error },
+    );
+  } finally {
+    const removal = removeShellCatalogWorkspaceFile(shellDirectory);
+    const notice = removal === undefined
+      ? undefined
+      : shellCatalogFileNotice(shellPath, removal, false);
+    if (notice !== undefined) {
+      console.warn(`[mpgd] ${notice}`);
     }
   }
 }
@@ -3487,21 +3607,29 @@ function isNativeFile(directory: string, relative: string): boolean {
   return lstatSync(file).isFile();
 }
 
-function runCommand(command: string, args: readonly string[], cwd: string): void {
+function runCommand(
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  options?: { readonly env?: Readonly<Record<string, string>> },
+): void {
   const resolvedCommand = process.platform === 'win32' && command === 'pnpm' ? 'pnpm.cmd' : command;
   const result = spawnSync(resolvedCommand, [...args], {
     cwd,
     stdio: 'inherit',
     // pnpm 12 lets the environment override the flag, so set both.
-    env: shellLocalStoreFlags.every((flag) => args.includes(flag))
-      ? {
-        ...process.env,
-        pnpm_config_enable_global_virtual_store: 'false',
-        PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE: 'false',
-        pnpm_config_package_import_method: 'clone-or-copy',
-        PNPM_CONFIG_PACKAGE_IMPORT_METHOD: 'clone-or-copy',
-      }
-      : process.env,
+    env: {
+      ...process.env,
+      ...shellLocalStoreFlags.every((flag) => args.includes(flag))
+        ? {
+          pnpm_config_enable_global_virtual_store: 'false',
+          PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE: 'false',
+          pnpm_config_package_import_method: 'clone-or-copy',
+          PNPM_CONFIG_PACKAGE_IMPORT_METHOD: 'clone-or-copy',
+        }
+        : {},
+      ...options?.env,
+    },
     shell: process.platform === 'win32',
     timeout: 600_000,
   });
@@ -3520,12 +3648,18 @@ function assertCompatibleExistingPackage(
   shellDependencies: Readonly<Record<string, string>>,
   capacitorVersion: string,
   typescriptVersion: string,
+  catalog: ShellCatalogResolution | undefined,
 ): void {
   const value = parseJsonObject(source, 'existing shell package');
   if (value.private !== true) {
     throw new Error('Existing Capacitor shell package must stay private.');
   }
   const dependencies = requireObject(value.dependencies, 'existing shell dependencies');
+  // A `catalog:` dependency is compared as the version its catalog entry holds.
+  const versionOf = (declared: Readonly<Record<string, unknown>>, name: string): unknown =>
+    catalogVersionOf(catalog, name, declared[name]);
+  const shown = (declared: Readonly<Record<string, unknown>>, name: string): string =>
+    describeShellSpecifier(catalog, name, declared[name]);
   const providerPackages = new Set([
     ...capacitorShellProviderPlugins.map((plugin) => plugin.packageName),
     ...notificationsShellPlugins,
@@ -3540,15 +3674,15 @@ function assertCompatibleExistingPackage(
     if (providerPackages.has(name) && dependencies[name] === undefined) {
       continue;
     }
-    if (providerPackages.has(name) && dependencies[name] !== version) {
+    if (providerPackages.has(name) && versionOf(dependencies, name) !== version) {
       throw new Error(
-        `Existing shell ${name} is ${String(dependencies[name])} but the game uses ${version}; `
+        `Existing shell ${name} is ${shown(dependencies, name)} but the game uses ${version}; `
           + 'align the shell package with the game before rerunning.',
       );
     }
-    if (dependencies[name] !== version) {
+    if (versionOf(dependencies, name) !== version) {
       throw new Error(
-        `Existing shell ${name} is ${String(dependencies[name])} but the game uses ${version}; `
+        `Existing shell ${name} is ${shown(dependencies, name)} but the game uses ${version}; `
           + "refusing to rewrite dependencies. Pin the shell package to the game's exact versions "
           + '(npx cap migrate writes ^ ranges) before rerunning.',
       );
@@ -3559,12 +3693,12 @@ function assertCompatibleExistingPackage(
     throw new Error('Existing shell must expose the standard cap script.');
   }
   const devDependencies = requireObject(value.devDependencies, 'existing shell dev dependencies');
-  if (devDependencies['@capacitor/cli'] !== capacitorVersion
-    || devDependencies.typescript !== typescriptVersion) {
+  if (versionOf(devDependencies, '@capacitor/cli') !== capacitorVersion
+    || versionOf(devDependencies, 'typescript') !== typescriptVersion) {
     throw new Error(
       `Existing shell must pin @capacitor/cli ${capacitorVersion} and typescript `
-        + `${typescriptVersion}; it has ${String(devDependencies['@capacitor/cli'])} and `
-        + `${String(devDependencies.typescript)}.`,
+        + `${typescriptVersion}; it has ${shown(devDependencies, '@capacitor/cli')} and `
+        + `${shown(devDependencies, 'typescript')}.`,
     );
   }
 }
