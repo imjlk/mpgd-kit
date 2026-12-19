@@ -1407,6 +1407,65 @@ try {
     );
   }
 
+  // A shell that takes a version from the game's catalog: the initializer and
+  // the doctor read the entry the shell's own install would get.
+  {
+    const root = createShell();
+    roots.push(root);
+    const shellManifestFile = shellFile(root, 'package.json');
+    const shellManifest = JSON.parse(readFileSync(shellManifestFile, 'utf8')) as {
+      devDependencies: Record<string, string>;
+    };
+    const typescriptVersion = String(shellManifest.devDependencies.typescript);
+    shellManifest.devDependencies.typescript = 'catalog:';
+    writeFileSync(shellManifestFile, `${JSON.stringify(shellManifest, null, 2)}\n`);
+    const workspaceFile = path.join(root, 'pnpm-workspace.yaml');
+    const errorsOf = (): readonly string[] => inspectNativeShell({ gameRoot: root }).findings
+      .filter((finding) => finding.level === 'error')
+      .map((finding) => finding.message);
+
+    writeFileSync(workspaceFile, `catalog:\n  typescript: '${typescriptVersion}'\n`);
+    assert.deepEqual(planCapacitorShellStarter(input(root)).changedFiles, []);
+    assert.deepEqual(errorsOf(), []);
+
+    // A catalog version the CLI does not pin is shown with where it came from.
+    writeFileSync(workspaceFile, 'catalog:\n  typescript: 6.0.3\n');
+    assert.throws(
+      () => planCapacitorShellStarter(input(root)),
+      new RegExp(
+        `typescript ${typescriptVersion.replaceAll('.', '\\.')}; it has .+ and catalog: \\(6\\.0\\.3 in .+pnpm-workspace\\.yaml\\)\\.`,
+        'u',
+      ),
+    );
+    assert.equal(errorsOf().length, 1);
+    assert.match(
+      errorsOf()[0] ?? '',
+      /^The initializer refuses the shell as it stands.+catalog: \(6\.0\.3 in /u,
+    );
+
+    // An entry the catalog lacks is named, before any version check.
+    writeFileSync(workspaceFile, 'catalog:\n  vite: 8.4.4\n');
+    assert.throws(
+      () => planCapacitorShellStarter(input(root)),
+      /^Error: The shell's own install cannot resolve its catalog dependencies: typescript \("catalog:" in devDependencies\): the default catalog in .+ has no entry for typescript\./u,
+    );
+    assert.equal(errorsOf().length, 1);
+    assert.match(errorsOf()[0] ?? '', /has no entry for typescript/u);
+
+    // A workspace file of the shell's own would stop the install.
+    writeFileSync(workspaceFile, `catalog:\n  typescript: '${typescriptVersion}'\n`);
+    writeFileSync(shellFile(root, 'pnpm-workspace.yaml'), 'packages: []\n');
+    const install = inspectNativeShell({ gameRoot: root }).findings.filter(
+      (finding) => finding.source === 'install',
+    );
+    assert.equal(install.length, 1);
+    assert.equal(install[0]?.level, 'error');
+    assert.match(
+      install[0]?.message ?? '',
+      /^apps\/mobile-capacitor\/pnpm-workspace\.yaml exists and was not written by mpgd\. The shell names catalog entries \(typescript\)/u,
+    );
+  }
+
   // The initializer's fix names the identity the shell records.
   {
     const root = createShell();

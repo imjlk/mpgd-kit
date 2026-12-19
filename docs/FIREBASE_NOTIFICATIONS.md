@@ -46,8 +46,8 @@ game lists both, and the initializer adds them to an older game's
   declares the version; the game template already allows it.
 
 The shell's own install runs with `--ignore-scripts`: it is a standalone
-install (`--ignore-workspace`), which reads no `allowBuilds`, and its
-Capacitor packages need no build scripts.
+install, which reads none of the game's `allowBuilds`, and its Capacitor
+packages need no build scripts.
 
 In the shell's `capacitor.config.ts`, set
 `plugins.FirebaseMessaging.presentationOptions` (for example
