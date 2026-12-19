@@ -1419,7 +1419,7 @@ export const nativeProjectSteps: readonly NativeProjectStep[] = Object.freeze([
     when: 'generated',
     applies: () => true,
     reads: ['android/app/'],
-    run: (gameRoot) => materializeAndroidKeepRules(gameRoot),
+    run: (gameRoot, warn) => materializeAndroidKeepRules(gameRoot, warn),
   },
   {
     id: 'android-crashlytics',
@@ -1898,10 +1898,19 @@ function materializeAndroidStorePolicy(gameRoot: string): void {
  * WorkManager. An existing project is not rewritten; a native build warns
  * about one that lacks them.
  */
-function materializeAndroidKeepRules(gameRoot: string): void {
+function materializeAndroidKeepRules(
+  gameRoot: string,
+  warn: (message: string) => void = (message) => console.warn(message),
+): void {
   const rulesFile = safeDestination(gameRoot, `${shellPath}/${androidAppKeepRulesFile}`);
-  if (!existsSync(path.dirname(rulesFile))
-    || (existsSync(rulesFile) && !lstatSync(rulesFile).isFile())) {
+  if (!existsSync(path.dirname(rulesFile))) {
+    return;
+  }
+  if (existsSync(rulesFile) && !lstatSync(rulesFile).isFile()) {
+    warn(
+      `[mpgd] ${shellPath}/${androidAppKeepRulesFile} is not a file, so the R8 keep rules for WorkManager `
+        + "were not written; add them to the app's ProGuard rules yourself.",
+    );
     return;
   }
   const source = existsSync(rulesFile) ? readFileSync(rulesFile, 'utf8') : '';
@@ -4074,7 +4083,11 @@ export function androidManifestRemovesExactAlarm(manifest: string): boolean {
 
 /** The manifest with each XML comment blanked to spaces, so offsets stay the same. */
 function withoutXmlComments(manifest: string): string {
-  return manifest.replace(/<!--[\s\S]*?-->/gu, (comment) => comment.replace(/[^\n]/gu, ' '));
+  // One space per UTF-16 code unit, so offsets in the result hold in the
+  // original even past a character outside the Basic Multilingual Plane.
+  return manifest.replace(/<!--[\s\S]*?-->/gu, (comment) =>
+    comment.replace(/[^\n]/gu, (character) => ' '.repeat(character.length)),
+  );
 }
 
 /**

@@ -1017,6 +1017,53 @@ try {
     const edited = applyAndroidManifestBackupPolicy(manifest);
     assert.ok(edited.includes('<!-- <application android:label="old"> -->'));
     assert.match(edited, /<application android:allowBackup="false"[^>]*android:label="live"/u);
+    // A character outside the Basic Multilingual Plane is two code units; the
+    // blanked-out comment keeps both, so the offsets still land on the element.
+    const wide = manifest.replace('<!-- <application', '<!-- \u{1F3AE} <application');
+    const editedWide = applyAndroidManifestBackupPolicy(wide);
+    assert.ok(editedWide.includes('<!-- \u{1F3AE} <application android:label="old"> -->'));
+    assert.match(
+      editedWide,
+      /\n {2}<application android:allowBackup="false"[^>]*android:label="live"/u,
+    );
+  }
+
+  // The same for the store policy, whose manifest reader blanks comments too:
+  // its edit lands on the live elements past a wide character in a comment.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const manifestFile = path.join(root, manifestPath);
+    const original = readFileSync(manifestFile, 'utf8');
+    const commented = original.replace(
+      /(<manifest\b[^>]*>)/u,
+      '$1\n    <!-- \u{1F3AE}\u{1F3AE} -->',
+    );
+    assert.notEqual(commented, original);
+    writeFileSync(manifestFile, commented);
+    const change = planNativeShellMigration({ gameRoot: root, only: ['android-store-policy'] }).changes.find(
+      (entry) => entry.path === manifestPath,
+    );
+    assert.ok(change);
+    assert.ok(change.after.includes('<!-- \u{1F3AE}\u{1F3AE} -->'));
+    assert.match(change.after, /<application\b[^>]*android:appCategory="game"/u);
+    assert.doesNotMatch(change.after, /<applicatio[^n]|android:appCategory="game"[^ \n>]/u);
+  }
+
+  // A keep-rules file that is not a file is not taken for rules in place.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    rmSync(path.join(root, rulesPath));
+    mkdirSync(path.join(root, rulesPath));
+    const step = planNativeShellMigration({ gameRoot: root }).steps.find(
+      (entry) => entry.id === 'android-keep-rules',
+    );
+    assert.equal(step?.state, 'manual');
+    assert.match(
+      step?.notes.join(' ') ?? '',
+      /proguard-rules\.pro is not a file, so the R8 keep rules for WorkManager were not written/u,
+    );
   }
 
   // An archive scheme the game already has is checked, not taken as in place.
