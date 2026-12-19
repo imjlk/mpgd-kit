@@ -249,7 +249,9 @@ guarantee per request. Bind to a single-use nonce
 where the flow has one. Otherwise pass a `replayStore`: an object with
 `claim(key, ttlSeconds)` that records a key once and answers `false` the second
 time, backed by storage every isolate shares (a Durable Object, or D1 with a
-unique key). The key is a digest of the token, never the token.
+unique key). The key is a digest of the token, never the token, and the time
+to live is the acceptance window plus a minute. A store that fails, or does not
+answer within `timeoutMs`, is reported as `REPLAY_CHECK_UNAVAILABLE`.
 `createMemoryPlayIntegrityReplayStore()` is for tests and local runs only.
 
 ## Observe first, then enforce
@@ -283,7 +285,9 @@ package, action, outcome, findings, mode, the three verdicts, device labels,
 version code, token age, and error or client-failure codes. It carries no
 token, no request hash, no certificate digest, and no player identity. Log it,
 or count it in Analytics Engine, and watch the share of each finding per app
-version before deciding anything. A throwing hook never changes the answer.
+version before deciding anything. A throwing hook never changes the answer,
+and one that takes longer than `timeoutMs` is not waited for; hand slow work
+to `ctx.waitUntil`.
 
 **Opting in.** Enforcement is `blockOn`, finding by finding:
 

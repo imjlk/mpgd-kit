@@ -568,7 +568,8 @@ export interface PlayIntegrityReplayStore {
   /**
    * Record `key` for at least `ttlSeconds` and resolve `true`, or resolve
    * `false` when it is already recorded. `key` is a digest of the token,
-   * never the token.
+   * never the token. A claim that takes longer than the verifier's
+   * `timeoutMs` counts as a failed check (`REPLAY_CHECK_UNAVAILABLE`).
    */
   claim(key: string, ttlSeconds: number): Promise<boolean>;
 }
@@ -668,8 +669,13 @@ export interface PlayIntegrityVerificationEvent {
 export const defaultPlayIntegrityMaxTokenAgeMs = 120_000;
 /** A timestamp up to this far ahead of the server's clock is accepted, by default. */
 export const defaultPlayIntegrityClockToleranceMs = 30_000;
-/** One decode call is given this long, by default. */
+/** One decode call, one replay-store claim, or one log-hook call is given this long, by default. */
 export const defaultPlayIntegrityTimeoutMs = 10_000;
+/**
+ * A replay-store entry outlives the token's acceptance window by this much, so
+ * a store whose clock or expiry is a little off still refuses the last replay.
+ */
+export const playIntegrityReplayTtlMarginSeconds = 60;
 
 export interface CreatePlayIntegrityVerifierInput {
   /** The app's package name (application id), as it is in Play Console. */
@@ -693,16 +699,19 @@ export interface CreatePlayIntegrityVerifierInput {
   readonly maxTokenAgeMs?: number;
   /** How far ahead of this server's clock a timestamp may be. */
   readonly clockToleranceMs?: number;
-  /** Bounds each decode call; `defaultPlayIntegrityTimeoutMs` by default. */
+  /**
+   * Bounds each decode call, each replay-store claim, and each log-hook call;
+   * `defaultPlayIntegrityTimeoutMs` by default.
+   */
   readonly timeoutMs?: number;
   /** One token, one request. Without it, bind the request hash to a single-use nonce. */
   readonly replayStore?: PlayIntegrityReplayStore;
   /**
    * The log hook: called once per verification, before `verify` resolves,
    * with an event that holds no token and no player data. Use it for a
-   * structured log line or an analytics data point. It is awaited, so keep
-   * it quick or hand slow work to `ctx.waitUntil`; an error it throws is
-   * ignored.
+   * structured log line or an analytics data point. It is awaited for at
+   * most `timeoutMs`, so keep it quick or hand slow work to
+   * `ctx.waitUntil`; an error it throws is ignored.
    */
   readonly onVerification?: (event: PlayIntegrityVerificationEvent) => void | Promise<void>;
   readonly now?: () => number;
@@ -879,9 +888,15 @@ export function createPlayIntegrityVerifier(input: CreatePlayIntegrityVerifierIn
     // fills the store, and a stale token needs no entry.
     if (findings.length === 0 && replayStore !== undefined) {
       try {
-        const key = `play-integrity-token-sha256:${await sha256Hex(result.token, input.subtle)}`;
-        const ttlSeconds = Math.ceil((maxTokenAgeMs + clockToleranceMs) / 1000);
-        if (!(await replayStore.claim(key, ttlSeconds))) {
+        // The entry outlives the acceptance window by a margin, and a store
+        // that does not answer in time is a failed check, not a wait.
+        const ttlSeconds = Math.ceil((maxTokenAgeMs + clockToleranceMs) / 1000)
+          + playIntegrityReplayTtlMarginSeconds;
+        const claimed = await withinTime(async () => {
+          const key = `play-integrity-token-sha256:${await sha256Hex(result.token, input.subtle)}`;
+          return replayStore.claim(key, ttlSeconds);
+        }, timeoutMs);
+        if (!claimed) {
           findings.push('TOKEN_REPLAYED');
         }
       } catch {
@@ -937,11 +952,15 @@ export function createPlayIntegrityVerifier(input: CreatePlayIntegrityVerifierIn
         ...(inspected.error === undefined ? {} : { error: inspected.error }),
         ...(inspected.clientFailure === undefined ? {} : { clientFailure: inspected.clientFailure }),
       };
-      if (input.onVerification !== undefined) {
+      const { onVerification } = input;
+      if (onVerification !== undefined) {
         try {
-          await input.onVerification(eventOf(verification, packageName, verifyInput.action));
+          await withinTime(
+            () => onVerification(eventOf(verification, packageName, verifyInput.action)),
+            timeoutMs,
+          );
         } catch {
-          // The log hook never changes the answer.
+          // The log hook never changes the answer, and never holds it up for long.
         }
       }
       return verification;
@@ -1022,16 +1041,43 @@ export function createMemoryPlayIntegrityReplayStore(
   };
 }
 
+/** The longest delay a timer takes; a longer one fires at once. */
+const maxTimerDelayMs = 2_147_483_647;
+
 function readDuration(value: number | undefined, fallback: number, label: string, allowZero = false): number {
   if (value === undefined) {
     return fallback;
   }
-  if (!Number.isFinite(value) || value < 0 || (value === 0 && !allowZero)) {
+  if (!Number.isFinite(value) || value < 0 || (value === 0 && !allowZero) || value > maxTimerDelayMs) {
     throw new RangeError(
-      `Play Integrity ${label} must be a ${allowZero ? 'non-negative' : 'positive'} number of milliseconds.`,
+      `Play Integrity ${label} must be a ${allowZero ? 'non-negative' : 'positive'} number of `
+        + `milliseconds, at most ${maxTimerDelayMs}.`,
     );
   }
   return value;
+}
+
+/**
+ * The result of `work`, or a rejection once it has taken longer than
+ * `timeoutMs`. `work` runs inside the chain, so one that throws on the spot
+ * rejects too, and one that settles after the bound is ignored.
+ */
+function withinTime<T>(work: () => T | Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('Play Integrity step timed out.'));
+    }, timeoutMs);
+    Promise.resolve().then(work).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

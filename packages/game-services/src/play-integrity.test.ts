@@ -16,6 +16,7 @@ import {
   defaultPlayIntegrityMaxTokenAgeMs,
   PlayIntegrityApiError,
   playIntegrityFindings,
+  playIntegrityReplayTtlMarginSeconds,
   playIntegrityRequestBindingFindings,
   playIntegrityScope,
   readPlayIntegrityVerdict,
@@ -919,13 +920,16 @@ function verifierFor(
   assert.deepEqual(second.findings, ['TOKEN_REPLAYED']);
   assert.equal(second.requestBound, false);
   assert.equal(second.allowed, true);
-  // The key is a digest, never the token, and lives as long as the token could be accepted.
+  // The key is a digest, never the token, and outlives the time the token
+  // could be accepted by a margin.
   assert.equal(claims.length, 2);
   assert.match(claims[0]?.[0] ?? '', /^play-integrity-token-sha256:[0-9a-f]{64}$/u);
   assert.ok(!(claims[0]?.[0] ?? '').includes(integrityToken));
+  assert.equal(playIntegrityReplayTtlMarginSeconds, 60);
   assert.equal(
     claims[0]?.[1],
-    (defaultPlayIntegrityMaxTokenAgeMs + defaultPlayIntegrityClockToleranceMs) / 1000,
+    (defaultPlayIntegrityMaxTokenAgeMs + defaultPlayIntegrityClockToleranceMs) / 1000
+      + playIntegrityReplayTtlMarginSeconds,
   );
   // Another token is another claim.
   const other = await verifier.verify({
@@ -941,8 +945,14 @@ function verifierFor(
   });
   assert.deepEqual(elsewhere.findings, ['REQUEST_HASH_MISMATCH']);
   assert.equal(claims.length, before);
+  // A replay at the very end of the acceptance window (the sample token is
+  // 1.5 seconds old at `now`) is still refused.
+  at += defaultPlayIntegrityMaxTokenAgeMs - 1_500;
+  assert.deepEqual((await verifier.verify({ result: sent, requestHash })).findings, [
+    'TOKEN_REPLAYED',
+  ]);
   // The memory store forgets a key once its time is up.
-  at += 151_000;
+  at += 92_000;
   assert.equal(await memory.claim(claims[0]?.[0] ?? '', 150), true);
 
   const failing = createPlayIntegrityVerifier({
@@ -959,6 +969,18 @@ function verifierFor(
   assert.deepEqual(unknown.findings, ['REPLAY_CHECK_UNAVAILABLE']);
   assert.equal(unknown.requestBound, false);
   assert.equal(unknown.allowed, true);
+
+  // A store that never answers is a failed check, not a request that hangs.
+  const stalled = createPlayIntegrityVerifier({
+    packageName,
+    client: decoding(genuine()),
+    now: () => now,
+    timeoutMs: 20,
+    replayStore: { claim: () => new Promise<boolean>(() => undefined) },
+  });
+  const waited = await stalled.verify({ result: sent, requestHash });
+  assert.deepEqual(waited.findings, ['REPLAY_CHECK_UNAVAILABLE']);
+  assert.equal(waited.allowed, true);
 }
 
 // Enforcement is the game's explicit choice, finding by finding.
@@ -1045,6 +1067,12 @@ function verifierFor(
     onVerification: async () => Promise.reject(new Error('no')),
   }).verifier;
   assert.equal((await rejecting.verify({ result: sent, requestHash })).outcome, 'passed');
+  // A hook that never settles does not hold the answer up beyond the bound.
+  const stuck = verifierFor(genuine(), {
+    timeoutMs: 20,
+    onVerification: () => new Promise<void>(() => undefined),
+  }).verifier;
+  assert.equal((await stuck.verify({ result: sent, requestHash })).outcome, 'passed');
   // An action that is not a short machine name is left out of the event.
   const { verifier, events } = verifierFor(genuine());
   await verifier.verify({ result: sent, requestHash, action: 'Claim reward for player 42' });
@@ -1083,5 +1111,10 @@ function verifierFor(
   assert.throws(
     () => createPlayIntegrityVerifier({ packageName, client, timeoutMs: Number.NaN }),
     RangeError,
+  );
+  // A delay no timer can hold would fire at once and fail every decode.
+  assert.throws(
+    () => createPlayIntegrityVerifier({ packageName, client, timeoutMs: 2 ** 31 }),
+    /at most 2147483647/u,
   );
 }
