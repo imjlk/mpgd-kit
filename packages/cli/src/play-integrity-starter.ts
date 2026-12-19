@@ -17,6 +17,12 @@ export const playIntegrityProviderId = 'play-integrity';
 export const playIntegrityPlugin = '@mpgd/capacitor-play-integrity';
 /** The plugin's directory in a kit checkout, read when nothing else names a version. */
 const playIntegrityPluginDir = 'native-plugins/capacitor-play-integrity';
+/**
+ * The plugin's `@capacitor/core` peer range, for when no copy of the planned
+ * version is at hand to read it from (a published CLI on a game that has not
+ * installed the plugin). The provider test keeps it equal to the plugin's own.
+ */
+export const playIntegrityCapacitorRange = '^8.5.1 || ^9.0.0';
 /** The game file the template creates its Android gateway in. */
 const androidGatewayFile = 'src/platform/buildGateways/capacitorAndroid.ts';
 
@@ -44,8 +50,9 @@ function readJsonFile(file: string): Readonly<Record<string, unknown>> | undefin
 
 /**
  * Plan the Play Integrity provider before anything is written. Refused when
- * the game's adapter has no integrity provider, when no plugin version is
- * known, or when the plugin does not accept the game's Capacitor.
+ * the game's adapter is not installed or has no integrity provider, when no
+ * plugin version is known, or when the plugin does not accept the Capacitor
+ * the shell pins.
  *
  * The version is the one the shell already lists, else the game's installed
  * copy, else the one this CLI release ships with. The game's bundle never
@@ -53,6 +60,8 @@ function readJsonFile(file: string): Readonly<Record<string, unknown>> | undefin
  */
 export function planPlayIntegrityProvider(input: {
   readonly gameRoot: string;
+  /** The exact `@capacitor/core` the game lists, which the shell pins too. */
+  readonly capacitorVersion: string;
   readonly existingShellDependencies: Readonly<Record<string, unknown>> | undefined;
   /** The CLI package's `devDependencies`, which a published CLI pins to exact versions. */
   readonly cliDevelopmentDependencies: Readonly<Record<string, unknown>>;
@@ -60,7 +69,13 @@ export function planPlayIntegrityProvider(input: {
 }): PlannedPlayIntegrity {
   const adapter = readJsonFile(
     path.join(input.gameRoot, 'node_modules/@mpgd/adapter-capacitor/package.json'),
-  ) ?? {};
+  );
+  if (adapter === undefined) {
+    throw new Error(
+      `--providers ${playIntegrityProviderId} needs @mpgd/adapter-capacitor installed in the game; `
+        + "install the game's dependencies first.",
+    );
+  }
   const adapterExports = adapter.exports;
   if (typeof adapterExports !== 'object' || adapterExports === null
     || (adapterExports as Readonly<Record<string, unknown>>)['./integrity'] === undefined) {
@@ -97,21 +112,24 @@ export function planPlayIntegrityProvider(input: {
         + `which version to install; add it to the shell package at an exact version and rerun.`,
     );
   }
-  // The plugin's own peers, from whichever copy describes the planned version.
+  // The plugin's own peers, from whichever copy describes the planned
+  // version. A published CLI on a game without the plugin has no such copy
+  // and checks the range this CLI release was built with.
   const described = [installed, kit].find((candidate) => candidate?.version === version);
   const peers = typeof described?.peerDependencies === 'object' && described.peerDependencies !== null
     ? described.peerDependencies as Readonly<Record<string, unknown>>
-    : {};
+    : { '@capacitor/core': playIntegrityCapacitorRange };
   for (const [peer, range] of Object.entries(peers)) {
-    const peerVersion = readJsonFile(
-      path.join(input.gameRoot, 'node_modules', peer, 'package.json'),
-    )?.version;
+    // The shell pins the game's listed Capacitor, whatever node_modules holds.
+    const peerVersion = peer === '@capacitor/core'
+      ? input.capacitorVersion
+      : readJsonFile(path.join(input.gameRoot, 'node_modules', peer, 'package.json'))?.version;
     if (typeof range === 'string' && validRange(range) !== null
       && typeof peerVersion === 'string' && valid(peerVersion) !== null
       && !satisfies(peerVersion, range, { includePrerelease: true })) {
       throw new Error(
         `Provider ${playIntegrityProviderId} (${playIntegrityPlugin}@${version}) needs ${peer} ${range}, `
-          + `but the game has ${peerVersion}; upgrade the game's kit packages (mpgd kit upgrade) first.`,
+          + `but the game has ${peerVersion}; upgrade it in the game first.`,
       );
     }
   }

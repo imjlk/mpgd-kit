@@ -20,6 +20,7 @@ import {
 import { runMpgdCli } from '../src/index.js';
 import {
   planPlayIntegrityProvider,
+  playIntegrityCapacitorRange,
   playIntegrityPlugin,
   playIntegrityProviderId,
   playIntegrityRemovalWarning,
@@ -393,9 +394,10 @@ try {
   {
     const root = createGame();
     roots.push(root);
-    const plan = (cliDevelopmentDependencies: Record<string, unknown>) =>
+    const plan = (cliDevelopmentDependencies: Record<string, unknown>, capacitorVersion = '8.6.3') =>
       planPlayIntegrityProvider({
         gameRoot: root,
+        capacitorVersion,
         existingShellDependencies: undefined,
         cliDevelopmentDependencies,
         warnings: [],
@@ -409,6 +411,12 @@ try {
       shellPlugins: [{ packageName: playIntegrityPlugin, version: '1.2.3' }],
       manifestEntry: { packages: { [playIntegrityPlugin]: '1.2.3' }, platforms: ['android'] },
     });
+    // No copy of 1.2.3 is at hand, so the range this CLI was built with
+    // decides, against the Capacitor the shell pins (not node_modules).
+    assert.throws(
+      () => plan({ [playIntegrityPlugin]: '1.2.3' }, '8.4.0'),
+      /Provider play-integrity \(@mpgd\/capacitor-play-integrity@1\.2\.3\) needs @capacitor\/core \^8\.5\.1 \|\| \^9\.0\.0, but the game has 8\.4\.0/u,
+    );
     writeJson(root, `node_modules/${playIntegrityPlugin}/package.json`, {
       name: playIntegrityPlugin,
       version: '1.4.0',
@@ -430,8 +438,28 @@ try {
     assert.ok(!existsSync(path.join(root, 'apps/mobile-capacitor')));
   }
 
-  // The kit plugin accepts the Capacitor the test game uses.
+  // The kit plugin accepts the Capacitor the test game uses, and the range
+  // the CLI falls back to is the plugin's own.
   assert.equal(kitPlugin.peerDependencies['@capacitor/core'], '^8.5.1 || ^9.0.0');
+  assert.equal(playIntegrityCapacitorRange, kitPlugin.peerDependencies['@capacitor/core']);
+
+  // A game whose dependencies are not installed is told to install them.
+  {
+    const root = createGame();
+    roots.push(root);
+    rmSync(path.join(root, 'node_modules/@mpgd/adapter-capacitor'), { recursive: true });
+    assert.throws(
+      () =>
+        planPlayIntegrityProvider({
+          gameRoot: root,
+          capacitorVersion: '8.6.3',
+          existingShellDependencies: undefined,
+          cliDevelopmentDependencies: {},
+          warnings: [],
+        }),
+      /needs @mpgd\/adapter-capacitor installed in the game; install the game's dependencies first/u,
+    );
+  }
 
   // An adapter from before the integrity provider is refused with the way forward.
   {

@@ -545,6 +545,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
   const playIntegrity = requestedProviderIds.includes(playIntegrityProviderId)
     ? planPlayIntegrityProvider({
         gameRoot,
+        capacitorVersion,
         existingShellDependencies,
         cliDevelopmentDependencies,
         warnings,
