@@ -661,6 +661,37 @@ describe('createUsageStatistics', () => {
     }
   });
 
+  it('bounds how long a log waits for switches on their way', async () => {
+    vi.useFakeTimers();
+    try {
+      const sink = switchableSink();
+      sink.setCollectionEnabled.mockImplementation(() => new Promise<void>(() => {}));
+      const host = hostDecidedSink();
+      const usage = production({ sinks: [sink, host] });
+      await vi.advanceTimersByTimeAsync(0);
+      void usage.setChoice('granted');
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs / 2);
+      let done = false;
+      const logged = usage.log(log).then((result) => {
+        done = true;
+        return result;
+      });
+      // A refusal queues behind the grant that does not answer.
+      void usage.setChoice('denied');
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs - 1);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await logged).toBe(true);
+      // The refusal is still on its way; the held log was dropped for the sink.
+      expect(sink.setCollectionEnabled.mock.calls).toEqual([[true], [false]]);
+      expect(sink.log).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs * 2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not confirm from a status read while a late switch is being put right', async () => {
     vi.useFakeTimers();
     try {

@@ -152,8 +152,8 @@ asked again with the next log and at the next start (`collectionConfirmed` in
 - a sink that decides collection itself gets every log;
 - a switchable sink gets a log only while collection is requested, so nothing
   reaches it between a refusal and its SDK taking the refusal. A log for it
-  first waits for a switch of that sink on its way, and is dropped if
-  collection is no longer requested then.
+  first waits for a switch of that sink on its way, for 10 seconds at most,
+  and is dropped if collection is no longer requested then.
 
 While collection is not requested, a switchable sink whose status shows
 collection on, or a refusal its SDK did not take, is asked again instead, as
@@ -189,7 +189,8 @@ gateway's. Each sink gets one call at a time.
 The helper waits at most 10 seconds (`usageStatisticsSinkTimeoutMs`) for a
 sink to answer a status read, a switch or a log, so a sink that never answers
 cannot hold up the start, a later choice, a status or a log. A status that
-comes later counts as unreadable, and a log as dropped. `setChoice` resolves
+comes later counts as unreadable, and a log as dropped; with the wait for a
+switch on its way, a log resolves within 20 seconds. `setChoice` resolves
 within that time from the call, even when an earlier switch is still on its
 way; the new choice reaches the sink after it. A switch that lands later,
 after the choice changed, is followed by a switch to the latest choice.

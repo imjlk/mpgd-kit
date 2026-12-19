@@ -232,12 +232,14 @@ export interface UsageStatistics {
    * collection itself always, and to a switchable sink only while collection
    * is requested, so no log reaches it between a refusal and its SDK taking
    * the refusal. A log for a switchable sink first waits for a switch of that
-   * sink on its way, and is dropped if collection is no longer requested then.
+   * sink on its way, for `usageStatisticsSinkTimeoutMs` at most, and is
+   * dropped if collection is no longer requested then.
    * While collection is not requested, a switchable sink whose status shows
    * collection on, or a refusal not taken, is asked again instead.
    *
    * Resolves `true` when at least one sink handed the log to its SDK within
-   * `usageStatisticsSinkTimeoutMs`, and `false` otherwise. Send host logs
+   * `usageStatisticsSinkTimeoutMs`, and `false` otherwise; with the wait for a
+   * switch, a log resolves within twice that time. Send host logs
    * here rather than to `gateway.analytics` directly, so that a
    * non-production build sends none, also to a host that decides collection
    * itself.
@@ -323,14 +325,19 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
   const switcherOf = new Map(switches.map(({ sink, switcher }) => [sink, switcher]));
   // A log for a switchable sink waits for a switch of that sink on its way, so
   // it never overtakes a refusal, and goes only if collection is still
-  // requested then.
+  // requested then. The wait is bounded as one sink answer is, also while the
+  // player keeps changing the choice.
   const deliverAfterSwitches = async (
     sink: PlatformAnalyticsSink,
     switcher: CollectionSwitch,
     entry: PlatformAnalyticsLog,
   ): Promise<boolean> => {
-    while (switcher.busy()) {
-      await switcher.settled();
+    if (switcher.busy()) {
+      await askSink(async () => {
+        while (switcher.busy()) {
+          await switcher.settled();
+        }
+      });
     }
     return requested() ? deliver(sink, entry) : false;
   };
