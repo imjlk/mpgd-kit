@@ -153,13 +153,14 @@ describe('createCapacitorCrashReporter', () => {
 
   it('keeps the player choice across launches', async () => {
     const preference = memoryPreference();
-    const plugin = createPlugin();
     const first = createCapacitorCrashReporter({
-      ...base, collectionPreference: preference, isPluginAvailable: () => true, plugin,
+      ...base, collectionPreference: preference, isPluginAvailable: () => true, plugin: createPlugin(),
     });
     await first.setCollectionEnabled(false);
     expect(preference.value).toBe(false);
-    // The next launch: Android cannot read the SDK's choice back.
+    // The next launch, a new WebView with a new plugin object: Android cannot
+    // read the SDK's choice back.
+    const plugin = createPlugin();
     const next = createCapacitorCrashReporter({
       ...base, collectionPreference: preference, isPluginAvailable: () => true, plugin,
     });
@@ -173,7 +174,7 @@ describe('createCapacitorCrashReporter', () => {
       requireConsent: true,
       collectionPreference: memoryPreference(true),
       isPluginAvailable: () => true,
-      plugin,
+      plugin: createPlugin(),
     });
     await expect(consented.recordError(new Error('consented'))).resolves.toBe(true);
   });
@@ -181,7 +182,7 @@ describe('createCapacitorCrashReporter', () => {
   it('re-applies a stored opt-out the SDK did not take, at start and with later reports', async () => {
     const preference = memoryPreference();
     let nativeFailures = 1;
-    const plugin = createPlugin({
+    const failingPlugin = () => createPlugin({
       setEnabled: vi.fn(async () => {
         if (nativeFailures > 0) {
           nativeFailures -= 1;
@@ -189,6 +190,7 @@ describe('createCapacitorCrashReporter', () => {
         }
       }),
     });
+    let plugin = failingPlugin();
     const first = createCapacitorCrashReporter({
       ...base, collectionPreference: preference, isPluginAvailable: () => true, plugin,
     });
@@ -201,9 +203,9 @@ describe('createCapacitorCrashReporter', () => {
     expect(plugin.deleteUnsentReports).toHaveBeenCalledTimes(1);
     expect(plugin.recordException).not.toHaveBeenCalled();
 
-    // A restart applies the stored opt-out again before any report.
-    plugin.setEnabled.mockClear();
-    plugin.deleteUnsentReports.mockClear();
+    // A restart (a new WebView, with a new plugin object) applies the stored
+    // opt-out again before any report.
+    plugin = failingPlugin();
     nativeFailures = 1;
     const restarted = createCapacitorCrashReporter({
       ...base, collectionPreference: preference, isPluginAvailable: () => true, plugin,
@@ -223,7 +225,7 @@ describe('createCapacitorCrashReporter', () => {
   it('retries a native opt-in the SDK did not take', async () => {
     const preference = memoryPreference();
     let nativeFailures = 1;
-    const plugin = createPlugin({
+    let plugin = createPlugin({
       setEnabled: vi.fn(async () => {
         if (nativeFailures > 0) {
           nativeFailures -= 1;
@@ -248,8 +250,9 @@ describe('createCapacitorCrashReporter', () => {
     await first.log('ok');
     expect(plugin.setEnabled).toHaveBeenCalledTimes(2);
 
-    // A restart applies the stored opt-in to the SDK again.
-    plugin.setEnabled.mockClear();
+    // A restart (a new WebView, with a new plugin object) applies the stored
+    // opt-in to the SDK again.
+    plugin = createPlugin();
     createCapacitorCrashReporter({
       ...base,
       requireConsent: true,
@@ -354,6 +357,77 @@ describe('createCapacitorCrashReporter', () => {
     expect(plugin.deleteUnsentReports).toHaveBeenCalledTimes(1);
     await reporter.log('user jane@example.com opened shop');
     expect(plugin.log).toHaveBeenCalledWith({ message: 'user <email> opened shop' });
+  });
+
+  describe('two reporters over one plugin', () => {
+    it('stops JavaScript reports in every reporter once one turns collection off', async () => {
+      const plugin = createPlugin();
+      const first = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      // Another gateway's reporter, over the same plugin.
+      const second = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      await expect(second.recordError(new Error('before opt-out'))).resolves.toBe(true);
+      await first.setCollectionEnabled(false);
+      // Crashlytics has one switch: the other reporter records nothing and says so.
+      await expect(second.recordError(new Error('after opt-out'))).resolves.toBe(false);
+      await second.log('after opt-out');
+      expect(plugin.recordException).toHaveBeenCalledTimes(1);
+      expect(plugin.log).not.toHaveBeenCalled();
+      expect(await second.getStatus()).toMatchObject({ collectionEnabled: false });
+    });
+
+    it('lets the choice made through one satisfy requireConsent in another', async () => {
+      const plugin = createPlugin();
+      const first = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      await first.setCollectionEnabled(true);
+      // A later reporter whose own store holds no choice.
+      const second = createCapacitorCrashReporter({
+        ...base,
+        requireConsent: true,
+        collectionPreference: memoryPreference(),
+        isPluginAvailable: () => true,
+        plugin,
+      });
+      await expect(second.recordError(new Error('consented'))).resolves.toBe(true);
+      expect(await second.getStatus()).toMatchObject({ collectionEnabled: true });
+    });
+
+    it('applies an opt-out the SDK did not take through one before the other records', async () => {
+      let nativeFailures = 1;
+      const plugin = createPlugin({
+        setEnabled: vi.fn(async () => {
+          if (nativeFailures > 0) {
+            nativeFailures -= 1;
+            throw new Error('native failure');
+          }
+        }),
+      });
+      const first = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      const second = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      await first.setCollectionEnabled(false);
+      expect(plugin.deleteUnsentReports).not.toHaveBeenCalled();
+      // The SDK may still be collecting: the other reporter applies the opt-out and records nothing.
+      await expect(second.recordError(new Error('x'))).resolves.toBe(false);
+      expect(plugin.setEnabled).toHaveBeenLastCalledWith({ enabled: false });
+      expect(plugin.deleteUnsentReports).toHaveBeenCalledTimes(1);
+      expect(plugin.recordException).not.toHaveBeenCalled();
+    });
+
+    it('has a ready reporter apply the choice made through one that is not ready', async () => {
+      const plugin = createPlugin();
+      // The first reporter's first key fails, so it is not configured.
+      plugin.setCustomKey.mockRejectedValueOnce(new Error('bridge'));
+      const first = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      expect(await first.getStatus()).toMatchObject({ state: 'not-configured' });
+      const second = createCapacitorCrashReporter({ ...base, isPluginAvailable: () => true, plugin });
+      expect(await second.getStatus()).toMatchObject({ state: 'available' });
+      await first.setCollectionEnabled(false);
+      expect(plugin.setEnabled).not.toHaveBeenCalled();
+      // The ready reporter tells the SDK before it would record anything.
+      await expect(second.recordError(new Error('x'))).resolves.toBe(false);
+      expect(plugin.setEnabled).toHaveBeenCalledExactlyOnceWith({ enabled: false });
+      expect(plugin.deleteUnsentReports).toHaveBeenCalledTimes(1);
+      expect(plugin.recordException).not.toHaveBeenCalled();
+    });
   });
 
   it('reads collection state on iOS only and never rejects on plugin failures', async () => {

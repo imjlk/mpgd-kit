@@ -242,6 +242,58 @@ describe('createCapacitorAnalyticsSink', () => {
     expect(plugin.resetAnalyticsData).not.toHaveBeenCalled();
   });
 
+  describe('two sinks over one plugin', () => {
+    it('drops logs in every sink once one turns collection off', async () => {
+      const plugin = createPlugin();
+      const first = createSink({ plugin, preference: memoryPreference(true) }).sink;
+      // Another gateway's sink, over the same plugin.
+      const second = createSink({ plugin, preference: memoryPreference(true) }).sink;
+      await expect(second.log(play)).resolves.toBe(true);
+      await first.setCollectionEnabled?.(false);
+      // Firebase has one switch: the other sink neither logs nor reports collection on.
+      await expect(second.log(play)).resolves.toBe(false);
+      expect(plugin.logEvent).toHaveBeenCalledTimes(1);
+      expect(await second.getStatus()).toMatchObject({ collectionEnabled: false, collectionConfirmed: true });
+    });
+
+    it('takes the live choice instead of a store that has none', async () => {
+      const plugin = createPlugin();
+      const first = createSink({ plugin }).sink;
+      await started(plugin);
+      await first.setCollectionEnabled?.(true);
+      const second = createSink({ plugin, preference: memoryPreference() }).sink;
+      expect(await second.getStatus()).toMatchObject({ collectionEnabled: true, collectionConfirmed: true });
+      await expect(second.log(play)).resolves.toBe(true);
+      // The later sink did not turn Firebase off and delete its data at its start.
+      expect(plugin.setEnabled.mock.calls.map(([options]) => options.enabled)).toEqual([false, true]);
+      expect(plugin.resetAnalyticsData).toHaveBeenCalledTimes(1);
+    });
+
+    it('applies their choices one at a time, and does not delete data after the last turned it on', async () => {
+      const plugin = createPlugin();
+      const first = createSink({ plugin, preference: memoryPreference(true) }).sink;
+      const second = createSink({ plugin, preference: memoryPreference(true) }).sink;
+      await started(plugin);
+      let release = (): void => {};
+      plugin.setEnabled.mockImplementationOnce(() => new Promise<void>((resolve) => {
+        release = resolve;
+      }));
+      const off = first.setCollectionEnabled?.(false);
+      await vi.waitFor(() => expect(plugin.setEnabled).toHaveBeenCalledTimes(2));
+      const on = second.setCollectionEnabled?.(true);
+      for (let index = 0; index < 16; index += 1) {
+        await Promise.resolve();
+      }
+      // The second choice waits behind the native call in flight instead of racing it.
+      expect(plugin.setEnabled).toHaveBeenCalledTimes(2);
+      release();
+      await Promise.all([off, on]);
+      expect(plugin.setEnabled.mock.calls.map(([options]) => options.enabled)).toEqual([true, false, true]);
+      expect(plugin.resetAnalyticsData).not.toHaveBeenCalled();
+      await expect(first.log(play)).resolves.toBe(true);
+    });
+  });
+
   it('keeps working when the preference store throws', async () => {
     const plugin = createPlugin();
     const sink = createCapacitorAnalyticsSink({
@@ -281,6 +333,31 @@ describe('createCapacitorPlatformGateway analytics', () => {
     expect((await gateway.analytics?.getStatus())?.provider).toBe('firebase-analytics');
     await expect(gateway.analytics?.log(play)).resolves.toBe(true);
     expect(plugin.logEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps one choice across two gateways over the same plugin', async () => {
+    const plugin = createPlugin();
+    const analytics = {
+      isPluginAvailable: () => true,
+      plugin,
+      collectionPreference: memoryPreference(true),
+    };
+    const first = createCapacitorPlatformGateway({
+      ...base,
+      bridge,
+      crashReporting: false,
+      analytics,
+    });
+    const second = createCapacitorPlatformGateway({
+      ...base,
+      bridge,
+      crashReporting: false,
+      analytics,
+    });
+    await second.analytics?.setCollectionEnabled?.(false);
+    await expect(first.analytics?.log(play)).resolves.toBe(false);
+    expect(plugin.logEvent).not.toHaveBeenCalled();
+    expect(await first.analytics?.getStatus()).toMatchObject({ collectionEnabled: false });
   });
 
   it('drops every log without the plugin or when turned off', async () => {

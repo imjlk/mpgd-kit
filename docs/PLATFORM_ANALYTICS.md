@@ -166,6 +166,11 @@ events Firebase logs on its own, such as `first_open`, `session_start` and
 the next log and at the next start, and drops logs meanwhile;
 `getStatus()` then reports `collectionConfirmed: false`.
 
+Firebase keeps one collection setting for the app, so every gateway in the
+WebView shares one choice: a choice made through one gateway's `analytics`
+holds for the others, and a gateway created later takes the current choice
+instead of the stored one.
+
 The gateway runs after the app has started. So that Firebase collects nothing
 before that, the native project sets Firebase's own default to off:
 
