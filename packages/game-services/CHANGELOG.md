@@ -1,5 +1,11 @@
 # @mpgd/game-services
 
+## 0.37.3 — 2026-12-19
+
+### Patch changes
+
+- Updated dependencies: @mpgd/analytics@0.6.2, @mpgd/catalog@0.15.8, @mpgd/platform@0.39.0
+
 ## 0.37.2 — 2026-12-14
 
 ### Fixed

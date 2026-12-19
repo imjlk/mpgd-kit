@@ -1,5 +1,11 @@
 # @mpgd/target-config
 
+## 0.24.17 — 2026-12-19
+
+### Patch changes
+
+- Updated dependencies: @mpgd/catalog@0.15.8, @mpgd/i18n@0.6.37, @mpgd/platform@0.39.0
+
 ## 0.24.16 — 2026-12-15
 
 ### Patch changes

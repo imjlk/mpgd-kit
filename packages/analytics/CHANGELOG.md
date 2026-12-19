@@ -1,5 +1,11 @@
 # @mpgd/analytics
 
+## 0.6.2 — 2026-12-19
+
+### Patch changes
+
+- Updated dependencies: @mpgd/platform@0.39.0
+
 ## 0.6.1 — 2026-12-09
 
 ### Changed
