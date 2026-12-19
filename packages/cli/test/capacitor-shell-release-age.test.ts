@@ -387,6 +387,10 @@ try {
     shellReleaseAgeFailureHint({ workspaceFile, entries: [], flags: [], unread: false })
       .includes(`(${workspaceFile} lists none)`),
   );
+  assert.ok(
+    shellReleaseAgeFailureHint({ workspaceFile, entries: [], flags: [], unread: false, readFailure: 'EISDIR' })
+      .includes(`(${workspaceFile} could not be read, so none applied)`),
+  );
 
   // A list the reader cannot follow carries nothing, and the hint says why.
   writeFileSync(workspaceFile, "minimumReleaseAgeExclude: ['@mpgd/platform'\n");

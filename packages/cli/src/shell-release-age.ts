@@ -251,6 +251,8 @@ export interface ShellReleaseAgeExclusions {
    * does not read, so an entry the game declares may not have been carried.
    */
   readonly unread: boolean;
+  /** Why the workspace file could not be read, when it could not; it then carries nothing. */
+  readonly readFailure?: string;
 }
 
 /** Reads the kit exclusions the game's workspace declares, for its shell's standalone install. */
@@ -258,13 +260,15 @@ export function readShellReleaseAgeExclusions(gameRoot: string): ShellReleaseAge
   const workspaceFile = findPnpmWorkspaceFile(gameRoot);
   let entries: readonly string[] = [];
   let unread = false;
+  let readFailure: string | undefined;
   if (workspaceFile !== undefined) {
     try {
       const reading = inspectMinimumReleaseAgeExclude(readFileSync(workspaceFile, 'utf8'));
       unread = reading.state === 'unknown' || (reading.state === 'set' && reading.unread > 0);
       entries = kitReleaseAgeExclusions(reading.state === 'set' ? reading.entries : []);
-    } catch {
+    } catch (error) {
       // An unreadable file carries nothing; the install then applies pnpm's default.
+      readFailure = error instanceof Error ? error.message : String(error);
     }
   }
   return {
@@ -272,6 +276,7 @@ export function readShellReleaseAgeExclusions(gameRoot: string): ShellReleaseAge
     entries,
     flags: entries.map((entry) => `--config.minimum-release-age-exclude=${entry}`),
     unread,
+    ...(readFailure === undefined ? {} : { readFailure }),
   };
 }
 
@@ -279,7 +284,9 @@ export function readShellReleaseAgeExclusions(gameRoot: string): ShellReleaseAge
 export function shellReleaseAgeFailureHint(exclusions: ShellReleaseAgeExclusions): string {
   const applied = exclusions.workspaceFile === undefined
     ? 'no pnpm-workspace.yaml governs this game, so none applied'
-    : `${exclusions.entries.length === 0
+    : exclusions.readFailure !== undefined
+      ? `${exclusions.workspaceFile} could not be read, so none applied`
+      : `${exclusions.entries.length === 0
       ? `${exclusions.workspaceFile} lists none`
       : `${String(exclusions.entries.length)} from ${exclusions.workspaceFile} applied`}${
       exclusions.unread
