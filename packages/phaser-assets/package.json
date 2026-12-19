@@ -4,7 +4,7 @@
     "url": "https://github.com/imjlk/mpgd-kit/issues"
   },
   "dependencies": {
-    "fflate": "0.8.3"
+    "fflate": "0.8.4"
   },
   "description": "Target-portable Phaser asset manifest and loader helpers for mpgd games.",
   "devDependencies": {
