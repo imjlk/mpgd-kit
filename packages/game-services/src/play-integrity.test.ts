@@ -996,6 +996,51 @@ function verifierFor(
   assert.deepEqual(dropped, [accessToken]);
 }
 
+// The caller's abort also ends a response whose body stalls after the headers
+// arrived, an answer or an error, whether or not the stream's cancel settles.
+for (const status of [200, 500]) {
+  for (const cancelSettles of [true, false]) {
+    let cancelled = false;
+    const stalled = clientAnswering(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            cancel() {
+              cancelled = true;
+              return cancelSettles ? undefined : new Promise<void>(() => undefined);
+            },
+          }),
+          { status },
+        ),
+    );
+    const caller = new AbortController();
+    const pending = apiErrorOf(
+      stalled.client.decodeIntegrityToken({ packageName, integrityToken, signal: caller.signal }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    caller.abort();
+    const aborted = await pending;
+    assert.equal(aborted.code, 'PLAY_INTEGRITY_API_ABORTED', `status ${status}`);
+    assert.equal(aborted.retryable, true);
+    assert.equal(cancelled, true);
+  }
+}
+
+// A redirect whose body never finishes cancelling does not hold the caller either.
+{
+  const redirected = clientAnswering(
+    () =>
+      new Response(
+        new ReadableStream<Uint8Array>({ cancel: () => new Promise<void>(() => undefined) }),
+        { status: 302 },
+      ),
+  );
+  const refused = await apiErrorOf(
+    redirected.client.decodeIntegrityToken({ packageName, integrityToken, signal }),
+  );
+  assert.equal(refused.code, 'PLAY_INTEGRITY_API_MALFORMED_RESPONSE');
+}
+
 // The decode call is bounded: a timeout is an outage, the caller's own abort is an abort.
 {
   const hanging: PlayIntegrityClient = {

@@ -288,7 +288,8 @@ export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): 
       }
       // Also refuse a redirect followed by an injected fetch that ignores redirect: 'manual'.
       if (response.redirected || (response.status >= 300 && response.status < 400)) {
-        await discardBody(response);
+        // Not awaited: a body whose cancel never settles must not hold the caller.
+        void discardBody(response);
         throw new PlayIntegrityApiError('PLAY_INTEGRITY_API_MALFORMED_RESPONSE', false, {
           status: response.status,
         });
@@ -302,12 +303,16 @@ export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): 
         }
         // Only Google's canonical status is read from the error body; the
         // body itself is never passed on.
-        const googleStatus = await readGoogleErrorStatus(response);
+        const googleStatus = await readGoogleErrorStatus(response, signal);
+        if (googleStatus === undefined && signal.aborted) {
+          // The error body stalled until the caller gave up.
+          throw new PlayIntegrityApiError('PLAY_INTEGRITY_API_ABORTED', true);
+        }
         throw apiErrorOf(response.status, googleStatus, retryAfterSeconds);
       }
       let body: unknown;
       try {
-        body = await readBoundedJson(response, maxDecodeResponseBytes);
+        body = await readBoundedJson(response, maxDecodeResponseBytes, signal);
       } catch {
         throw new PlayIntegrityApiError(
           signal.aborted ? 'PLAY_INTEGRITY_API_ABORTED' : 'PLAY_INTEGRITY_API_MALFORMED_RESPONSE',
@@ -1215,9 +1220,12 @@ function readRetryAfter(response: Response): number | undefined {
   return Math.min(Number(header.trim()), maxRetryAfterSeconds);
 }
 
-async function readGoogleErrorStatus(response: Response): Promise<string | undefined> {
+async function readGoogleErrorStatus(
+  response: Response,
+  signal: AbortSignal,
+): Promise<string | undefined> {
   try {
-    const body = await readBoundedJson(response, maxErrorResponseBytes);
+    const body = await readBoundedJson(response, maxErrorResponseBytes, signal);
     const status = recordOf(recordOf(body).error).status;
     return typeof status === 'string' && enumPattern.test(status) ? status : undefined;
   } catch {
@@ -1236,7 +1244,16 @@ async function discardBody(response: Response): Promise<void> {
   await response.body?.cancel().catch(() => undefined);
 }
 
-async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
+/**
+ * The response body as JSON, at most `maxBytes` of it. Each read is bounded
+ * by `signal`: a body that stalls after the headers arrived rejects when the
+ * signal aborts, and is cancelled without waiting for the cancel to settle.
+ */
+async function readBoundedJson(
+  response: Response,
+  maxBytes: number,
+  signal: AbortSignal,
+): Promise<unknown> {
   const body = response.body;
   if (body === null) {
     throw new Error('Missing Play Integrity response body.');
@@ -1246,7 +1263,7 @@ async function readBoundedJson(response: Response, maxBytes: number): Promise<un
   let size = 0;
   try {
     while (true) {
-      const next = await reader.read();
+      const next = await untilAborted(reader.read(), signal);
       if (next.done) {
         break;
       }
@@ -1257,11 +1274,16 @@ async function readBoundedJson(response: Response, maxBytes: number): Promise<un
       chunks.push(next.value);
     }
   } catch (error) {
-    await reader.cancel().catch(() => undefined);
+    // Cancelling settles a read that is still pending, so the lock can go.
+    void reader.cancel().catch(() => undefined);
+    try {
+      reader.releaseLock();
+    } catch {
+      // A runtime that keeps the lock while a read is pending.
+    }
     throw error;
-  } finally {
-    reader.releaseLock();
   }
+  reader.releaseLock();
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) {
