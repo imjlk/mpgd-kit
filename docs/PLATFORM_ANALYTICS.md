@@ -29,7 +29,8 @@ const log: PlatformAnalyticsLog = {
 void gateway.analytics?.log(log);
 
 // { provider: 'apps-in-toss' | 'firebase-analytics' | 'none',
-//   state: 'available' | 'unsupported', logTypes, collectionEnabled? }
+//   state: 'available' | 'unsupported', logTypes,
+//   collectionEnabled?, collectionConfirmed? }
 const status = await gateway.analytics?.getStatus();
 
 // Only on a host that waits for the game (Firebase on Android and iOS).
@@ -49,6 +50,12 @@ the game: there the sink has `setCollectionEnabled`, the status carries
 `setCollectionEnabled(true)`. The choice is kept for later launches, and
 `false` also deletes what the host analytics kept on the device. Where the
 method is missing there is nothing to switch.
+
+`collectionEnabled` is the game's choice. `collectionConfirmed` says whether
+the host SDK has taken it: it is `false` while the choice is on its way and
+after the SDK refused it, and logs are dropped until it is `true`. A settings
+screen that shows "on" should read both; a refusal that is not confirmed means
+the SDK may still be doing what it did before.
 
 ## What a log may carry
 
@@ -156,7 +163,8 @@ refusal the gateway turns Firebase's collection off and resets its data, so the
 events Firebase logs on its own, such as `first_open`, `session_start` and
 `user_engagement`, wait for the game too. When the SDK does not take a choice
 (Firebase is not configured, the bridge failed), the gateway tries again with
-the next log and at the next start, and drops logs meanwhile.
+the next log and at the next start, and drops logs meanwhile;
+`getStatus()` then reports `collectionConfirmed: false`.
 
 The gateway runs after the app has started. So that Firebase collects nothing
 before that, the native project sets Firebase's own default to off:

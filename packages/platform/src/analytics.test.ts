@@ -156,6 +156,12 @@ describe('readPlatformAnalyticsStatus', () => {
     expect(readPlatformAnalyticsStatus({ ...status, collectionEnabled: false }))
       .toEqual({ ...status, collectionEnabled: false });
     expect(readPlatformAnalyticsStatus({ ...status, collectionEnabled: 'no' })).toEqual(status);
+    // Whether the SDK took the choice travels with the choice, and only as a boolean.
+    expect(readPlatformAnalyticsStatus({ ...status, collectionEnabled: true, collectionConfirmed: false }))
+      .toEqual({ ...status, collectionEnabled: true, collectionConfirmed: false });
+    expect(readPlatformAnalyticsStatus({ ...status, collectionEnabled: true, collectionConfirmed: 'yes' }))
+      .toEqual({ ...status, collectionEnabled: true });
+    expect(readPlatformAnalyticsStatus({ ...status, collectionConfirmed: true })).toEqual(status);
     expect(readPlatformAnalyticsStatus({ ...status, state: 'unsupported', collectionEnabled: true }))
       .toEqual({ provider: 'firebase-analytics', state: 'unsupported', logTypes: [] });
   });

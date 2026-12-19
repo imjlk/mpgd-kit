@@ -130,6 +130,7 @@ describe('createCapacitorAnalyticsSink', () => {
       state: 'available',
       logTypes: ['screen', 'event', 'click', 'impression'],
       collectionEnabled: false,
+      collectionConfirmed: true,
     });
     await expect(sink.log(play)).resolves.toBe(false);
     expect(plugin.logEvent).not.toHaveBeenCalled();
@@ -137,7 +138,7 @@ describe('createCapacitorAnalyticsSink', () => {
     await sink.setCollectionEnabled?.(true);
     expect(plugin.setEnabled).toHaveBeenLastCalledWith({ enabled: true });
     expect((preference as ReturnType<typeof memoryPreference>).value()).toBe(true);
-    expect((await sink.getStatus()).collectionEnabled).toBe(true);
+    expect(await sink.getStatus()).toMatchObject({ collectionEnabled: true, collectionConfirmed: true });
     await expect(sink.log({ ...play, params: { first: true } })).resolves.toBe(true);
     expect(plugin.logEvent.mock.calls).toEqual([[{ name: 'mygame_first_collect', params: { first: 'true' } }]]);
     // Deleting happens only when collection goes off.
@@ -186,8 +187,10 @@ describe('createCapacitorAnalyticsSink', () => {
     // The start call failed and so did the retry: the SDK is still off, so the log is dropped.
     await expect(sink.log(play)).resolves.toBe(false);
     expect(plugin.logEvent).not.toHaveBeenCalled();
-    expect((await sink.getStatus()).collectionEnabled).toBe(true);
+    // The status keeps the game's choice apart from what the SDK took.
+    expect(await sink.getStatus()).toMatchObject({ collectionEnabled: true, collectionConfirmed: false });
     await expect(sink.log(play)).resolves.toBe(true);
+    expect(await sink.getStatus()).toMatchObject({ collectionEnabled: true, collectionConfirmed: true });
     expect(setEnabled).toHaveBeenCalledTimes(3);
     await expect(sink.log(play)).resolves.toBe(true);
     expect(setEnabled).toHaveBeenCalledTimes(3);
@@ -199,7 +202,11 @@ describe('createCapacitorAnalyticsSink', () => {
     const { sink, plugin } = createSink({ plugin: createPlugin({ setEnabled }) });
     await started(plugin);
     expect(plugin.resetAnalyticsData).not.toHaveBeenCalled();
+    // Off is the choice, but Firebase may still be collecting by its own default.
+    await vi.waitFor(async () =>
+      expect(await sink.getStatus()).toMatchObject({ collectionEnabled: false, collectionConfirmed: false }));
     await expect(sink.log(play)).resolves.toBe(false);
+    expect(await sink.getStatus()).toMatchObject({ collectionEnabled: false, collectionConfirmed: true });
     expect(setEnabled.mock.calls).toEqual([[{ enabled: false }], [{ enabled: false }]]);
     expect(plugin.resetAnalyticsData).toHaveBeenCalledTimes(1);
     // Once the SDK took it, later logs are dropped without another call.
@@ -217,6 +224,8 @@ describe('createCapacitorAnalyticsSink', () => {
     }));
     const off = sink.setCollectionEnabled?.(false);
     await vi.waitFor(() => expect(plugin.setEnabled).toHaveBeenCalledTimes(2));
+    // The native call is on its way: the status answers without waiting for it.
+    expect(await sink.getStatus()).toMatchObject({ collectionEnabled: false, collectionConfirmed: false });
     const on = sink.setCollectionEnabled?.(true);
     release();
     await Promise.all([off, on]);
