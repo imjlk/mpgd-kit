@@ -1,7 +1,0 @@
----
-npm/@mpgd/adapter-capacitor: patch (Fixed)
----
-
-A game that never uses push no longer has `@capacitor-firebase/messaging` in its bundle. `loadCapacitorNotificationSdks` now takes the push plugin by the name it registers with Capacitor (`FirebaseMessaging`), as the analytics and crash-reporting providers already do, instead of importing the plugin's package. That import pulled the plugin's web half, and with it the `firebase` SDK, into every bundle that could resolve the package. In a pnpm workspace where one project ends up with `@capacitor-firebase/*` plugins of two major lines, pnpm 12 links no `firebase` for them, and a Vite build could stop with `MISSING_EXPORT ... "__vite-optional-peer-dep:firebase/messaging:@capacitor-firebase/messaging"`. On a device the registered name answers with the same native plugin as before; `importPush` still imports the package for a game that wants its exported object. The local-notifications plugin is imported as before.
-
-The optional peers `@capacitor-firebase/messaging` and `@capacitor-firebase/crashlytics` now accept `^8.5.2 || ^9.0.0`, like `@capacitor-firebase/analytics`, so a Capacitor 9 shell can keep all three plugins on one major. The 9.0.0 plugins were compared with 8.7.0 at the source level for what the adapter and the kit's native code call; the kit's tests still run against 8.x, and no device run was made with 9.x. With messaging 9.x, leave Firebase Installation IDs off: the notifications provider registers FCM tokens.
