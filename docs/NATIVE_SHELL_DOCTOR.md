@@ -124,7 +124,8 @@ providers requested on a command line.
   platform, since it could not be checked. A shell directory reached through
   a symbolic link is refused, as the initializer refuses it.
 - `--apply` checks every file against the bytes the plan was made from, and
-  the settings files above against what the plan read, and writes nothing
+  the settings files above and the shell's `package.json` (whose plugins
+  decide the advertising ID permission) against what the plan read, and writes nothing
   when one of them has changed in between. Each file is compared again as it
   is replaced, and a file the plan adds is not written over one that has
   appeared since. It writes all of the plan or none of it: when a write fails,

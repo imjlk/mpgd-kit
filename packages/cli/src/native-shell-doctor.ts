@@ -197,10 +197,11 @@ export function planNativeShellMigration(input: {
   readonly only?: readonly string[];
 }): NativeShellMigrationPlan {
   const shell = readShellRecord(input.gameRoot);
-  // The game's own settings files, read before the copy is made: the copy
-  // rewrites some of them (absolute target paths), and a change after this
-  // read refuses the plan at --apply.
-  const inputs = stagedGameFiles.map((name) => ({
+  // The game's own settings files, and the shell package the store policy
+  // reads its plugins from, read before the copy is made: the copy rewrites
+  // some of them (absolute target paths), and a change after this read
+  // refuses the plan at --apply.
+  const inputs = [...stagedGameFiles, `${capacitorShellPath}/package.json`].map((name) => ({
     path: name,
     digest: readInputDigest(path.join(shell.gameRoot, name)),
   }));

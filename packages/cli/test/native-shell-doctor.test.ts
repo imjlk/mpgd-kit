@@ -1127,6 +1127,22 @@ try {
     assert.equal(readFileSync(path.join(root, rulesPath), 'utf8'), rules);
   }
 
+  // So does a shell package that changes: its plugins decide the store
+  // policy's advertising ID permission.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const plan = planNativeShellMigration({ gameRoot: root });
+    const shellPackage = path.join(root, 'apps/mobile-capacitor/package.json');
+    const manifest = readFileSync(path.join(root, manifestPath), 'utf8');
+    writeFileSync(shellPackage, `${readFileSync(shellPackage, 'utf8').trimEnd()}\n\n`);
+    assert.throws(
+      () => applyNativeShellMigration(plan),
+      /apps\/mobile-capacitor\/package\.json changed since the migration was planned; plan it again\./u,
+    );
+    assert.equal(readFileSync(path.join(root, manifestPath), 'utf8'), manifest);
+  }
+
   // An input of the wrong kind is not taken for a step's edit in place.
   {
     const root = createOlderShell();
