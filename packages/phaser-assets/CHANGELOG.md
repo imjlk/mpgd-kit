@@ -1,5 +1,11 @@
 # @mpgd/phaser-assets
 
+## 0.10.2 — 2026-12-20
+
+### Changed
+
+- [7256bfda](https://github.com/imjlk/mpgd-kit/commit/7256bfda6300e2cf5c17f1067235b93100ffe94d) The `fflate` dependency moves from 0.8.3 to 0.8.4. The package reads archive entries through fflate's streaming `Inflate`, and its archive tests pass unchanged. — Thanks @imjlk!
+
 ## 0.10.1 — 2026-12-15
 
 ### Patch changes

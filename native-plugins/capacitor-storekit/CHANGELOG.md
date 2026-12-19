@@ -1,5 +1,11 @@
 # @mpgd/capacitor-storekit
 
+## 0.8.6 — 2026-12-20
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-capacitor@0.24.0, @mpgd/bridge@0.20.6, @mpgd/game-services@0.38.0, @mpgd/platform@0.40.0
+
 ## 0.8.5 — 2026-12-19
 
 ### Patch changes
