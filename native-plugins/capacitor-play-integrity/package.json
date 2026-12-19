@@ -1,0 +1,49 @@
+{
+  "name": "@mpgd/capacitor-play-integrity",
+  "version": "0.0.0",
+  "description": "Opt-in Android Play Integrity (Standard API) token requests for mpgd Capacitor games.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/imjlk/mpgd-kit.git",
+    "directory": "native-plugins/capacitor-play-integrity"
+  },
+  "bugs": {
+    "url": "https://github.com/imjlk/mpgd-kit/issues"
+  },
+  "homepage": "https://github.com/imjlk/mpgd-kit#readme",
+  "keywords": ["mpgd", "capacitor", "play-integrity", "game-development"],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  },
+  "files": ["dist", "android/build.gradle", "android/src/main"],
+  "scripts": {
+    "check": "ttsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@capacitor/core": "^8.5.1 || ^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/core": "9.1.1",
+    "@types/node": "^24.19.4",
+    "ttsc": "0.39.3",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "publishConfig": {
+    "access": "public"
+  }
+}

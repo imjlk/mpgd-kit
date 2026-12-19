@@ -1,0 +1,47 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.0'
+    }
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace = 'dev.mpgd.capacitor.playintegrity'
+    compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
+
+    defaultConfig {
+        // Play Integrity 1.7.0 itself needs API level 24.
+        minSdk = rootProject.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    // Play Integrity, pinned exactly: the Standard API (token provider) this
+    // plugin wraps. It brings the Tasks API. No consumer R8 rules are needed:
+    // the plugin calls the library directly (1.7.0 ships no rules of its own
+    // and needs none here), and Capacitor's consumer rules keep every Plugin
+    // subclass with its @PluginMethod methods. See docs/PLAY_INTEGRITY.md
+    // before changing it.
+    implementation 'com.google.android.play:integrity:1.7.0'
+    testImplementation 'junit:junit:4.13.2'
+}

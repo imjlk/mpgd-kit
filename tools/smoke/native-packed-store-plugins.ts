@@ -6,6 +6,12 @@
 // `android` it assembles the packed Android module inside the reference
 // Capacitor shell (resolving OpenIAP Google from Maven Central). Neither build
 // stands in for a StoreKit or Play sandbox purchase.
+//
+// @mpgd/capacitor-play-integrity is packed and checked the same way (Android
+// only: the Gradle module, its registration name and methods, and the pinned
+// Play Integrity library), and `android` assembles it too. That build does
+// not stand in for a real integrity verdict, which needs a Play-distributed
+// install.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
@@ -21,6 +27,7 @@ for (const mode of modes) {
 const fixtureRoot = mkdtempSync(join(tmpdir(), 'mpgd-packed-store-'));
 const openIapApple = '.package(url: "https://github.com/hyodotdev/openiap.git", exact: "4.4.1")';
 const openIapGoogle = "implementation 'io.github.hyochan.openiap:openiap-google:4.4.1'";
+const playIntegrityLibrary = "implementation 'com.google.android.play:integrity:1.7.0'";
 
 function run(command: string, args: readonly string[], cwd: string, timeout = 180_000): string {
   const result = spawnSync(command, [...args], {
@@ -199,6 +206,60 @@ try {
     /registerPlugin\(['"]CapacitorPlayBilling['"]\)/u,
   );
 
+  // Android: the Play Integrity Gradle module, plugin registration, library pin.
+  const playIntegrity = pack('capacitor-play-integrity');
+  const integrityRoot = 'android/src/main/java/dev/mpgd/capacitor/playintegrity';
+  requireEntries(
+    playIntegrity.entries,
+    [
+      'package.json',
+      'README.md',
+      'dist/index.js',
+      'dist/index.d.ts',
+      'android/build.gradle',
+      'android/src/main/AndroidManifest.xml',
+      `${integrityRoot}/CapacitorPlayIntegrityPlugin.java`,
+      `${integrityRoot}/PlayIntegrityPolicy.java`,
+    ],
+    '@mpgd/capacitor-play-integrity',
+  );
+  forbidEntries(
+    playIntegrity.entries,
+    /^package\/android\/src\/test\/|^package\/(?:ios|Package\.swift)|\.test\.(?:js|d\.ts)$/u,
+    '@mpgd/capacitor-play-integrity',
+  );
+  checkManifest(playIntegrity.read, 'capacitor-play-integrity', 'android');
+  assert.deepEqual(
+    Object.keys(
+      (JSON.parse(playIntegrity.read('package.json')) as { capacitor?: object }).capacitor ?? {},
+    ),
+    ['android'],
+    'Play Integrity is Android only',
+  );
+  assert.ok(
+    playIntegrity.read('android/build.gradle').includes(playIntegrityLibrary),
+    'The packed Gradle module must pin the Play Integrity library 1.7.0',
+  );
+  const integrityJava = playIntegrity.read(`${integrityRoot}/CapacitorPlayIntegrityPlugin.java`);
+  // Capacitor's CLI finds plugins with this pattern in android/src/main.
+  assert.match(integrityJava, /^package dev\.mpgd\.capacitor\.playintegrity;$/mu);
+  assert.match(
+    integrityJava,
+    /^@CapacitorPlugin\(name = "CapacitorPlayIntegrity"\)\npublic class CapacitorPlayIntegrityPlugin extends Plugin/mu,
+  );
+  for (const method of ['prepare', 'requestToken']) {
+    assert.match(
+      integrityJava,
+      new RegExp(`@PluginMethod\\n    public void ${method}\\(PluginCall call\\)`, 'u'),
+      `Play Integrity registers ${method}`,
+    );
+  }
+  assert.match(
+    playIntegrity.read('dist/plugin.js'),
+    /registerPlugin\(['"]CapacitorPlayIntegrity['"]\)/u,
+  );
+  assert.match(playIntegrity.read('dist/index.js'), /export \* from '\.\/errors\.js'/u);
+
   if (modes.has('ios')) {
     const simulatorSdk = run('xcrun', ['--sdk', 'iphonesimulator', '--show-sdk-path'], repoRoot).trim();
     run(
@@ -244,6 +305,26 @@ try {
     );
     assert.ok(existsSync(aar), 'The packed Android module must produce a release AAR');
     console.info('Packed Play Billing module resolved OpenIAP Google and assembled a release AAR.');
+    run(
+      './gradlew',
+      [
+        '-PmpgdPlayIntegrityPluginTest=true',
+        `-PmpgdPlayIntegrityPluginDir=${join(playIntegrity.root, 'android')}`,
+        ':mpgd-capacitor-play-integrity:assembleRelease',
+      ],
+      shell,
+      1_800_000,
+    );
+    assert.ok(
+      existsSync(
+        join(
+          playIntegrity.root,
+          'android/build/outputs/aar/mpgd-capacitor-play-integrity-release.aar',
+        ),
+      ),
+      'The packed Play Integrity module must produce a release AAR',
+    );
+    console.info('Packed Play Integrity module resolved its library and assembled a release AAR.');
   }
   console.info('Packed store plugins passed.');
 } finally {

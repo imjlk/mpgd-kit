@@ -82,6 +82,7 @@
       "@mpgd/backend-*": ["./backend/*/src"],
       "@mpgd/capacitor-game-services": ["./native-plugins/capacitor-game-services/src"],
       "@mpgd/capacitor-play-billing": ["./native-plugins/capacitor-play-billing/src"],
+      "@mpgd/capacitor-play-integrity": ["./native-plugins/capacitor-play-integrity/src"],
       "@mpgd/capacitor-storekit": ["./native-plugins/capacitor-storekit/src"],
       "@mpgd/*": ["./packages/*/src"]
     }
