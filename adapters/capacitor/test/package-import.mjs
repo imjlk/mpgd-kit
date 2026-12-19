@@ -85,6 +85,14 @@ try {
           `Base adapter artifact ${file} must not import ${specifier}.`);
       }
     }
+    if (file.endsWith('.js')) {
+      // The push plugin is reached by its registered name. Its package's web
+      // half imports the firebase SDK, which a bundler would follow in every
+      // game that bundles the notifications subpath.
+      assert.equal(readFileSync(join(adapterDist, file), 'utf8')
+        .includes("'@capacitor-firebase/messaging'"), false,
+      `Adapter artifact ${file} must not import the optional push plugin's package.`);
+    }
     if (file.endsWith('.js') && file !== 'admob.js') {
       assert.equal(readFileSync(join(adapterDist, file), 'utf8')
         .includes('@capacitor-community/admob'), false,

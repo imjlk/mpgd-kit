@@ -7,9 +7,10 @@ import type { CapacitorNotificationServiceProvider } from './providers.js';
 
 // `@mpgd/adapter-capacitor/notifications`: the notifications v2 provider for
 // Android and iOS (notifications RFC "Provider profiles", Capacitor). Only
-// this subpath loads the notifications validators and, dynamically, the
-// optional `@capacitor-firebase/messaging` and `@capacitor/local-notifications`
-// peers; the base adapter entry loads neither.
+// this subpath loads the notifications validators and reaches the optional
+// plugins: `@capacitor-firebase/messaging` by its registered name, and
+// `@capacitor/local-notifications` through a dynamic import; the base adapter
+// entry does neither.
 
 export {
   capacitorNotificationPluginNames,

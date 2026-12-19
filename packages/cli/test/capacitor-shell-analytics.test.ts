@@ -22,9 +22,14 @@ import {
 import {
   analyticsPlugin,
   analyticsPluginVersion,
+  androidManifestsKeepAnalyticsOff,
   applyAndroidManifestAnalyticsCollectionOff,
   applyIosInfoPlistAnalyticsCollectionOff,
+  inspectAnalyticsShell,
+  inspectAndroidManifestAnalyticsCollection,
+  inspectIosInfoPlistAnalyticsCollectionOff,
   iosInfoPlistKeepsAnalyticsOff,
+  iosInfoPlistsKeepAnalyticsOff,
   materializeNativeAnalyticsCollectionOff,
   nativeShellKeepsAnalyticsOff,
   planAnalyticsProvider,
@@ -127,18 +132,101 @@ assert.equal(kitAdapter.devDependencies[analyticsPlugin], analyticsPluginVersion
   assert.equal(
     readAndroidReleaseAnalyticsCollection(
       referenceManifest,
-      `<manifest>${collectionOff}</manifest>`,
+      `<manifest><application>${collectionOff}</application></manifest>`,
     ),
     'false',
   );
   assert.equal(
     readAndroidReleaseAnalyticsCollection(
       manifest,
-      '<manifest><meta-data android:name="firebase_analytics_collection_enabled" tools:node="remove" /></manifest>',
+      '<manifest><application><meta-data android:name="firebase_analytics_collection_enabled" tools:node="remove" /></application></manifest>',
     ),
     '',
     'a release entry that removes the main one leaves the default on',
   );
+
+  // Firebase reads the application's meta-data. An entry of the same name on
+  // an activity, a service, or outside <application> sets nothing, wherever
+  // it stands in the file, and must neither pass the check nor stop the patch.
+  const onActivity = referenceManifest.replace(
+    /(<activity\b[^>]*>)/u,
+    `$1\n            ${collectionOff}`,
+  );
+  assert.notEqual(onActivity, referenceManifest);
+  assert.deepEqual(inspectAndroidManifestAnalyticsCollection(onActivity), { state: 'unset' });
+  assert.equal(androidManifestsKeepAnalyticsOff(onActivity, undefined), false);
+  const patchedBesideActivity = applyAndroidManifestAnalyticsCollectionOff(onActivity);
+  assert.deepEqual(inspectAndroidManifestAnalyticsCollection(patchedBesideActivity), {
+    state: 'set',
+    value: 'false',
+  });
+  assert.equal(
+    patchedBesideActivity.split(collectionOff).length,
+    3,
+    'the application gets its own entry',
+  );
+  for (const misplaced of [
+    `<manifest>${collectionOff}<application /></manifest>`,
+    `<manifest><application><service android:name=".S">${collectionOff}</service></application></manifest>`,
+    `<manifest><queries>${collectionOff}</queries><application></application></manifest>`,
+  ]) {
+    assert.deepEqual(
+      inspectAndroidManifestAnalyticsCollection(misplaced),
+      { state: 'unset' },
+      misplaced,
+    );
+  }
+  // An application-level "true" is read although an activity says "false" first.
+  const activityOffApplicationOn = `<manifest><application><activity android:name=".A">${collectionOff}</activity>${
+    collectionOff.replace('"false"', '"true"')
+  }</application></manifest>`;
+  assert.deepEqual(inspectAndroidManifestAnalyticsCollection(activityOffApplicationOn), {
+    state: 'set',
+    value: 'true',
+  });
+  // The patch goes to the application's own end tag: a later element or a
+  // comment that spells the tag does not move it.
+  const trailing = `<manifest><application>\n    </application>\n    <!-- </application> -->\n    <queries />\n</manifest>`;
+  assert.equal(
+    applyAndroidManifestAnalyticsCollectionOff(trailing),
+    `<manifest><application>\n        ${collectionOff}\n    </application>\n    <!-- </application> -->\n    <queries />\n</manifest>`,
+  );
+  // A ">" inside an attribute value does not end the tag early.
+  assert.deepEqual(
+    inspectAndroidManifestAnalyticsCollection(
+      `<manifest><application android:label="a > b">${collectionOff}</application></manifest>`,
+    ),
+    { state: 'set', value: 'false' },
+  );
+  // A manifest that cannot be followed answers "unknown", never yes or no,
+  // and is not edited.
+  for (const unreadable of [
+    '',
+    'not xml',
+    `<manifest><application>${collectionOff}</manifest>`,
+    `<manifest><application>${collectionOff}</application>`,
+    `<manifest><application>${collectionOff}</application><application /></manifest>`,
+    `<resources>${collectionOff}</resources>`,
+    `<manifest><application><meta-data android:name="a" android:name="b" /></application></manifest>`,
+  ]) {
+    assert.deepEqual(
+      inspectAndroidManifestAnalyticsCollection(unreadable),
+      { state: 'unknown' },
+      unreadable,
+    );
+    assert.equal(androidManifestsKeepAnalyticsOff(unreadable, undefined), 'unknown');
+    assert.equal(readAndroidManifestAnalyticsCollection(unreadable), undefined);
+    assert.equal(applyAndroidManifestAnalyticsCollectionOff(unreadable), unreadable);
+  }
+  // An unreadable release manifest may override the main one, so the answer is unknown.
+  assert.equal(androidManifestsKeepAnalyticsOff(manifest, '<manifest><application>'), 'unknown');
+  assert.equal(androidManifestsKeepAnalyticsOff(manifest, undefined), true);
+  assert.equal(
+    androidManifestsKeepAnalyticsOff(manifest, ''),
+    true,
+    'an empty source is a missing release manifest',
+  );
+  assert.equal(androidManifestsKeepAnalyticsOff(on, undefined), false);
 
   assert.equal(iosInfoPlistKeepsAnalyticsOff(referencePlist), false);
   const plist = applyIosInfoPlistAnalyticsCollectionOff(referencePlist);
@@ -154,6 +242,85 @@ assert.equal(kitAdapter.devDependencies[analyticsPlugin], analyticsPluginVersion
   );
   const plistOn = plist.replace('<false/>\n</dict>', '<true/>\n</dict>');
   assert.equal(iosInfoPlistKeepsAnalyticsOff(plistOn), false);
+
+  // Only the root dictionary's key counts: the same key inside another value
+  // is that value's, wherever it stands in the file.
+  const nestedOff = referencePlist.replace(
+    /<dict>/u,
+    '<dict>\n\t<key>Nested</key>\n\t<dict>\n\t\t<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>\n\t\t<false/>\n\t</dict>',
+  );
+  assert.deepEqual(inspectIosInfoPlistAnalyticsCollectionOff(nestedOff), { state: 'unset' });
+  assert.equal(iosInfoPlistKeepsAnalyticsOff(nestedOff), false);
+  const nestedThenRoot = applyIosInfoPlistAnalyticsCollectionOff(nestedOff);
+  assert.deepEqual(inspectIosInfoPlistAnalyticsCollectionOff(nestedThenRoot), {
+    state: 'set',
+    value: true,
+  });
+  assert.equal(nestedThenRoot.split('FIREBASE_ANALYTICS_COLLECTION_ENABLED').length, 3);
+  // A nested "off" before the root's "on" does not hide the root's value.
+  assert.deepEqual(
+    inspectIosInfoPlistAnalyticsCollectionOff(
+      nestedThenRoot.replace(/<false\/>\n<\/dict>\n<\/plist>/u, '<true/>\n</dict>\n</plist>'),
+    ),
+    { state: 'set', value: false },
+  );
+  // A commented-out entry does not count.
+  assert.deepEqual(
+    inspectIosInfoPlistAnalyticsCollectionOff(
+      referencePlist.replace(
+        /<dict>/u,
+        '<dict>\n\t<!-- <key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/> -->',
+      ),
+    ),
+    { state: 'unset' },
+  );
+  // A file that is not a dictionary of pairs is unknown, and is not patched by guesswork.
+  for (const unreadable of [
+    '',
+    '<plist><array/></plist>',
+    '<plist><dict><key>A</key></dict></plist>',
+    '<plist><dict>',
+  ]) {
+    assert.deepEqual(
+      inspectIosInfoPlistAnalyticsCollectionOff(unreadable),
+      { state: 'unknown' },
+      unreadable,
+    );
+    assert.equal(iosInfoPlistKeepsAnalyticsOff(unreadable), false);
+    assert.throws(
+      () => applyIosInfoPlistAnalyticsCollectionOff(unreadable),
+      /not a property list/u,
+    );
+  }
+  assert.equal(iosInfoPlistsKeepAnalyticsOff([plist]), true);
+  assert.equal(iosInfoPlistsKeepAnalyticsOff([plist, plistOn]), false);
+  assert.equal(iosInfoPlistsKeepAnalyticsOff([plist, '<plist>']), 'unknown');
+  assert.equal(
+    iosInfoPlistsKeepAnalyticsOff(['<plist>', referencePlist]),
+    false,
+    'a file that leaves it on decides',
+  );
+
+  // The preflight says "could not be read" for such a file instead of "collects by default".
+  {
+    const shellPackage = { dependencies: { [analyticsPlugin]: analyticsPluginVersion } };
+    const issuesFor = (androidManifest: string): readonly string[] =>
+      inspectAnalyticsShell({ platform: 'android', shellApp: '/nonexistent', shellPackage, androidManifest })
+        .filter((issue) => issue.level === 'warning')
+        .map((issue) => issue.message);
+    assert.deepEqual(issuesFor(manifest), []);
+    assert.match(issuesFor(on).join('\n'), /leaves Firebase collecting/u);
+    assert.match(issuesFor('<manifest><application>').join('\n'), /could not be read.*unknown/u);
+    const iosIssues = inspectAnalyticsShell({
+      platform: 'ios',
+      shellApp: '/nonexistent',
+      shellPackage,
+      iosInfoPlist: plist,
+      iosSmokeInfoPlist: '<plist><array/></plist>',
+    }).map((issue) => issue.message);
+    assert.equal(iosIssues.length, 1);
+    assert.match(iosIssues[0] ?? '', /iOS Info\.plist could not be read/u);
+  }
   assert.equal(
     applyIosInfoPlistAnalyticsCollectionOff(plistOn),
     plistOn,
@@ -416,15 +583,21 @@ try {
       /FIREBASE_ANALYTICS_COLLECTION_ENABLED/u,
     );
     // A plist the edit cannot read ends in the same error, with the reason attached.
-    writeFileSync(plistFile, '<plist><dict></dict></plist><!-- trailing -->');
+    writeFileSync(plistFile, '<plist><array></array></plist>');
     assert.throws(
       () => materializeNativeAnalyticsCollectionOff(shellRoot, 'ios'),
       (error: unknown) => error instanceof Error
         && /unexpected layout/u.test(error.message)
         && error.message.includes('<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>')
         && error.cause instanceof Error
-        && /must end with its root/u.test(error.cause.message),
+        && /not a property list with a root dictionary/u.test(error.cause.message),
     );
+    assert.equal(readFileSync(plistFile, 'utf8'), '<plist><array></array></plist>');
+    // A comment after the document does not make it unreadable: the entry goes into the root dictionary.
+    writeFileSync(plistFile, '<plist><dict></dict></plist><!-- trailing -->');
+    materializeNativeAnalyticsCollectionOff(shellRoot, 'ios');
+    assert.equal(nativeShellKeepsAnalyticsOff(shellRoot, 'ios'), true);
+    assert.ok(readFileSync(plistFile, 'utf8').endsWith('</dict></plist><!-- trailing -->'));
   }
 
   // One platform the step cannot switch off does not cost the other its

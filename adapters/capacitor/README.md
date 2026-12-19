@@ -298,13 +298,22 @@ const gateway = createCapacitorPlatformGateway({ ..., providers: [notifications]
 Create it once, early in startup: it registers its native listeners when it
 is created, which is how a cold-start open reaches it.
 
-- **Plugins.** Install `@capacitor-firebase/messaging` (with the `firebase`
-  package its web fallback imports) and `@capacitor/local-notifications` 8.x,
-  both optional peers of this package. Do not also install
+- **Plugins.** Install `@capacitor-firebase/messaging` and
+  `@capacitor/local-notifications` in the shell, 8.x or 9.x, both optional
+  peers of this package. Do not also install
   `@capacitor/push-notifications`: on iOS both claim Capacitor's single push
-  handler. `loadCapacitorNotificationSdks` imports them dynamically and leaves
-  one out when the app is not native, the shell has no native implementation,
-  or the import fails. Without both the provider is `unsupported`; without the
+  handler. `loadCapacitorNotificationSdks` takes the push plugin by the name
+  it registers with Capacitor and imports the local plugin's package
+  dynamically; it leaves one out when the app is not native or the shell has
+  no native implementation, and the local one also when the import fails. The
+  game bundle never imports `@capacitor-firebase/messaging`, so a game
+  without push does not need that package or the `firebase` SDK its web
+  fallback imports (pass `importPush` to import the package yourself). With
+  messaging 9.x, leave Firebase Installation IDs off: they stop `getToken`
+  and `tokenReceived`, which the provider registers with. Keep every
+  `@capacitor-firebase/*` plugin of a workspace on one major line
+  ([why](../../docs/FIREBASE_NOTIFICATIONS.md#one-major-line-for-the-firebase-plugins)).
+  Without both the provider is `unsupported`; without the
   push plugin it declares no remote delivery; without the local plugin it
   declares no local reminders and reads the permission through the push
   plugin, which answers `granted` on Android 12 and lower whatever the setting
@@ -453,7 +462,7 @@ is created, which is how a cold-start open reaches it.
 
 `createCapacitorPlatformGateway` exposes `gateway.crashReporter`
 (`@mpgd/platform/crash-reporting`), backed by Firebase Crashlytics when the
-shell has `@capacitor-firebase/crashlytics` 8.x
+shell has `@capacitor-firebase/crashlytics` 8.x or 9.x
 (`mpgd target init capacitor --providers crash-reporting`). The adapter
 reaches the native plugin by its registered name, so the game does not
 depend on the npm package; without the plugin the reporter reports
@@ -503,6 +512,39 @@ the device. Pass `analytics: false` to leave the plugin alone, or
 `localStorage`. The Firebase files, the shell keys that keep Firebase off
 before the game starts, and the event mapping are in
 [platform analytics](../../docs/PLATFORM_ANALYTICS.md#android-and-ios).
+
+## Integrity
+
+`gateway.integrity` (`@mpgd/platform/integrity`) asks Google Play for an
+integrity token bound to one request, when the Android shell has
+`@mpgd/capacitor-play-integrity`
+(`mpgd target init capacitor --providers play-integrity`) and the game passes
+the number of the Google Cloud project linked in Play Console. The adapter
+reaches the native plugin by its registered name, so the game does not depend
+on the npm package.
+
+```ts
+import { createPlatformIntegrityRequestHash } from '@mpgd/platform/integrity';
+
+const gateway = createCapacitorPlatformGateway({
+  target: 'android',
+  appVersion,
+  buildId,
+  integrity: { cloudProjectNumber: '123456789012' },
+});
+const requestHash = await createPlatformIntegrityRequestHash(['claim-reward', nonce]);
+const integrity = await gateway.integrity?.requestToken(requestHash);
+// Send `integrity` with the request, whether it holds a token or a failure.
+```
+
+The provider never throws and never decides: the game's server has Google
+decode the token and reads the verdict (`@mpgd/game-services/play-integrity`).
+It answers `play-integrity`, `available` when configured, `not-configured`
+without a project number, and `none`, `unsupported` on iOS or in a shell
+without the plugin. Nothing is asked of Play until the game calls `prepare`
+or `requestToken`. Pass `integrity: false` to leave `gateway.integrity` out.
+Setup, request binding, the observe-only start and the privacy answers are in
+[Play Integrity](../../docs/PLAY_INTEGRITY.md).
 
 ## App Store server-side transaction signatures
 

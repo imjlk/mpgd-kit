@@ -16,17 +16,22 @@ device receives a push: run the steps below on real devices before release.
 
 The game-owned shell (`apps/mobile-capacitor` in the game) needs:
 
-- `@capacitor-firebase/messaging` 8.x: remote notifications through FCM, on
-  Android and iOS. Its 8.x line also installs in a Capacitor 9 shell.
+- `@capacitor-firebase/messaging` 8.x or 9.x: remote notifications through
+  FCM, on Android and iOS. The initializer installs 8.x, which also installs
+  in a Capacitor 9 shell; 9.x needs Capacitor 9 (see
+  [below](#one-major-line-for-the-firebase-plugins)).
 - `@capacitor/local-notifications` 8.x, or 9.x in a Capacitor 9 shell: local
   reminders, the permission read (it reflects the system setting on Android 12
   and lower, where the messaging plugin answers `granted` regardless), and the
   advertising opt-out action.
 
 `mpgd target init capacitor --providers notifications` installs both into the
-shell at the game's versions, declares them and `firebase` (which the
-messaging plugin's web fallback imports, so the bundler must resolve it) in
-the game, and runs `cap sync` on an existing native project.
+shell at the game's versions, declares them and `firebase` in the game, and
+runs `cap sync` on an existing native project. The game bundle imports
+neither the messaging plugin nor `firebase`: the adapter reaches the plugin
+by the name it registers with Capacitor. `@mpgd/adapter-capacitor` up to
+0.23.0 imported the plugin's package, whose web fallback imports `firebase`,
+so the initializer still declares it for a game on one of those versions.
 
 `firebase` brings two dependency build scripts, and pnpm 11 stops an install
 on a build script that `allowBuilds` in `pnpm-workspace.yaml` neither allows
@@ -55,6 +60,43 @@ existing config.
 plugins claim Capacitor's one handler for remote-notification registration and
 delivery, so one of them silently stops receiving tokens or taps. The
 initializer refuses a game or shell that lists it; remove it first.
+
+### One major line for the Firebase plugins
+
+`@mpgd/adapter-capacitor` accepts `@capacitor-firebase/messaging`,
+`@capacitor-firebase/crashlytics` and `@capacitor-firebase/analytics` 8.x
+(from 8.5.2) and 9.x. Keep the ones a shell installs, and the ones of every
+project in the same pnpm workspace, on one major:
+
+- Each line declares its own optional `firebase` peer: `^12.6.0` for 8.x,
+  `^13.4.0` for 9.x. pnpm also links an optional peer that another project of
+  the workspace installs, so a game that lists only the 9.x analytics plugin
+  gets the 8.x messaging plugin of a sibling game behind
+  `@mpgd/adapter-capacitor`. With plugins of both lines in one project, pnpm
+  (seen with 12.4.2) links a `firebase` for neither. A bundle that imports
+  the messaging plugin's package then fails wherever `firebase` does not
+  resolve some other way, as with pnpm's global virtual store: Vite replaces
+  the missing peer with a stub and stops with
+  `MISSING_EXPORT ... "__vite-optional-peer-dep:firebase/messaging:@capacitor-firebase/messaging"`.
+  The kit's adapter imports none of the three packages, so this reaches a game
+  only through `@mpgd/adapter-capacitor` 0.23.0 or older, through an
+  `importPush` the game passes, or through its own import of a plugin.
+- 9.x needs Capacitor 9 and Swift Package Manager on iOS. The initializer
+  installs 8.x by default; to use 9.x, pin the exact version in
+  `apps/mobile-capacitor/package.json` (and, for messaging, in the game's
+  `package.json` together with a `firebase` in its range) before running
+  the initializer, which keeps a version the game already lists.
+- With messaging 9.x, do not enable Firebase Installation IDs
+  (`firebase_messaging_installation_id_enabled` on Android,
+  `FirebaseMessagingInstallationIdEnabled` on iOS). The plugin then rejects
+  `getToken` and stops emitting `tokenReceived`, and the notifications
+  provider registers FCM tokens only.
+
+The kit's tests run against the 8.x plugins. The 9.0.0 releases were compared
+at the source level: the plugin methods and events the adapter calls, the
+Android entry points the kit's messaging service forwards to, and the iOS
+APNs registration the shell forwards are unchanged. Run the device steps of
+this guide again after moving a shell to 9.x.
 
 ## 2. The Firebase project
 

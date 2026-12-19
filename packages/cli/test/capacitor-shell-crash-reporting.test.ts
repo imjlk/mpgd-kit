@@ -406,7 +406,7 @@ try {
     );
     assert.throws(
       () => planCapacitorShellStarter(input(root, ['crash-reporting'])),
-      /needs @capacitor-firebase\/crashlytics \^8\.5\.2, but the shell would get 7\.0\.0/u,
+      /needs @capacitor-firebase\/crashlytics \^8\.5\.2 \|\| \^9\.0\.0, but the shell would get 7\.0\.0/u,
     );
   }
 } finally {

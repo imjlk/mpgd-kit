@@ -309,6 +309,28 @@ are retained when managed content changes. If `cap add` created an
 incomplete `android` or `ios` directory, repair or remove only that game-owned
 directory before retrying; the initializer refuses to replace it.
 
+The shell is installed on its own (`pnpm install --ignore-workspace`), so it
+keeps a lockfile and `node_modules` of its own and reads no
+`pnpm-workspace.yaml`. pnpm holds back versions published within its
+`minimumReleaseAge` window (one day by default) and stops an install whose
+lockfile names one (`ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`). On the day of a
+kit release the shell pins `@mpgd` versions that new, so the initializer
+passes the `@mpgd` entries of
+[`minimumReleaseAgeExclude`](https://pnpm.io/settings#minimumreleaseageexclude)
+from the `pnpm-workspace.yaml` that installs the game (the nearest one at or
+above the game) to the shell install. pnpm adds such an entry itself when the
+game's own install takes a new version; with `minimumReleaseAgeStrict` it asks
+first, and an install without a terminal fails until the entry is listed by
+hand. Entries for other packages are not passed on: for those the shell keeps
+pnpm's default window, and the install fails until the version is old enough.
+A failed shell install ends with a note that names this cause and how many
+entries were applied. When the shell has no lockfile yet, pnpm takes the new
+versions anyway and records them in a `pnpm-workspace.yaml` inside the shell;
+the initializer removes that file, which no shell install reads, and prints
+what it listed (a new file that holds anything else is kept and reported). A
+`pnpm-workspace.yaml` the shell already had is left alone; delete one that
+an earlier CLI release left behind.
+
 `--providers` takes comma-separated ids and records all of them in
 `mpgd.native-shell.json`. Two ids also install a kit store plugin:
 `play-billing` (`@mpgd/capacitor-play-billing`, Android) and `storekit`

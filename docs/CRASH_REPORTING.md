@@ -54,7 +54,11 @@ The initializer:
 - adds `@capacitor-firebase/crashlytics` 8.7.0 to the shell package
   (`apps/mobile-capacitor/package.json`) and records the provider in
   `mpgd.native-shell.json`. The game package does not change: the adapter
-  reaches the native plugin by its registered name.
+  reaches the native plugin by its registered name. A version the shell
+  package already pins is kept; the adapter accepts 8.x and 9.x, and a
+  Capacitor 9 shell that uses other Firebase plugins on 9.x should pin 9.x
+  here too
+  ([why](FIREBASE_NOTIFICATIONS.md#one-major-line-for-the-firebase-plugins)).
 - in an Android project it generates, adds the Crashlytics Gradle plugin
   3.0.8: the classpath in `android/build.gradle` next to `google-services`,
   and `apply plugin: 'com.google.firebase.crashlytics'` in

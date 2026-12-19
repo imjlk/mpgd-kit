@@ -16,7 +16,7 @@ import {
 import { createLocalCollectionPreferenceStore } from './collection-preference.js';
 
 // Firebase Crashlytics through the native plugin `@capacitor-firebase/crashlytics`
-// 8.x, installed into the shell by `mpgd target init capacitor --providers
+// 8.x or 9.x, installed into the shell by `mpgd target init capacitor --providers
 // crash-reporting`. The game bundle never imports the npm package: the
 // reporter reaches the native plugin by its registered name, so a game whose
 // shell lacks the plugin builds unchanged and gets an unavailable reporter.
@@ -29,9 +29,9 @@ export const capacitorCrashReportingProvider = 'firebase-crashlytics';
 type CrashlyticsKeyType = 'string' | 'boolean' | 'long' | 'double' | 'int' | 'float';
 
 /**
- * The calls the reporter makes on `@capacitor-firebase/crashlytics` 8.x
- * (`FirebaseCrashlyticsPlugin`); the adapter's tests check that the plugin's
- * own declarations satisfy it.
+ * The calls the reporter makes on `@capacitor-firebase/crashlytics` 8.x and
+ * 9.x (`FirebaseCrashlyticsPlugin`); the adapter's tests check that the
+ * plugin's own declarations satisfy it.
  */
 export interface CapacitorCrashlyticsPlugin {
   setCustomKey(options: {

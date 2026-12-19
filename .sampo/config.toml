@@ -25,6 +25,7 @@ fixed = [
 # dependency bumps changing their requested SemVer levels.
 linked = [
   ["npm/@mpgd/capacitor-play-billing"],
+  ["npm/@mpgd/capacitor-play-integrity"],
   ["npm/@mpgd/capacitor-storekit"],
   ["npm/@mpgd/adapter-verse8"],
   ["npm/@mpgd/game-runtime"],

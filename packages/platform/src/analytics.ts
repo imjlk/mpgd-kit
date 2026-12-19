@@ -66,11 +66,20 @@ export interface PlatformAnalyticsStatus {
    * The game's collection choice, on a host where the game switches
    * collection with `setCollectionEnabled` (Firebase on Android and iOS).
    * While it is `false` every log is dropped. `true` is the choice, not a
-   * delivery report: until the host SDK has taken it, logs are still dropped
-   * and `log` resolves `false`. Left out where the host decides collection
-   * itself, as Apps in Toss does, and when `unsupported`.
+   * delivery report: until the host SDK has taken it (`collectionConfirmed`),
+   * logs are still dropped and `log` resolves `false`. Left out where the
+   * host decides collection itself, as Apps in Toss does, and when
+   * `unsupported`.
    */
   readonly collectionEnabled?: boolean;
+  /**
+   * Whether the host SDK has taken `collectionEnabled`. `false` while the
+   * choice is on its way to the SDK or the SDK did not take it (Firebase not
+   * configured, a bridge failure): what the SDK does then is whatever it did
+   * before, and the sink tries again with the next log and at the next start.
+   * Only together with `collectionEnabled`, on a host that reports it.
+   */
+  readonly collectionConfirmed?: boolean;
 }
 
 /**
@@ -168,14 +177,15 @@ export function readPlatformAnalyticsLog(value: unknown): Required<PlatformAnaly
  * A status read from an untrusted answer (a host bridge response), or
  * `undefined` when it is not one. `logTypes` keeps only known, distinct types,
  * and an `unsupported` status always lists none. `collectionEnabled` is kept
- * only as a boolean of an `available` status.
+ * only as a boolean of an `available` status, and `collectionConfirmed` only
+ * as a boolean next to it.
  */
 export function readPlatformAnalyticsStatus(value: unknown): PlatformAnalyticsStatus | undefined {
   try {
     if (!isPlainRecord(value)) {
       return undefined;
     }
-    const { provider, state, logTypes, collectionEnabled } = value;
+    const { provider, state, logTypes, collectionEnabled, collectionConfirmed } = value;
     if (typeof provider !== 'string' || !providerPattern.test(provider)
       || (state !== 'available' && state !== 'unsupported') || !Array.isArray(logTypes)) {
       return undefined;
@@ -187,7 +197,9 @@ export function readPlatformAnalyticsStatus(value: unknown): PlatformAnalyticsSt
       provider,
       state,
       logTypes: Object.freeze(types),
-      ...(state === 'available' && typeof collectionEnabled === 'boolean' ? { collectionEnabled } : {}),
+      ...(state === 'available' && typeof collectionEnabled === 'boolean'
+        ? { collectionEnabled, ...(typeof collectionConfirmed === 'boolean' ? { collectionConfirmed } : {}) }
+        : {}),
     });
   } catch {
     return undefined;
