@@ -545,7 +545,7 @@ try {
     assert.deepEqual(stateOf(linked), { 'android-keep-rules': 'manual' });
     assert.deepEqual(linked.changes, []);
     assert.deepEqual(linked.steps[0]?.notes, [
-      `${rulesPath} is a symbolic link, so it is not written through; make this step's edit in the file it points to.`,
+      `${rulesPath} is a symbolic link to ${outside}, so it is not written through; make this step's edit there.`,
     ]);
     assert.equal(readFileSync(outside, 'utf8'), rules);
     // Once the file it points to has the rules, the step is in place.
@@ -593,16 +593,24 @@ try {
     const backup = plan.steps.find((step) => step.id === 'android-backup-policy');
     assert.ok(
       backup?.notes.includes(
-        `${manifestPath} is a symbolic link, so it is not written through; make this step's edit in the file it points to.`,
+        `${manifestPath} is a symbolic link to ${shared}, so it is not written through; make this step's edit there.`,
       ),
     );
-    // The doctor does not hand the manifest's checks to the migration.
+    // The doctor hands the steps that would edit the manifest to the game,
+    // with the link named, and none of them to the migration.
     const report = inspectNativeShell({ gameRoot: root });
-    assert.deepEqual(
-      report.findings.filter(
-        (finding) => finding.fix === 'migrate' && finding.message.includes('allowBackup'),
+    for (const id of ['android-backup-policy', 'android-store-policy']) {
+      const findings = report.findings.filter((finding) => finding.step === id);
+      assert.deepEqual(
+        findings.map((finding) => finding.fix),
+        ['manual'],
+      );
+      assert.ok(findings[0]?.message.includes(`${manifestPath} is a symbolic link to ${shared}`));
+    }
+    assert.ok(
+      report.findings.some(
+        (finding) => finding.step === 'android-keep-rules' && finding.fix === 'migrate',
       ),
-      [],
     );
     applyNativeShellMigration(plan);
     assert.equal(readFileSync(shared, 'utf8'), manifest);

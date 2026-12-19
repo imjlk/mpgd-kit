@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   statSync,
@@ -145,8 +146,8 @@ interface ShellRecord {
 interface Stage {
   /** The copy's game root, as a real path. */
   readonly root: string;
-  /** Files the game keeps as symbolic links, by game-relative path: copied to be read, never written through. */
-  readonly linkedFiles: ReadonlySet<string>;
+  /** Files the game keeps as symbolic links, with what each link names: copied to be read, never written through. */
+  readonly linkedFiles: ReadonlyMap<string, string>;
   /** Directories the game keeps as symbolic links: not read. */
   readonly linkedDirectories: ReadonlySet<string>;
   /** Paths that are neither a file nor a directory, such as a link to nothing: not copied. */
@@ -580,8 +581,9 @@ function migrateStage(
 
 /** Why a step may not write `file`, when it may not. */
 function writeRefusal(file: string, stage: Stage, before: Tree, after: Tree): string | undefined {
-  if (stage.linkedFiles.has(file)) {
-    return `${file} is a symbolic link, so it is not written through; make this step's edit in the file it points to.`;
+  const target = stage.linkedFiles.get(file);
+  if (target !== undefined) {
+    return `${file} is a symbolic link to ${target}, so it is not written through; make this step's edit there.`;
   }
   const under = (paths: ReadonlySet<string>): string | undefined =>
     [...paths].find((entry) => file === entry || file.startsWith(`${entry}/`));
@@ -724,7 +726,7 @@ function withStage<Result>(shell: ShellRecord, work: (stage: Stage) => Result): 
   try {
     const stage: MutableStage = {
       root,
-      linkedFiles: new Set(),
+      linkedFiles: new Map(),
       linkedDirectories: new Set(),
       unreadable: new Set(),
     };
@@ -755,7 +757,7 @@ function withStage<Result>(shell: ShellRecord, work: (stage: Stage) => Result): 
 }
 
 interface MutableStage extends Stage {
-  readonly linkedFiles: Set<string>;
+  readonly linkedFiles: Map<string, string>;
   readonly linkedDirectories: Set<string>;
   readonly unreadable: Set<string>;
 }
@@ -792,7 +794,8 @@ function stageEntry(source: string, destination: string, relative: string, stage
   const target = entry.isSymbolicLink() ? statIfPresent(source) : undefined;
   if (target?.isFile() === true) {
     writeFileSync(destination, readFileSync(source));
-    stage.linkedFiles.add(relative);
+    // Named as the link names it, so the note points where the game does.
+    stage.linkedFiles.set(relative, readlinkSync(source));
   } else if (target?.isDirectory() === true) {
     stage.linkedDirectories.add(relative);
   } else {
