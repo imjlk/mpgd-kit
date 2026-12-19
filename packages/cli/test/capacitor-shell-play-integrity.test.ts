@@ -353,6 +353,19 @@ try {
         literals,
       );
     }
+    // A line comment ends at any JavaScript line terminator, not only at a line feed.
+    for (const terminator of ['\r', '\r\n', '\u2028', '\u2029']) {
+      writeFileSync(
+        path.join(root, gatewayFile),
+        `// the Android gateway${terminator}createCapacitorPlatformGateway({ target: 'android', `
+          + 'integrity: { cloudProjectNumber } });\n',
+      );
+      assert.deepEqual(
+        integrityWarnings(planCapacitorShellStarter(input(root)).warnings),
+        [],
+        JSON.stringify(terminator),
+      );
+    }
     // A comment after such a literal is still a comment.
     writeFileSync(
       path.join(root, gatewayFile),

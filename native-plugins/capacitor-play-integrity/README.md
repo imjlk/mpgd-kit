@@ -19,9 +19,9 @@ distributed as the install that should pass.
 
 ## Install
 
-A game does not import this package. `mpgd target init capacitor --providers
-play-integrity` installs it into the game-owned shell, `cap sync android`
-registers it, and `@mpgd/adapter-capacitor` reaches it by its registered name
+A game does not import this package. `mpgd target init capacitor --app-id <id>
+--display-name <name> --providers play-integrity` installs it into the
+game-owned shell, `cap sync android` registers it, and `@mpgd/adapter-capacitor` reaches it by its registered name
 `CapacitorPlayIntegrity`:
 
 ```ts
