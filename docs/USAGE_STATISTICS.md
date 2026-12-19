@@ -152,8 +152,10 @@ asked again with the next log and at the next start (`collectionConfirmed` in
 - a sink that decides collection itself gets every log;
 - a switchable sink gets a log only while collection is requested, so nothing
   reaches it between a refusal and its SDK taking the refusal. A log for it
-  first waits for a switch of that sink on its way, for 10 seconds at most,
-  and is dropped if collection is no longer requested then.
+  first waits for the sink's start-up check and for a switch of that sink on
+  its way, for 10 seconds at most, and is dropped if collection is no longer
+  requested then. A log sent right at start therefore reaches a sink the
+  helper is still switching on.
 
 While collection is not requested, a switchable sink whose status shows
 collection on, or a refusal its SDK did not take, is asked again instead, as

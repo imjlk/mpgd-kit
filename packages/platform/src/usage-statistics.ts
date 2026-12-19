@@ -231,9 +231,10 @@ export interface UsageStatistics {
    * Hand one log to the sinks while the gate is open: to a sink that decides
    * collection itself always, and to a switchable sink only while collection
    * is requested, so no log reaches it between a refusal and its SDK taking
-   * the refusal. A log for a switchable sink first waits for a switch of that
-   * sink on its way, for `usageStatisticsSinkTimeoutMs` at most, and is
-   * dropped if collection is no longer requested then.
+   * the refusal. A log for a switchable sink first waits for the sink's
+   * start-up check and for a switch of that sink on its way, for
+   * `usageStatisticsSinkTimeoutMs` at most, and is dropped if collection is no
+   * longer requested then.
    * While collection is not requested, a switchable sink whose status shows
    * collection on, or a refusal not taken, is asked again instead.
    *
@@ -313,27 +314,34 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
       await switcher.apply();
     }
   };
+  // The start-up check of each sink, until it settled.
+  const startups = new Map<PlatformAnalyticsSink, Promise<void>>();
   for (const { sink, switcher } of switches) {
-    void switchIfReported(
+    startups.set(
       sink,
-      switcher,
-      (reported) => reported?.collectionEnabled !== requested(),
+      switchIfReported(sink, switcher, (reported) => reported?.collectionEnabled !== requested())
+        .finally(() => {
+          startups.delete(sink);
+        }),
     );
   }
   // Counts the player's choices: a status read across one cannot confirm it.
   let choices = 0;
   const switcherOf = new Map(switches.map(({ sink, switcher }) => [sink, switcher]));
-  // A log for a switchable sink waits for a switch of that sink on its way, so
-  // it never overtakes a refusal, and goes only if collection is still
-  // requested then. The wait is bounded as one sink answer is, also while the
-  // player keeps changing the choice.
+  // A log for a switchable sink waits for the sink's start-up check and for a
+  // switch of that sink on its way, so it neither reaches a sink that is still
+  // being switched on nor overtakes a refusal, and goes only if collection is
+  // still requested then. The wait is bounded as one sink answer is, also
+  // while the player keeps changing the choice.
   const deliverAfterSwitches = async (
     sink: PlatformAnalyticsSink,
     switcher: CollectionSwitch,
     entry: PlatformAnalyticsLog,
   ): Promise<boolean> => {
-    if (switcher.busy()) {
+    const startup = startups.get(sink);
+    if (startup !== undefined || switcher.busy()) {
       await askSink(async () => {
+        await startup;
         while (switcher.busy()) {
           await switcher.settled();
         }

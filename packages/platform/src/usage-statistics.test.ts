@@ -444,6 +444,18 @@ describe('createUsageStatistics', () => {
     expect(sink.log).toHaveBeenCalledExactlyOnceWith(log);
   });
 
+  it('holds a log sent right at start until the start-up check switched the sink', async () => {
+    const sink = switchableSink({ enabled: false });
+    const usage = production({ sinks: [sink], store: memoryStore('granted') });
+    // Sent before the start-up status read answered.
+    expect(await usage.log(log)).toBe(true);
+    expect(sink.setCollectionEnabled).toHaveBeenCalledExactlyOnceWith(true);
+    expect(sink.log).toHaveBeenCalledExactlyOnceWith(log);
+    expect(sink.setCollectionEnabled.mock.invocationCallOrder[0]).toBeLessThan(
+      sink.log.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
   it('does not confirm a choice while its switch is on its way', async () => {
     const sink = switchableSink();
     const usage = production({ sinks: [sink] });
