@@ -9,7 +9,7 @@ import {
   createUsageStatistics,
   createUsageStatisticsChoiceStore,
   isUsageStatisticsProductionMode,
-  usageStatisticsSwitchTimeoutMs,
+  usageStatisticsSinkTimeoutMs,
   type UsageStatisticsChoice,
   type UsageStatisticsChoiceStore,
   type UsageStatisticsOptions,
@@ -324,15 +324,93 @@ describe('createUsageStatistics', () => {
     expect(await production({ sinks: [] }).getStatus()).toMatchObject({ switchable: false, sinks: [] });
   });
 
-  it('logs to every sink and resolves true when one of them took it', async () => {
-    const off = switchableSink();
+  it('logs to a host-decided sink always and to a switchable sink only while collection is requested', async () => {
+    const sink = switchableSink();
     const host = hostDecidedSink();
-    const usage = production({ sinks: [off, host] });
+    const usage = production({ sinks: [sink, host] });
     expect(await usage.log(log)).toBe(true);
-    expect(off.log).toHaveBeenCalledWith(log);
+    expect(sink.log).not.toHaveBeenCalled();
     expect(host.log).toHaveBeenCalledWith(log);
     host.log.mockResolvedValueOnce(false);
     expect(await usage.log(log)).toBe(false);
+
+    await usage.setChoice('granted');
+    expect(await usage.log(log)).toBe(true);
+    expect(sink.log).toHaveBeenCalledWith(log);
+    host.log.mockResolvedValueOnce(false);
+    expect(await usage.log(log)).toBe(true);
+  });
+
+  it('sends a switchable sink no log once the player refused, before the sink switched', async () => {
+    const sink = switchableSink({ enabled: true });
+    const host = hostDecidedSink();
+    const usage = production({ sinks: [sink, host], store: memoryStore('granted') });
+    await settled();
+    const refusal = usage.setChoice('denied');
+    // The switch has not reached the sink yet, and the sink still collects.
+    expect(sink.setCollectionEnabled).not.toHaveBeenCalled();
+    expect(await usage.log(log)).toBe(true);
+    expect(sink.log).not.toHaveBeenCalled();
+    expect(host.log).toHaveBeenCalledWith(log);
+    await refusal;
+    expect(sink.setCollectionEnabled).toHaveBeenCalledExactlyOnceWith(false);
+
+    // A stored refusal keeps logs from a sink that still collects at start too.
+    const stale = switchableSink({ enabled: true });
+    const starting = production({ sinks: [stale], store: memoryStore('denied') });
+    expect(await starting.log(log)).toBe(false);
+    expect(stale.log).not.toHaveBeenCalled();
+  });
+
+  it('asks a sink again on the next log when its SDK did not take a refusal', async () => {
+    const sink = switchableSink({ enabled: true });
+    sink.setCollectionEnabled.mockRejectedValueOnce(new Error('bridge'));
+    const usage = createUsageStatistics({ sinks: [sink], store: memoryStore('granted'), mode: 'staging' });
+    await settled();
+    expect(sink.setCollectionEnabled).toHaveBeenCalledExactlyOnceWith(false);
+    expect(await usage.getStatus()).toMatchObject({ requested: false, confirmed: false });
+
+    // Behind the closed gate the log is not sent, but the refusal is repeated.
+    expect(await usage.log(log)).toBe(false);
+    await settled();
+    expect(sink.setCollectionEnabled.mock.calls).toEqual([[false], [false]]);
+    expect(sink.log).not.toHaveBeenCalled();
+    expect(await usage.getStatus()).toMatchObject({ confirmed: true });
+
+    // A refusal the SDK reports as not taken is repeated as well; a taken one is not.
+    sink.refuse();
+    await usage.log(log);
+    await settled();
+    expect(sink.setCollectionEnabled).toHaveBeenCalledTimes(3);
+
+    const settledSink = switchableSink();
+    const quiet = production({ sinks: [settledSink] });
+    await quiet.log(log);
+    await settled();
+    expect(settledSink.setCollectionEnabled).not.toHaveBeenCalled();
+  });
+
+  it('does not confirm a choice that changed while the statuses were read', async () => {
+    let answer: (status: PlatformAnalyticsStatus) => void = () => {};
+    const sink = switchableSink();
+    const usage = production({ sinks: [sink] });
+    await settled();
+    sink.getStatus.mockImplementationOnce(() => new Promise((resolve) => {
+      answer = resolve;
+    }));
+    const reading = usage.getStatus();
+    await usage.setChoice('granted');
+    await usage.setChoice('denied');
+    // A snapshot from before the two changes happens to match the refusal.
+    answer({
+      provider: 'test-analytics',
+      state: 'available',
+      logTypes: [],
+      collectionEnabled: false,
+      collectionConfirmed: true,
+    });
+    expect(await reading).toMatchObject({ choice: 'denied', requested: false, confirmed: false });
+    expect(await usage.getStatus()).toMatchObject({ requested: false, confirmed: true });
   });
 
   it('switches a sink passed twice once', async () => {
@@ -396,13 +474,80 @@ describe('createUsageStatistics', () => {
       const change = usage.setChoice('granted').then(() => {
         done = true;
       });
-      await vi.advanceTimersByTimeAsync(usageStatisticsSwitchTimeoutMs - 1);
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs - 1);
       expect(sink.setCollectionEnabled).toHaveBeenCalledOnce();
       expect(done).toBe(false);
 
       await vi.advanceTimersByTimeAsync(1);
       await change;
       expect(sink.setCollectionEnabled.mock.calls).toEqual([[false], [true]]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('switches a sink again when a switch lands after the timeout and the choice changed', async () => {
+    vi.useFakeTimers();
+    try {
+      let landLate: () => void = () => {};
+      const sink = switchableSink();
+      const setCollectionEnabled = sink.setCollectionEnabled.getMockImplementation();
+      sink.setCollectionEnabled.mockImplementationOnce((next) => new Promise<void>((resolve) => {
+        landLate = () => {
+          void setCollectionEnabled?.(next);
+          resolve();
+        };
+      }));
+      const usage = production({ sinks: [sink] });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const grant = usage.setChoice('granted');
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs);
+      await grant;
+      await usage.setChoice('denied');
+      expect(sink.setCollectionEnabled.mock.calls).toEqual([[true], [false]]);
+
+      // The grant lands after the refusal and turns collection back on.
+      landLate();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sink.setCollectionEnabled.mock.calls).toEqual([[true], [false], [false]]);
+      expect(await usage.getStatus()).toMatchObject({ requested: false, confirmed: true });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops waiting for a status or a log that does not come', async () => {
+    vi.useFakeTimers();
+    try {
+      const never = <T>(): Promise<T> => new Promise<T>(() => {});
+      const sink = switchableSink({ enabled: true });
+      sink.getStatus.mockImplementationOnce(never);
+      const host = hostDecidedSink();
+      const usage = production({ sinks: [sink, host] });
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs - 1);
+      expect(sink.setCollectionEnabled).not.toHaveBeenCalled();
+      // A status that never comes counts as none, and the sink is told what is requested.
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sink.setCollectionEnabled).toHaveBeenCalledExactlyOnceWith(false);
+
+      sink.getStatus.mockImplementationOnce(never);
+      const status = usage.getStatus();
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs);
+      expect(await status).toMatchObject({ confirmed: false, sinks: [undefined, expect.anything()] });
+
+      await usage.setChoice('granted');
+      sink.log.mockImplementationOnce(never);
+      host.log.mockImplementationOnce(never);
+      const logged = usage.log(log);
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs);
+      expect(await logged).toBe(false);
+      host.log.mockImplementationOnce(never);
+      const partly = usage.log(log);
+      await vi.advanceTimersByTimeAsync(usageStatisticsSinkTimeoutMs);
+      expect(await partly).toBe(true);
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();

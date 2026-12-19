@@ -26,7 +26,7 @@ game's first-party analytics (`@mpgd/analytics`, game-services).
 | Switches every sink that has `setCollectionEnabled` | Which devices may collect at all, for example by audience or region (`eligible`) |
 | Keeps every build except `production` off (`mode`) | What applies before the player chose (`defaultChoice`) |
 | Reports the choice, what was requested, and whether the SDK took it | The settings row and the logs it forwards |
-| Sends logs only while collection is allowed in this build | The privacy policy and the store privacy answers |
+| Sends logs only while this build may collect, and to a switchable sink only while collection is requested | The privacy policy and the store privacy answers |
 
 The kit makes no audience, regional or legal decision. Those rules differ by
 game and by store, and the game passes their outcome in.
@@ -127,12 +127,26 @@ the current launch only.
 | `switchable` | Whether any sink waits for the game's choice. |
 | `sinks` | Each sink's own `PlatformAnalyticsStatus`, or `undefined` where it could not be read. |
 
-`confirmed` is `false` while a choice is on its way to the SDK, after the SDK
-did not take it, and when no sink can be switched. A sink that did not take a
-choice tries again with the next log and at the next start (`collectionConfirmed`
-in [platform analytics](PLATFORM_ANALYTICS.md#api)). A settings screen that
-shows "on" can read both fields, and say that the change is still pending when
+`confirmed` is `false` while a choice is on its way to the SDK, when the
+player changed the choice while the statuses were read, after the SDK did not
+take it, and when no sink can be switched. A sink that did not take a choice is
+asked again with the next log and at the next start (`collectionConfirmed` in
+[platform analytics](PLATFORM_ANALYTICS.md#api)). A settings screen that shows
+"on" can read both fields, and say that the change is still pending when
 `confirmed` is `false`.
+
+## Logs
+
+`log` hands a log to the sinks while the gate is open:
+
+- a sink that decides collection itself gets every log;
+- a switchable sink gets a log only while collection is requested, so nothing
+  reaches it between a refusal and its SDK taking the refusal.
+
+While collection is not requested, a switchable sink whose status shows that
+its SDK did not take the refusal is asked again instead, as the sink would do
+on its next log. This also happens behind a closed gate. `log` resolves `true`
+when at least one sink handed the log to its SDK.
 
 ## Hosts
 
@@ -149,9 +163,13 @@ choice decides when the two differ, for example after one of them was
 cleared. At start the helper asks each switchable sink for its status and
 switches only a sink that reports a different `collectionEnabled` or no status,
 so a launch with an unchanged choice adds no call of the helper's own to the
-gateway's. Each sink gets one call at a time, and the helper stops waiting for
-a call after 10 seconds (`usageStatisticsSwitchTimeoutMs`), so a sink that
-never answers cannot hold up a later choice.
+gateway's. Each sink gets one call at a time.
+
+The helper waits at most 10 seconds (`usageStatisticsSinkTimeoutMs`) for a
+sink to answer a status read, a switch or a log, so a sink that never answers
+cannot hold up the start, a later choice, a status or a log. A status that
+comes later counts as unreadable, and a log as dropped. A switch that lands
+later, after the choice changed, is followed by a switch to the latest choice.
 
 The native project still has to set Firebase's own default to off, so that
 nothing is collected before the gateway starts. The CLI writes that default

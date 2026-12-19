@@ -109,11 +109,14 @@ export function createUsageStatisticsChoiceStore(options: UsageStatisticsChoiceS
 }
 
 /**
- * How long one `setCollectionEnabled` call may take before the helper stops
- * waiting for it, so that a sink that never answers cannot hold up the next
- * choice. The call itself is not cancelled.
+ * How long the helper waits for a sink to answer one status read, one
+ * `setCollectionEnabled` call or one log, so that a sink that never answers
+ * cannot hold up the start, the next choice, a status or a log. A status that
+ * comes too late counts as unreadable and a log as dropped. The call itself is
+ * not cancelled: a switch that lands late is followed by the latest choice
+ * when that changed meanwhile.
  */
-export const usageStatisticsSwitchTimeoutMs = 10_000;
+export const usageStatisticsSinkTimeoutMs = 10_000;
 
 /** The build mode that may collect: `import.meta.env.MODE` of a production build. */
 export const usageStatisticsProductionMode = 'production';
@@ -180,8 +183,9 @@ export interface UsageStatisticsStatus {
    * Whether the host SDKs took `requested`: every switchable sink reports
    * `collectionEnabled` equal to it and has not reported
    * `collectionConfirmed: false`. `false` while the choice is on its way,
-   * after an SDK did not take it (the sink tries again with the next log and
-   * at the next start), and when no sink can be switched.
+   * when the player changed it while the statuses were read, after an SDK did
+   * not take it (it is asked again with the next log and at the next start),
+   * and when no sink can be switched.
    */
   readonly confirmed: boolean;
   /** Whether any sink waits for the game's choice; see `UsageStatistics.switchable`. */
@@ -213,19 +217,24 @@ export interface UsageStatistics {
   /**
    * Keep the player's choice and apply it to every switchable sink. Resolves
    * once each sink has settled, or has not answered within
-   * `usageStatisticsSwitchTimeoutMs`; read `getStatus().confirmed` to learn
+   * `usageStatisticsSinkTimeoutMs`; read `getStatus().confirmed` to learn
    * whether the SDKs took it. Behind a closed gate the choice is kept and
    * collection stays off. A choice the store cannot keep holds for this
    * launch only.
    */
   setChoice(choice: UsageStatisticsChoice): Promise<void>;
   /**
-   * Hand one log to every sink while the gate is open. Resolves `true` when
-   * at least one sink handed it to its SDK, and `false` behind a closed gate
-   * or when every sink dropped it (a switchable sink drops logs while its
-   * collection is off). Send host logs here rather than to
-   * `gateway.analytics` directly, so that a non-production build sends none,
-   * also to a host that decides collection itself.
+   * Hand one log to the sinks while the gate is open: to a sink that decides
+   * collection itself always, and to a switchable sink only while collection
+   * is requested, so no log reaches it between a refusal and its SDK taking
+   * the refusal. While collection is not requested, a switchable sink whose
+   * status shows the refusal was not taken is asked again instead.
+   *
+   * Resolves `true` when at least one sink handed the log to its SDK within
+   * `usageStatisticsSinkTimeoutMs`, and `false` otherwise. Send host logs
+   * here rather than to `gateway.analytics` directly, so that a
+   * non-production build sends none, also to a host that decides collection
+   * itself.
    */
   log(entry: PlatformAnalyticsLog): Promise<boolean>;
   getStatus(): Promise<UsageStatisticsStatus>;
@@ -247,8 +256,9 @@ export interface UsageStatistics {
  * Each sink gets one `setCollectionEnabled` call at a time, and a call reads
  * the choice when it starts: however quickly the player changes their mind,
  * the last call a sink receives carries the last choice. A call that has not
- * answered within `usageStatisticsSwitchTimeoutMs` no longer holds up the
- * next one.
+ * answered within `usageStatisticsSinkTimeoutMs` no longer holds up the next
+ * one; when it lands after all and the choice changed meanwhile, the sink is
+ * switched again to the latest one.
  */
 export function createUsageStatistics(options: UsageStatisticsOptions): UsageStatistics {
   const sinks = Array.from(
@@ -284,19 +294,34 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
 
   const switches = switchableSinks.map((sink) => ({
     sink,
-    apply: createCollectionSwitch(sink, requested),
+    switcher: createCollectionSwitch(sink, requested),
   }));
-  // Counts the player's choices: a start-up check that finishes after one
-  // leaves the sink to the switch that choice started.
-  let choices = 0;
-  for (const { sink, apply } of switches) {
-    void (async () => {
-      const reported = await readStatus(sink);
-      if (choices === 0 && reported?.collectionEnabled !== requested()) {
-        await apply();
-      }
-    })();
+  // Switches a sink to the request when a status read shows it is not there.
+  // A switch asked for while the status was read, or one on its way, decides
+  // instead: the status may predate it.
+  const switchIfReported = async (
+    sink: PlatformAnalyticsSink,
+    switcher: CollectionSwitch,
+    differs: (reported: PlatformAnalyticsStatus | undefined) => boolean,
+  ): Promise<void> => {
+    if (switcher.busy()) {
+      return;
+    }
+    const asked = switcher.asked();
+    const reported = await readStatus(sink);
+    if (switcher.asked() === asked && differs(reported)) {
+      await switcher.apply();
+    }
+  };
+  for (const { sink, switcher } of switches) {
+    void switchIfReported(
+      sink,
+      switcher,
+      (reported) => reported?.collectionEnabled !== requested(),
+    );
   }
+  // Counts the player's choices: a status read across one cannot confirm it.
+  let choices = 0;
 
   return {
     gate,
@@ -314,23 +339,29 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
       } catch {
         // Kept for this launch.
       }
-      await Promise.all(switches.map(({ apply }) => apply()));
+      await Promise.all(switches.map(({ switcher }) => switcher.apply()));
     },
     async log(entry) {
+      const enabled = requested();
+      if (!enabled) {
+        // A switchable sink gets no logs now, so it cannot retry a refusal its
+        // SDK did not take on the next log, as it would on its own. Ask it
+        // again here when its status shows that.
+        for (const { sink, switcher } of switches) {
+          void switchIfReported(sink, switcher, (reported) => reported !== undefined
+            && !requested()
+            && (reported.collectionEnabled !== false || reported.collectionConfirmed === false));
+        }
+      }
       if (gate !== 'open') {
         return false;
       }
-      const results = await Promise.all(sinks.map(async (sink) => {
-        try {
-          return (await sink.log(entry)) === true;
-        } catch {
-          // Analytics must never affect play.
-          return false;
-        }
-      }));
+      const receivers = enabled ? sinks : sinks.filter((_, index) => switchableFlags[index] !== true);
+      const results = await Promise.all(receivers.map((sink) => deliver(sink, entry)));
       return results.includes(true);
     },
     async getStatus() {
+      const revision = choices;
       const statuses = await Promise.all(sinks.map(readStatus));
       const enabled = requested();
       const switched = statuses.filter((_, index) => switchableFlags[index] === true);
@@ -338,7 +369,7 @@ export function createUsageStatistics(options: UsageStatisticsOptions): UsageSta
         gate,
         choice,
         requested: enabled,
-        confirmed: switched.length > 0 && switched.every((status) =>
+        confirmed: revision === choices && switched.length > 0 && switched.every((status) =>
           status?.collectionEnabled === enabled && status.collectionConfirmed !== false),
         switchable: switchableSinks.length > 0,
         sinks: Object.freeze(statuses),
@@ -355,52 +386,108 @@ function isSwitchable(sink: PlatformAnalyticsSink): boolean {
   }
 }
 
+const timedOut: unique symbol = Symbol('timed out');
+
+/**
+ * Calls into a sink and waits for its answer for at most
+ * `usageStatisticsSinkTimeoutMs`. The call starts at once; a sink that throws
+ * rejects, and one that answers too late resolves `timedOut`.
+ */
+async function askSink<T>(call: () => T | Promise<T>): Promise<{ readonly answer: Promise<T>; readonly result: T | typeof timedOut }> {
+  const answer = (async () => call())();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const result = await Promise.race([
+      answer,
+      new Promise<typeof timedOut>((resolve) => {
+        timer = setTimeout(() => {
+          resolve(timedOut);
+        }, usageStatisticsSinkTimeoutMs);
+      }),
+    ]);
+    return { answer, result };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function readStatus(sink: PlatformAnalyticsSink): Promise<PlatformAnalyticsStatus | undefined> {
   try {
-    return readPlatformAnalyticsStatus(await sink.getStatus());
+    const { result } = await askSink(() => sink.getStatus());
+    return result === timedOut ? undefined : readPlatformAnalyticsStatus(result);
   } catch {
     return undefined;
   }
 }
 
+async function deliver(sink: PlatformAnalyticsSink, entry: PlatformAnalyticsLog): Promise<boolean> {
+  try {
+    const { result } = await askSink(() => sink.log(entry));
+    return result === true;
+  } catch {
+    // Analytics must never affect play.
+    return false;
+  }
+}
+
+interface CollectionSwitch {
+  /** Switch the sink to the current request, one call at a time. */
+  apply(): Promise<void>;
+  /** How many switches were asked for so far. */
+  asked(): number;
+  /** Whether a switch waits for its turn or waits for the sink's answer. */
+  busy(): boolean;
+}
+
 /**
  * Switches one sink to what `requested` says when the call starts, one call at
  * a time. A switch asked for while another one waits joins the waiting one,
- * which will read the newer choice anyway.
+ * which will read the newer choice anyway. A call that lands after the
+ * timeout, when the choice has changed since it started, is followed by
+ * another switch.
  */
 function createCollectionSwitch(
   sink: PlatformAnalyticsSink,
   requested: () => boolean,
-): () => Promise<void> {
+): CollectionSwitch {
   let last: Promise<void> = Promise.resolve();
   let waiting: Promise<void> | undefined;
-  return () => {
+  let asked = 0;
+  let calling = false;
+  const apply = (): Promise<void> => {
     if (waiting !== undefined) {
       return waiting;
     }
+    asked += 1;
     const next = last.then(async () => {
       waiting = undefined;
-      await applyCollection(sink, requested());
+      calling = true;
+      const enabled = requested();
+      try {
+        const { answer, result } = await askSink(() => sink.setCollectionEnabled?.(enabled));
+        if (result === timedOut) {
+          void answer.then(() => {
+            if (requested() !== enabled) {
+              void apply();
+            }
+          }, () => {
+            // It did not switch; the status says so.
+          });
+        }
+      } catch {
+        // Asked again with the next log and at the next start; the sink's
+        // status says whether the SDK took the choice.
+      } finally {
+        calling = false;
+      }
     });
     waiting = next;
     last = next;
     return next;
   };
-}
-
-async function applyCollection(sink: PlatformAnalyticsSink, enabled: boolean): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      sink.setCollectionEnabled?.(enabled),
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, usageStatisticsSwitchTimeoutMs);
-      }),
-    ]);
-  } catch {
-    // The sink tries again with the next log and at the next start; its status
-    // says whether the SDK took the choice.
-  } finally {
-    clearTimeout(timer);
-  }
+  return {
+    apply,
+    asked: () => asked,
+    busy: () => waiting !== undefined || calling,
+  };
 }
