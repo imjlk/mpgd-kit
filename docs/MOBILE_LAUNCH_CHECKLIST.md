@@ -122,6 +122,9 @@ A newly generated shell gets the store settings below. A shell generated
 before this kit version keeps its files; `mpgd target build android|ios
 production` prints what it lacks and fails on contradictions
 ([store-facing shell settings](./GAME_DEVELOPMENT.md#store-facing-shell-settings)).
+`mpgd target shell doctor` lists the same gaps without building, and
+`mpgd target shell migrate --apply` writes the edits a new shell gets
+([checking and migrating a native shell](./NATIVE_SHELL_DOCTOR.md)).
 
 - [ ] iOS `Info.plist`: `ITSAppUsesNonExemptEncryption` = `false` (the kit
       only uses HTTPS and OS crypto,

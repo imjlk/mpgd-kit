@@ -1,0 +1,674 @@
+import assert from 'node:assert/strict';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  materializeCapacitorShellStarter,
+  nativeProjectSteps,
+  planCapacitorShellStarter,
+} from '../src/capacitor-shell-starter.js';
+import { runMpgdCli } from '../src/index.js';
+import {
+  applyNativeShellMigration,
+  formatNativeShellDoctorReport,
+  formatNativeShellMigrationPlan,
+  inspectNativeShell,
+  nativeShellMigrationStepIds,
+  planNativeShellMigration,
+  unifiedDiff,
+} from '../src/native-shell-doctor.js';
+
+// `mpgd target shell doctor` and `mpgd target shell migrate`.
+
+/**
+ * The reference shell lives in the checkout, not next to the compiled test:
+ * the prepared CI lane runs this entry from its emit root.
+ */
+function resolveKitRoot(): string {
+  const candidates = [
+    process.env.MPGD_TOOLS_EMIT_SOURCE_ROOT,
+    process.cwd(),
+    fileURLToPath(new URL('../../..', import.meta.url)),
+  ];
+  for (const root of candidates) {
+    if (root !== undefined && root.length > 0
+      && existsSync(path.join(root, 'apps/mobile-capacitor/android/app/build.gradle'))) {
+      return root;
+    }
+  }
+  throw new Error(`Cannot locate the kit checkout from ${candidates.join(', ')}.`);
+}
+
+const kitRoot = resolveKitRoot();
+const kitAdapter = JSON.parse(
+  readFileSync(path.join(kitRoot, 'adapters/capacitor/package.json'), 'utf8'),
+) as {
+  readonly version: string;
+  readonly exports: Record<string, unknown>;
+  readonly peerDependencies: Record<string, string>;
+};
+
+function createGame(): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'mpgd-native-shell-doctor-'));
+  const writeJson = (relative: string, value: unknown): void => {
+    const file = path.join(root, relative);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+  };
+  writeJson('package.json', {
+    name: '@game/shell',
+    private: true,
+    dependencies: { '@capacitor/core': '8.6.3', '@capacitor/app': '8.1.2' },
+  });
+  writeJson('node_modules/@mpgd/adapter-capacitor/package.json', {
+    name: '@mpgd/adapter-capacitor',
+    version: kitAdapter.version,
+    exports: kitAdapter.exports,
+    peerDependencies: kitAdapter.peerDependencies,
+    dependencies: { '@mpgd/capacitor-game-services': 'workspace:*' },
+  });
+  writeJson(
+    'node_modules/@mpgd/adapter-capacitor/node_modules/@mpgd/capacitor-game-services/package.json',
+    { name: '@mpgd/capacitor-game-services', version: '0.7.1' },
+  );
+  writeJson('mpgd.targets.json', {
+    targets: {
+      android: {
+        kind: 'capacitor-android',
+        adapter: 'capacitor',
+        gameApp: '.',
+        shellApp: '${MPGD_KIT_PATH}/apps/mobile-capacitor',
+      },
+      ios: {
+        kind: 'capacitor-ios',
+        adapter: 'capacitor',
+        gameApp: '.',
+        shellApp: '${MPGD_KIT_PATH}/apps/mobile-capacitor',
+      },
+    },
+  });
+  return root;
+}
+
+const appId = 'dev.example.shell';
+const displayName = 'Shell Game';
+const input = (root: string, providerIds?: readonly string[]) => ({
+  gameRoot: root,
+  appId,
+  displayName,
+  ...(providerIds === undefined ? {} : { providerIds }),
+});
+
+/** What `cap add` leaves behind, as far as the initializer checks it. */
+function writeGeneratedNativeProject(shellRoot: string, platform: string): void {
+  const files: Record<string, string> = platform === 'android'
+    ? {
+        'android/gradlew': 'generated-native-project',
+        'android/build.gradle': 'apply from: "variables.gradle"',
+        'android/variables.gradle': 'generated-native-project',
+        'android/gradle/wrapper/gradle-wrapper.jar': 'generated-native-project',
+        'android/gradle/wrapper/gradle-wrapper.properties': 'generated-native-project',
+        'android/settings.gradle': "include ':app'\napply from: 'capacitor.settings.gradle'",
+        'android/capacitor.settings.gradle': 'generated-native-project',
+        'android/app/build.gradle': [
+          `namespace "${appId}"`,
+          `applicationId "${appId}"`,
+          "apply from: 'capacitor.build.gradle'",
+        ].join('\n'),
+        'android/app/capacitor.build.gradle':
+          'apply from: "../capacitor-cordova-android-plugins/cordova.variables.gradle"',
+        'android/app/proguard-rules.pro': '# Add project specific ProGuard rules here.\n',
+        'android/capacitor-cordova-android-plugins/cordova.variables.gradle': 'generated-native-project',
+        'android/app/src/main/AndroidManifest.xml': [
+          `<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="${appId}">`,
+          '<application android:label="@string/app_name" android:theme="@style/AppTheme">',
+          '<activity android:name=".MainActivity" android:exported="true"><intent-filter>',
+          '<action android:name="android.intent.action.MAIN"/>',
+          '<category android:name="android.intent.category.LAUNCHER"/>',
+          '</intent-filter></activity></application></manifest>',
+        ].join(''),
+        'android/app/src/main/res/values/strings.xml':
+          '<resources><string name="app_name">Shell Game</string></resources>',
+        'android/app/src/main/res/values/styles.xml':
+          '<resources><style name="AppTheme" /></resources>',
+        'android/app/src/main/java/dev/example/shell/MainActivity.java':
+          `package ${appId}; import com.getcapacitor.BridgeActivity; public class MainActivity extends BridgeActivity {}`,
+      }
+    : {
+        'ios/App/App.xcodeproj/project.pbxproj': [
+          'AAAAAAAA /* App */ = { isa = PBXNativeTarget; name = App; buildConfigurationList = BBBBBBBB; buildPhases = (11111111 /* Sources */); productReference = 77777777 /* App.app */; productType = "com.apple.product-type.application"; };',
+          '77777777 /* App.app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };',
+          '11111111 /* Sources */ = { isa = PBXSourcesBuildPhase; files = (22222222 /* SceneDelegate.swift in Sources */); };',
+          '22222222 /* SceneDelegate.swift in Sources */ = { isa = PBXBuildFile; fileRef = 33333333 /* SceneDelegate.swift */; };',
+          '33333333 /* SceneDelegate.swift */ = { isa = PBXFileReference; path = SceneDelegate.swift; sourceTree = "<group>"; };',
+          'BBBBBBBB /* App configurations */ = { isa = XCConfigurationList; buildConfigurations = (',
+          '  CCCCCCCC /* Debug */, DDDDDDDD /* Release */,); };',
+          `CCCCCCCC /* Debug */ = { isa = XCBuildConfiguration; buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = ${appId}; }; };`,
+          `DDDDDDDD /* Release */ = { isa = XCBuildConfiguration; buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = ${appId}; INFOPLIST_FILE = App/Info.plist; }; };`,
+          '/* SceneDelegate.swift in Sources */',
+          '/* Main.storyboard in Resources */',
+          '/* LaunchScreen.storyboard in Resources */',
+          '/* Assets.xcassets in Resources */',
+        ].join('\n'),
+        'ios/App/App/AppDelegate.swift': 'generated-native-project',
+        'ios/App/App/SceneDelegate.swift': 'class SceneDelegate: UIResponder, UIWindowSceneDelegate {}',
+        'ios/App/App/Info.plist': [
+          '<plist><dict>',
+          '<key>CFBundleDisplayName</key><string>Shell Game</string>',
+          '<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>',
+          '<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>',
+          '<key>CFBundleName</key><string>$(PRODUCT_NAME)</string>',
+          '<key>CFBundlePackageType</key><string>APPL</string>',
+          '<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>',
+          '<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>',
+          '</dict></plist>',
+        ].join(''),
+        'ios/App/App/Base.lproj/Main.storyboard': 'generated-native-project',
+        'ios/App/App/Base.lproj/LaunchScreen.storyboard': 'generated-native-project',
+        'ios/App/App/Assets.xcassets/Contents.json': 'generated-native-project',
+        'ios/App/CapApp-SPM/Package.swift': 'generated-native-project',
+      };
+  for (const [relative, content] of Object.entries(files)) {
+    const file = path.join(shellRoot, relative);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content);
+  }
+  if (platform === 'android') {
+    chmodSync(path.join(shellRoot, 'android/gradlew'), 0o755);
+  }
+}
+
+/** A runner whose `cap add` leaves the generated project, then lets a case alter it. */
+function createRunner(
+  root: string,
+  shellRoot: string,
+  afterAdd: (platform: string) => void = () => undefined,
+): {
+  readonly commands: string[];
+  run(command: string, args: readonly string[], cwd: string): void;
+} {
+  const commands: string[] = [];
+  return {
+    commands,
+    run(command: string, args: readonly string[], cwd: string): void {
+      assert.equal(cwd, realpathSync(root));
+      commands.push(`${command} ${args.join(' ')}`);
+      if (args[0] === 'install') {
+        const cli = path.join(shellRoot, 'node_modules/.bin/cap');
+        mkdirSync(path.dirname(cli), { recursive: true });
+        writeFileSync(cli, 'pinned-capacitor-cli');
+      }
+      if (args.at(-2) === 'add') {
+        const platform = String(args.at(-1));
+        writeGeneratedNativeProject(shellRoot, platform);
+        afterAdd(platform);
+      }
+    },
+  };
+}
+
+const shellFile = (root: string, relative: string): string =>
+  path.join(root, 'apps/mobile-capacitor', relative);
+const manifestPath = 'apps/mobile-capacitor/android/app/src/main/AndroidManifest.xml';
+const rulesPath = 'apps/mobile-capacitor/android/app/proguard-rules.pro';
+const plistPath = 'apps/mobile-capacitor/ios/App/App/Info.plist';
+const schemePath = 'apps/mobile-capacitor/ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme';
+
+/** A shell this release generates: the initializer adds both native projects and edits them. */
+function createShell(providerIds?: readonly string[]): string {
+  const root = createGame();
+  const shellRoot = path.join(root, 'apps/mobile-capacitor');
+  materializeCapacitorShellStarter(
+    planCapacitorShellStarter(input(root, providerIds)),
+    createRunner(root, shellRoot),
+  );
+  return root;
+}
+
+/**
+ * A shell an earlier release generated: the native project files are as
+ * `cap add` left them, without the edits this release makes to a new project.
+ */
+function createOlderShell(providerIds?: readonly string[]): string {
+  const root = createShell(providerIds);
+  const shellRoot = path.join(root, 'apps/mobile-capacitor');
+  writeGeneratedNativeProject(shellRoot, 'android');
+  writeGeneratedNativeProject(shellRoot, 'ios');
+  return root;
+}
+
+const stateOf = (plan: ReturnType<typeof planNativeShellMigration>): Record<string, string> =>
+  Object.fromEntries(plan.steps.map((step) => [step.id, step.state]));
+
+/** Runs the CLI and returns what it printed with `console.info`. */
+async function runCli(args: readonly string[]): Promise<string> {
+  const printed: string[] = [];
+  const originalInfo = console.info;
+  console.info = (...values: unknown[]): void => {
+    printed.push(values.map(String).join(' '));
+  };
+  try {
+    await runMpgdCli(args);
+  } finally {
+    console.info = originalInfo;
+  }
+  return printed.join('\n');
+}
+
+// The ids are the initializer's own steps, each once.
+assert.deepEqual(
+  nativeShellMigrationStepIds,
+  nativeProjectSteps.map((step) => step.id),
+);
+assert.equal(new Set(nativeShellMigrationStepIds).size, nativeShellMigrationStepIds.length);
+
+// A unified diff: an added file, a change with its context, and a last line without a newline.
+{
+  assert.deepEqual(unifiedDiff({ path: 'a/new.txt', before: undefined, after: 'one\ntwo\n' }), [
+    '--- /dev/null',
+    '+++ b/a/new.txt',
+    '@@ -0,0 +1,2 @@',
+    '+one',
+    '+two',
+  ]);
+  const lines = Array.from({ length: 12 }, (_, index) => `line ${String(index + 1)}`);
+  const changed = lines.map((line) => (line === 'line 6' ? 'line six' : line));
+  assert.deepEqual(
+    unifiedDiff({
+      path: 'file.txt',
+      before: `${lines.join('\n')}\n`,
+      after: `${changed.join('\n')}\n`,
+    }),
+    [
+      '--- a/file.txt',
+      '+++ b/file.txt',
+      '@@ -3,7 +3,7 @@',
+      ' line 3',
+      ' line 4',
+      ' line 5',
+      '-line 6',
+      '+line six',
+      ' line 7',
+      ' line 8',
+      ' line 9',
+    ],
+  );
+  // Two changes far apart are two hunks; close together they share one.
+  const far = lines.map((line) => (line === 'line 1' || line === 'line 12' ? `${line}!` : line));
+  assert.equal(
+    unifiedDiff({ path: 'file.txt', before: lines.join('\n'), after: far.join('\n') })
+      .filter((line) => line.startsWith('@@')).length,
+    2,
+  );
+  const near = lines.map((line) => (line === 'line 5' || line === 'line 8' ? `${line}!` : line));
+  assert.deepEqual(
+    unifiedDiff({ path: 'file.txt', before: lines.join('\n'), after: near.join('\n') })
+      .filter((line) => line.startsWith('@@')),
+    ['@@ -2,10 +2,10 @@'],
+  );
+  assert.deepEqual(unifiedDiff({ path: 'file.txt', before: 'same\nend', after: 'same\nend\n' }), [
+    '--- a/file.txt',
+    '+++ b/file.txt',
+    '@@ -1,2 +1,2 @@',
+    ' same',
+    // The marker follows the line it belongs to, as in `git diff`.
+    '-end\n\\ No newline at end of file',
+    '+end',
+  ]);
+}
+
+const roots: string[] = [];
+try {
+  // A shell this release generated has every step in place: nothing to migrate,
+  // and a rerun of the initializer writes nothing.
+  {
+    const root = createShell();
+    roots.push(root);
+    const plan = planNativeShellMigration({ gameRoot: root });
+    assert.deepEqual(plan.platforms, ['android', 'ios']);
+    assert.deepEqual(plan.changes, []);
+    assert.deepEqual(stateOf(plan), {
+      'android-backup-policy': 'in-place',
+      'android-store-policy': 'in-place',
+      'android-keep-rules': 'in-place',
+      // The fixture's project file is not laid out as Xcode's: the step says
+      // what it could not place instead of guessing.
+      'ios-store-policy': 'manual',
+      'ios-archive-scheme': 'in-place',
+    });
+    assert.deepEqual(applyNativeShellMigration(plan), []);
+    const report = inspectNativeShell({ gameRoot: root });
+    assert.deepEqual(report.shell, {
+      path: 'apps/mobile-capacitor',
+      appId,
+      displayName,
+      providers: [],
+      platforms: ['android', 'ios'],
+    });
+    assert.deepEqual(
+      report.findings.filter((finding) => finding.source === 'initializer'),
+      [],
+    );
+    assert.deepEqual(
+      report.findings.filter((finding) => finding.fix !== 'manual'),
+      [],
+    );
+    assert.ok(formatNativeShellDoctorReport(report).includes('  4 of 5 steps in place'));
+  }
+
+  // An older shell: the plan lists what a new project has and this one lacks,
+  // as a diff, and writes nothing.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const before = [manifestPath, rulesPath, plistPath].map((file) =>
+      readFileSync(path.join(root, file), 'utf8'),
+    );
+    const plan = planNativeShellMigration({ gameRoot: root });
+    assert.deepEqual(stateOf(plan), {
+      'android-backup-policy': 'pending',
+      'android-store-policy': 'pending',
+      'android-keep-rules': 'pending',
+      'ios-store-policy': 'pending',
+      'ios-archive-scheme': 'in-place',
+    });
+    assert.deepEqual(
+      plan.changes.map((change) => change.path),
+      [rulesPath, manifestPath, plistPath],
+    );
+    assert.deepEqual(
+      plan.changes.map((change) => change.before),
+      [before[1], before[0], before[2]],
+    );
+    assert.deepEqual(
+      [manifestPath, rulesPath, plistPath].map((file) =>
+        readFileSync(path.join(root, file), 'utf8'),
+      ),
+      before,
+      'planning writes nothing',
+    );
+    // Two steps edit the manifest; the plan holds the file once, with both edits.
+    const manifest = plan.changes.find((change) => change.path === manifestPath)?.after ?? '';
+    assert.match(manifest, /android:allowBackup="false"/u);
+    assert.match(manifest, /android:appCategory="game"/u);
+    assert.deepEqual(
+      plan.steps.filter((step) => step.files.includes(manifestPath)).map((step) => step.id),
+      ['android-backup-policy', 'android-store-policy'],
+    );
+    const printed = formatNativeShellMigrationPlan(plan);
+    assert.ok(printed.includes(`--- a/${rulesPath}`));
+    assert.ok(printed.includes(`+++ b/${rulesPath}`));
+    assert.ok(printed.includes('+-keep class * extends androidx.room.RoomDatabase { <init>(); }'));
+    assert.ok(printed.some((line) => line.startsWith('pending  android-keep-rules: ')));
+
+    // The doctor names the same steps, and tells a check the migration
+    // settles from one that stays the game's to make.
+    const report = inspectNativeShell({ gameRoot: root });
+    assert.deepEqual(
+      report.findings.filter((finding) => finding.source === 'migration')
+        .map((finding) => [finding.step, finding.fix, finding.level]),
+      [
+        ['android-backup-policy', 'migrate', 'warning'],
+        ['android-store-policy', 'migrate', 'warning'],
+        ['android-keep-rules', 'migrate', 'warning'],
+        ['ios-store-policy', 'migrate', 'warning'],
+      ],
+    );
+    const enforced = report.findings.filter((finding) => finding.source === 'store-release');
+    assert.ok(enforced.some((finding) =>
+      finding.fix === 'migrate' && finding.message.includes('ITSAppUsesNonExemptEncryption')));
+    assert.ok(enforced.some((finding) =>
+      finding.fix === 'manual' && finding.message.includes('PrivacyInfo.xcprivacy')));
+    assert.deepEqual(
+      [manifestPath, rulesPath, plistPath].map((file) =>
+        readFileSync(path.join(root, file), 'utf8'),
+      ),
+      before,
+      'the doctor writes nothing',
+    );
+
+    // Applying writes exactly the plan; after it nothing is pending and the
+    // checks the migration settled are gone.
+    assert.deepEqual(applyNativeShellMigration(plan), [rulesPath, manifestPath, plistPath]);
+    for (const change of plan.changes) {
+      assert.equal(readFileSync(path.join(root, change.path), 'utf8'), change.after);
+    }
+    const after = planNativeShellMigration({ gameRoot: root });
+    assert.deepEqual(after.changes, []);
+    assert.equal(
+      after.steps.some((step) => step.state === 'pending'),
+      false,
+    );
+    assert.deepEqual(
+      inspectNativeShell({ gameRoot: root }).findings.filter((finding) => finding.fix === 'migrate'),
+      [],
+    );
+    // The initializer accepts the migrated shell and still has nothing to write.
+    const rerun = planCapacitorShellStarter(input(root));
+    assert.deepEqual(rerun.changedFiles, []);
+    assert.deepEqual(rerun.nativePlatformsToAdd, []);
+  }
+
+  // `only` plans the named steps; an unknown id is refused before anything runs.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const plan = planNativeShellMigration({ gameRoot: root, only: ['android-keep-rules'] });
+    assert.deepEqual(stateOf(plan), { 'android-keep-rules': 'pending' });
+    assert.deepEqual(
+      plan.changes.map((change) => change.path),
+      [rulesPath],
+    );
+    assert.throws(
+      () =>
+        planNativeShellMigration({ gameRoot: root, only: ['android-keep-rules', 'ios-everything'] }),
+      /Unknown native project step: ios-everything\. Steps: android-backup-policy, /u,
+    );
+
+    // A plan that no longer matches the game writes nothing at all.
+    const full = planNativeShellMigration({ gameRoot: root });
+    const rules = readFileSync(path.join(root, rulesPath), 'utf8');
+    const manifest = readFileSync(path.join(root, manifestPath), 'utf8');
+    writeFileSync(
+      path.join(root, plistPath),
+      `${readFileSync(path.join(root, plistPath), 'utf8')}\n`,
+    );
+    assert.throws(
+      () => applyNativeShellMigration(full),
+      /Info\.plist changed since the migration was planned; plan it again\./u,
+    );
+    assert.equal(readFileSync(path.join(root, rulesPath), 'utf8'), rules);
+    assert.equal(readFileSync(path.join(root, manifestPath), 'utf8'), manifest);
+
+    // A file the game keeps as a link is left alone, and the step says so.
+    const outside = path.join(root, 'shared-rules.pro');
+    writeFileSync(outside, rules);
+    rmSync(path.join(root, rulesPath));
+    symlinkSync(outside, path.join(root, rulesPath));
+    const linked = planNativeShellMigration({ gameRoot: root, only: ['android-keep-rules'] });
+    assert.deepEqual(stateOf(linked), { 'android-keep-rules': 'manual' });
+    assert.deepEqual(linked.changes, []);
+    assert.deepEqual(linked.steps[0]?.notes, [
+      `${rulesPath} is a symbolic link or not a source file, so it is left as it is.`,
+    ]);
+    assert.equal(readFileSync(outside, 'utf8'), rules);
+  }
+
+  // A step that depends on what the shell installs: analytics. The collection
+  // default an older project lacks is a step, and the initializer's note and
+  // the production check about it are both marked as settled by the migration.
+  {
+    const root = createOlderShell(['analytics']);
+    roots.push(root);
+    const plan = planNativeShellMigration({ gameRoot: root });
+    assert.equal(stateOf(plan)['android-analytics-collection'], 'pending');
+    assert.equal(stateOf(plan)['ios-analytics-collection'], 'pending');
+    const report = inspectNativeShell({ gameRoot: root });
+    assert.deepEqual(report.shell.providers, ['analytics']);
+    const collecting = report.findings.filter((finding) =>
+      finding.message.includes('collecting from the first launch'),
+    );
+    assert.deepEqual(
+      collecting.map((finding) => [finding.source, finding.platform, finding.fix]),
+      [
+        ['initializer', undefined, 'migrate'],
+        ['initializer', undefined, 'migrate'],
+        ['store-release', 'android', 'migrate'],
+        ['store-release', 'ios', 'migrate'],
+      ],
+    );
+    // The Firebase config file is the game's to add: no step writes it.
+    const config = report.findings.filter((finding) =>
+      finding.message.includes('google-services.json'),
+    );
+    assert.ok(config.length > 0);
+    assert.ok(config.every((finding) => finding.fix === 'manual'));
+    assert.ok(report.findings.some((finding) => finding.level === 'error'));
+
+    applyNativeShellMigration(plan);
+    assert.deepEqual(
+      inspectNativeShell({ gameRoot: root }).findings.filter((finding) =>
+        finding.message.includes('collecting from the first launch'),
+      ),
+      [],
+    );
+    const settled = planNativeShellMigration({ gameRoot: root });
+    assert.equal(stateOf(settled)['android-analytics-collection'], 'in-place');
+    assert.equal(stateOf(settled)['ios-analytics-collection'], 'in-place');
+  }
+
+  // What the initializer refuses is reported, with the step that settles it.
+  {
+    const root = createShell();
+    roots.push(root);
+    rmSync(path.join(root, schemePath));
+    assert.throws(() => planCapacitorShellStarter(input(root)), /archive scheme is missing/u);
+    const report = inspectNativeShell({ gameRoot: root });
+    const refusal = report.findings.filter((finding) => finding.source === 'initializer');
+    assert.equal(refusal.length, 1);
+    assert.equal(refusal[0]?.level, 'error');
+    assert.equal(refusal[0]?.fix, 'migrate');
+    assert.match(
+      refusal[0]?.message ?? '',
+      /refuses the shell as it stands.*archive scheme is missing/u,
+    );
+    const plan = planNativeShellMigration({ gameRoot: root });
+    assert.equal(stateOf(plan)['ios-archive-scheme'], 'pending');
+    assert.deepEqual(
+      plan.changes.map((change) => [change.path, change.before]),
+      [[schemePath, undefined]],
+    );
+    assert.ok(formatNativeShellMigrationPlan(plan).includes('--- /dev/null'));
+    applyNativeShellMigration(plan);
+    assert.ok(existsSync(path.join(root, schemePath)));
+    assert.deepEqual(
+      inspectNativeShell({ gameRoot: root }).findings.filter(
+        (finding) => finding.source === 'initializer',
+      ),
+      [],
+    );
+  }
+
+  // A shell with one native project: the other platform's steps are the initializer's.
+  {
+    const root = createShell();
+    roots.push(root);
+    rmSync(shellFile(root, 'ios'), { recursive: true });
+    const plan = planNativeShellMigration({ gameRoot: root });
+    assert.deepEqual(plan.platforms, ['android']);
+    assert.ok(plan.steps.every((step) => step.platform === 'android'));
+    const report = inspectNativeShell({ gameRoot: root });
+    assert.ok(report.findings.some((finding) =>
+      finding.source === 'initializer' && finding.platform === 'ios' && finding.fix === 'init'));
+  }
+
+  // No shell, or a manifest this release does not read: a plain refusal.
+  {
+    const root = createGame();
+    roots.push(root);
+    assert.throws(() => inspectNativeShell({ gameRoot: root }), /no game-owned Capacitor shell/u);
+    assert.throws(
+      () => planNativeShellMigration({ gameRoot: root }),
+      /no game-owned Capacitor shell/u,
+    );
+    assert.throws(
+      () => planNativeShellMigration({ gameRoot: path.join(root, 'missing') }),
+      /Game root does not exist/u,
+    );
+    mkdirSync(path.join(root, 'apps/mobile-capacitor'), { recursive: true });
+    writeFileSync(shellFile(root, 'mpgd.native-shell.json'), JSON.stringify({ schemaVersion: 2 }));
+    assert.throws(
+      () => inspectNativeShell({ gameRoot: root }),
+      /not a schema version 1 shell manifest/u,
+    );
+  }
+
+  // The commands: the doctor and the plan print and write nothing; --apply writes.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const rules = readFileSync(path.join(root, rulesPath), 'utf8');
+    const doctor = await runCli(['target', 'shell', 'doctor', '--game', root]);
+    assert.match(
+      doctor,
+      /^Native shell: apps\/mobile-capacitor \(dev\.example\.shell, "Shell Game"\)/u,
+    );
+    assert.match(doctor, /pending \[android\] android-keep-rules: /u);
+    assert.match(doctor, /0 errors, \d+ warnings\. Nothing was written\./u);
+    assert.notEqual(process.exitCode, 1);
+    const json = JSON.parse(
+      await runCli(['target', 'shell', 'doctor', '--game', root, '--json']),
+    ) as {
+      readonly findings: readonly { readonly source: string; readonly step?: string }[];
+    };
+    assert.ok(json.findings.some((finding) => finding.step === 'android-keep-rules'));
+
+    const planned = await runCli([
+      'target',
+      'shell',
+      'migrate',
+      '--game',
+      root,
+      '--only',
+      'android-keep-rules',
+    ]);
+    assert.match(planned, /Nothing was written\. Rerun with --apply to write 1 file\(s\)\./u);
+    assert.equal(readFileSync(path.join(root, rulesPath), 'utf8'), rules);
+    await assert.rejects(
+      runCli(['target', 'shell', 'migrate', '--game', root, '--plan', '--apply']),
+      /Choose --plan or --apply, not both\./u,
+    );
+    const applied = await runCli(['target', 'shell', 'migrate', '--game', root, '--apply']);
+    assert.match(applied, /Wrote 3 file\(s\)\./u);
+    assert.notEqual(readFileSync(path.join(root, rulesPath), 'utf8'), rules);
+    assert.match(
+      await runCli(['target', 'shell', 'migrate', '--game', root, '--apply']),
+      /Nothing to write\./u,
+    );
+
+    // An error-level finding sets the exit code; the report is still printed.
+    rmSync(path.join(root, schemePath));
+    const failing = await runCli(['target', 'shell', 'doctor', '--game', root]);
+    assert.match(failing, /1 error, /u);
+    assert.equal(process.exitCode, 1);
+    process.exitCode = 0;
+  }
+} finally {
+  for (const root of roots) {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+console.info('native shell doctor and migration passed');
