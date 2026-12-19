@@ -358,6 +358,15 @@ function canRead(file: string): boolean {
   }
 }
 
+function canList(directory: string): boolean {
+  try {
+    readdirSync(directory);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const roots: string[] = [];
 try {
   // A shell this release generated has every step in place: nothing to migrate,
@@ -592,7 +601,8 @@ try {
     assert.deepEqual(stateOf(dangling), { 'android-keep-rules': 'manual' });
     assert.deepEqual(dangling.changes, []);
     assert.deepEqual(dangling.steps[0]?.notes, [
-      `${rulesPath} is not a regular file or directory in the game, so ${rulesPath} is not written.`,
+      `${rulesPath} could not be read in the game (it is not a regular file or directory, or it could not be `
+        + `copied or listed), so ${rulesPath} is not written.`,
     ]);
     assert.equal(existsSync(path.join(root, 'no-such-rules.pro')), false);
   }
@@ -1108,7 +1118,51 @@ try {
     }
   }
 
-  // So do settings kept as a directory, or as a link to one.
+  // A directory that cannot be listed is reported, not thrown: the steps
+  // that read under it are manual, and the doctor still reports.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const main = path.join(root, 'apps/mobile-capacitor/android/app/src/main');
+    chmodSync(main, 0o000);
+    try {
+      // A superuser lists it all the same, so the case is checked only where
+      // the directory is in fact unreadable.
+      if (!canList(main)) {
+        const plan = planNativeShellMigration({ gameRoot: root });
+        const step = plan.steps.find((entry) => entry.id === 'android-backup-policy');
+        assert.equal(step?.state, 'manual');
+        assert.deepEqual(step?.notes, [
+          'apps/mobile-capacitor/android/app/src/main could not be read (it is not a regular file or directory, '
+            + 'or it could not be copied or listed), so this step was not run.',
+        ]);
+        assert.ok(
+          !plan.changes.some((change) => change.path.startsWith('apps/mobile-capacitor/android/app/src/main/')),
+        );
+        assert.doesNotThrow(() => inspectNativeShell({ gameRoot: root }));
+      }
+    } finally {
+      chmodSync(main, 0o755);
+    }
+  }
+
+  // A game reached through a link plans and applies: the settings digests
+  // are read through it, and compared at --apply through the resolved root.
+  {
+    const root = createOlderShell();
+    roots.push(root);
+    const linkedRoot = `${root}-link`;
+    symlinkSync(root, linkedRoot);
+    roots.push(linkedRoot);
+    const plan = planNativeShellMigration({ gameRoot: linkedRoot });
+    assert.ok(
+      plan.inputs?.some((entry) => entry.path === 'mpgd.targets.json' && entry.digest !== undefined),
+    );
+    applyNativeShellMigration(plan);
+    assert.deepEqual(planNativeShellMigration({ gameRoot: linkedRoot }).changes, []);
+  }
+
+  // Settings kept as a directory, or as a link to one, stop every step too.
   for (const linked of [false, true]) {
     const root = createOlderShell();
     roots.push(root);

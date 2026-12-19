@@ -12,6 +12,7 @@ import {
   statSync,
   symlinkSync,
   writeFileSync,
+  type Dirent,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -196,15 +197,20 @@ export function planNativeShellMigration(input: {
   /** Step ids to plan; every step that applies to the shell when omitted. */
   readonly only?: readonly string[];
 }): NativeShellMigrationPlan {
-  const shell = readShellRecord(input.gameRoot);
   // The game's own settings files, and the shell package the store policy
-  // reads its plugins from, read before the copy is made: the copy rewrites
-  // some of them (absolute target paths), and a change after this read
-  // refuses the plan at --apply.
+  // reads its plugins from, read before anything else: before the shell
+  // record picks the steps from them and before the copy (which rewrites
+  // absolute target paths). A change after this read refuses the plan at
+  // --apply. The root is resolved exactly as the shell record resolves it,
+  // the root --apply reads through; a missing root is refused by the record.
+  const gameRoot = existsSync(input.gameRoot)
+    ? realpathSync(input.gameRoot)
+    : path.resolve(input.gameRoot);
   const inputs = [...stagedGameFiles, `${capacitorShellPath}/package.json`].map((name) => ({
     path: name,
-    digest: readInputDigest(path.join(shell.gameRoot, name)),
+    digest: readInputDigest(path.join(gameRoot, name)),
   }));
+  const shell = readShellRecord(input.gameRoot);
   return { ...withStage(shell, (stage) => migrateStage(shell, stage, input.only)), inputs };
 }
 
@@ -686,8 +692,8 @@ function stepBlocker(step: NativeProjectStep, stage: Stage): string | undefined 
     }
     const unreadable = within(stage.unreadable, relative);
     if (unreadable !== undefined) {
-      return `${unreadable} could not be read (it is not a regular file or directory, or copying it failed), `
-        + 'so this step was not run.';
+      return `${unreadable} could not be read (it is not a regular file or directory, or it could not be `
+        + 'copied or listed), so this step was not run.';
     }
     const entry = lstatIfPresent(path.join(stage.root, relative));
     if (entry === undefined) {
@@ -732,7 +738,8 @@ function writeRefusal(file: string, stage: Stage, before: Tree, after: Tree): st
   }
   const unreadable = under(stage.unreadable);
   if (unreadable !== undefined) {
-    return `${unreadable} is not a regular file or directory in the game, so ${file} is not written.`;
+    return `${unreadable} could not be read in the game (it is not a regular file or directory, or it could not be `
+      + `copied or listed), so ${file} is not written.`;
   }
   if (before.large.has(file) || after.large.has(file)) {
     return `${file} is larger than ${maxEditedFileBytes / (1024 * 1024)} MiB, so it is not rewritten.`;
@@ -981,7 +988,13 @@ function stageEntry(source: string, destination: string, relative: string, stage
   }
   if (entry.isDirectory()) {
     mkdirSync(destination, { recursive: true });
-    for (const child of readdirSync(source, { withFileTypes: true })) {
+    const children = listDirectory(source);
+    if (children === undefined) {
+      // Not listed, so nothing under it is read; steps that read there are manual.
+      stage.unreadable.add(relative);
+      return;
+    }
+    for (const child of children) {
       if (unstagedDirectories.has(child.name) && !child.isFile()) {
         continue;
       }
@@ -1011,6 +1024,15 @@ function stageEntry(source: string, destination: string, relative: string, stage
     stage.linkedDirectories.add(relative);
   } else {
     stage.unreadable.add(relative);
+  }
+}
+
+/** A directory's entries; `undefined` when it cannot be listed. */
+function listDirectory(directory: string): Dirent[] | undefined {
+  try {
+    return readdirSync(directory, { withFileTypes: true });
+  } catch {
+    return undefined;
   }
 }
 
