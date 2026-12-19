@@ -159,13 +159,54 @@ export function planPlayIntegrityProvider(input: {
 
 /**
  * `source` without its block and line comments, so that a note about the
- * option is not taken for the option. A `//` right after a colon (a URL in a
- * string) is kept.
+ * option is not taken for the option. String and template literals are kept
+ * whole: a `//` or `/*` inside one starts no comment. A `//` inside a
+ * regular expression literal still reads as a comment, which errs toward the
+ * reminder.
  */
 function withoutComments(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//gu, '')
-    .replace(/(^|[^:])\/\/.*$/gmu, '$1');
+  let code = '';
+  for (let index = 0; index < source.length;) {
+    const character = source[index] ?? '';
+    const next = source[index + 1];
+    if (character === '"' || character === "'" || character === '`') {
+      // To the closing quote; a string that is never closed runs to the end
+      // of its line, a template to the end of the file.
+      const start = index;
+      index += 1;
+      while (index < source.length) {
+        const current = source[index];
+        if (current === '\\') {
+          index += 2;
+          continue;
+        }
+        if (current === '\n' && character !== '`') {
+          break;
+        }
+        index += 1;
+        if (current === character) {
+          break;
+        }
+      }
+      code += source.slice(start, index);
+      continue;
+    }
+    if (character === '/' && next === '/') {
+      const end = source.indexOf('\n', index);
+      index = end === -1 ? source.length : end;
+      continue;
+    }
+    if (character === '/' && next === '*') {
+      const end = source.indexOf('*/', index + 2);
+      index = end === -1 ? source.length : end + 2;
+      // Keeps the two sides apart, as the comment did.
+      code += ' ';
+      continue;
+    }
+    code += character;
+    index += 1;
+  }
+  return code;
 }
 
 /** A warning for a shell that still lists the plugin although Play Integrity is not requested. */

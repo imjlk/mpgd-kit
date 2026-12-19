@@ -335,6 +335,31 @@ try {
         + 'integrity: { cloudProjectNumber } }); // set\n',
     );
     assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), []);
+    // Comment marks inside string and template literals start no comment.
+    for (const literals of [
+      "const endpoint = '//example.com'; ",
+      "const globs = ['src/**']; ",
+      'const page = `//${host}/*`; ',
+      "const quoted = 'it\\'s // here'; ",
+    ]) {
+      writeFileSync(
+        path.join(root, gatewayFile),
+        `${literals}createCapacitorPlatformGateway({ target: 'android', `
+          + 'integrity: { cloudProjectNumber } }); /* set */\n',
+      );
+      assert.deepEqual(
+        integrityWarnings(planCapacitorShellStarter(input(root)).warnings),
+        [],
+        literals,
+      );
+    }
+    // A comment after such a literal is still a comment.
+    writeFileSync(
+      path.join(root, gatewayFile),
+      "const globs = ['src/**']; // integrity: { cloudProjectNumber }\n"
+        + "createCapacitorPlatformGateway({ target: 'android' }); /* cloudProjectNumber */\n",
+    );
+    assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), reminder);
 
     // Dropping the provider never removes the plugin; the plan says so.
     const dropped = planCapacitorShellStarter(input(root, []));
