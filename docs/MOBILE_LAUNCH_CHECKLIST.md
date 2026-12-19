@@ -144,6 +144,12 @@ production` prints what it lacks and fails on contradictions
       step that calls `setCollectionEnabled`, and the analytics rows of the
       privacy answers
       ([platform analytics](./PLATFORM_ANALYTICS.md#android-and-ios)).
+- [ ] Play Integrity (optional, Android; add `play-integrity` to
+      `--providers`): the Cloud project linked in Play Console, its number in
+      the Android gateway, the service-account key as a Worker secret, the
+      server verifying in observe-only mode with its log event recorded, a
+      check on a Play-installed build, and the Data safety answer
+      ([Play Integrity](./PLAY_INTEGRITY.md)).
 - [ ] R8 (Capacitor 9 shells, or a Capacitor 8 game that turns
       `minifyEnabled` on): test the release build on a device, since R8 can
       strip what a plugin reaches by reflection; `mpgd deploy run`

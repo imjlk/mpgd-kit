@@ -51,6 +51,8 @@ adds Firebase Crashlytics to the Capacitor shells.
 shell.
 [Platform analytics](PLATFORM_ANALYTICS.md) forwards a game's bounded logs to
 host analytics such as the Apps in Toss console.
+[Play Integrity](PLAY_INTEGRITY.md) lets an Android game's server check that a
+request comes from the genuine app on a genuine device, starting observe-only.
 [App Store releases](APP_STORE_RELEASES.md) takes an iOS version from
 TestFlight to App Review and release, as [Google Play releases](GOOGLE_PLAY_RELEASES.md)
 does for Play tracks.
