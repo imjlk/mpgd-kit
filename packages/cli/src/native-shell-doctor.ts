@@ -197,7 +197,14 @@ export function planNativeShellMigration(input: {
   readonly only?: readonly string[];
 }): NativeShellMigrationPlan {
   const shell = readShellRecord(input.gameRoot);
-  return withStage(shell, (stage) => migrateStage(shell, stage, input.only));
+  // The game's own settings files, read before the copy is made: the copy
+  // rewrites some of them (absolute target paths), and a change after this
+  // read refuses the plan at --apply.
+  const inputs = stagedGameFiles.map((name) => ({
+    path: name,
+    digest: readInputDigest(path.join(shell.gameRoot, name)),
+  }));
+  return { ...withStage(shell, (stage) => migrateStage(shell, stage, input.only)), inputs };
 }
 
 /**
@@ -644,12 +651,7 @@ function migrateStage(
       });
     }
   }
-  // What the steps read their settings from, as the copy has it.
-  const inputs = stagedGameFiles.map((name) => ({
-    path: name,
-    digest: readInputDigest(path.join(stage.root, name)),
-  }));
-  return { gameRoot: shell.gameRoot, platforms: shell.platforms, steps, changes, inputs };
+  return { gameRoot: shell.gameRoot, platforms: shell.platforms, steps, changes };
 }
 
 /**
@@ -1071,7 +1073,9 @@ function restoreTree(root: string, gameRoot: string, files: readonly string[], s
 /**
  * The SHA-256 of a settings file's bytes, followed through a link as the steps
  * read it; `undefined` when it is missing, and a fixed marker when it cannot
- * be read, which no digest equals.
+ * be read. No digest equals the marker, so a file that becomes readable after
+ * the plan refuses it; one still unreadable matches, and its plan writes
+ * nothing (no step runs without its settings).
  */
 function readInputDigest(file: string): string | undefined {
   try {

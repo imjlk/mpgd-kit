@@ -349,6 +349,15 @@ assert.equal(new Set(nativeShellMigrationStepIds).size, nativeShellMigrationStep
   ]);
 }
 
+function canRead(file: string): boolean {
+  try {
+    readFileSync(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const roots: string[] = [];
 try {
   // A shell this release generated has every step in place: nothing to migrate,
@@ -1034,15 +1043,19 @@ try {
     writeFileSync(settings, '{}\n');
     chmodSync(settings, 0o000);
     try {
-      const plan = planNativeShellMigration({ gameRoot: root });
-      assert.ok(plan.steps.length > 0);
-      for (const step of plan.steps) {
-        assert.equal(step.state, 'manual', step.id);
-        assert.deepEqual(step.notes, [
-          'mpgd.game.json could not be read, and the steps take their settings from it, so this step was not run.',
-        ]);
+      // A superuser reads the file all the same, so the case is checked only
+      // where the file is in fact unreadable.
+      if (!canRead(settings)) {
+        const plan = planNativeShellMigration({ gameRoot: root });
+        assert.ok(plan.steps.length > 0);
+        for (const step of plan.steps) {
+          assert.equal(step.state, 'manual', step.id);
+          assert.deepEqual(step.notes, [
+            'mpgd.game.json could not be read, and the steps take their settings from it, so this step was not run.',
+          ]);
+        }
+        assert.deepEqual(plan.changes, []);
       }
-      assert.deepEqual(plan.changes, []);
     } finally {
       chmodSync(settings, 0o644);
     }
@@ -1233,6 +1246,10 @@ try {
       refusal.map((finding) => finding.fix),
       ['migrate'],
     );
+    // The copy rewrites those paths; the plan's settings digests are the game's
+    // own, so --apply goes through.
+    applyNativeShellMigration(planNativeShellMigration({ gameRoot: root }));
+    assert.ok(existsSync(path.join(root, schemePath)));
   }
 
   // A workspace file that cannot be read is reported, not taken for an empty list.
