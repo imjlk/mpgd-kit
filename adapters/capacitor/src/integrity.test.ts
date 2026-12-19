@@ -126,7 +126,7 @@ describe('createCapacitorIntegrityProvider', () => {
     expect(plugin.prepare).not.toHaveBeenCalled();
   });
 
-  it('gives the project number once for token requests, and asks the plugin on each warm-up', async () => {
+  it('warms up once for token requests, and asks the plugin on each warm-up', async () => {
     const { provider, plugin } = createProvider({ cloudProjectNumber: 123456789012 });
     await expect(provider.prepare()).resolves.toBe(true);
     await expect(provider.requestToken(requestHash))
@@ -139,7 +139,24 @@ describe('createCapacitorIntegrityProvider', () => {
     expect(plugin.prepare).toHaveBeenCalledTimes(2);
     expect(plugin.prepare).toHaveBeenCalledWith({ cloudProjectNumber: '123456789012' });
     expect(plugin.requestToken).toHaveBeenCalledTimes(2);
-    expect(plugin.requestToken).toHaveBeenCalledWith({ requestHash });
+    expect(plugin.requestToken).toHaveBeenCalledWith({ requestHash, cloudProjectNumber });
+  });
+
+  it('names its project on every token request, so a shared plugin cannot answer for another one', async () => {
+    // Two providers over one plugin, as two gateways in one WebView would be.
+    const plugin = createPlugin();
+    const first = createProvider({ plugin, cloudProjectNumber: '111' }).provider;
+    const second = createProvider({ plugin, cloudProjectNumber: '222' }).provider;
+    await expect(first.prepare()).resolves.toBe(true);
+    await expect(second.prepare()).resolves.toBe(true);
+    // The first provider was warmed up before the second took the plugin over.
+    await expect(first.requestToken(requestHash)).resolves.toMatchObject({ ok: true });
+    await expect(second.requestToken(requestHash)).resolves.toMatchObject({ ok: true });
+    expect(plugin.requestToken.mock.calls).toEqual([
+      [{ requestHash, cloudProjectNumber: '111' }],
+      [{ requestHash, cloudProjectNumber: '222' }],
+    ]);
+    expect(plugin.prepare).toHaveBeenCalledTimes(2);
   });
 
   it('does not report ready from an earlier warm-up once the plugin cannot prepare', async () => {

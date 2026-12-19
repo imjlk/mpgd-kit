@@ -28,7 +28,10 @@ export const capacitorIntegrityProvider = 'play-integrity';
  */
 export interface CapacitorPlayIntegrityPlugin {
   prepare(options: { readonly cloudProjectNumber: string }): Promise<void>;
-  requestToken(options: { readonly requestHash: string }): Promise<{ readonly token: string }>;
+  requestToken(options: {
+    readonly requestHash: string;
+    readonly cloudProjectNumber?: string;
+  }): Promise<{ readonly token: string }>;
 }
 
 export interface CapacitorIntegrityOptions {
@@ -168,10 +171,12 @@ export function createCapacitorIntegrityProvider(input: {
     provider: capacitorIntegrityProvider,
     state: 'available',
   };
-  // `prepared` says the native plugin has the project number, which it needs
-  // once per app process: from then on a token request prepares a missing
-  // provider itself. One native preparation at a time; a failure is not kept,
-  // so the next call tries again.
+  // `prepared` says this provider has warmed the native plugin up for its
+  // project, so a token request need not wait for a preparation first. It is
+  // a hint only: the plugin is shared, and every token request names the
+  // project, so the plugin itself replaces a provider that someone else
+  // prepared for another project in between. One native preparation at a
+  // time; a failure is not kept, so the next call tries again.
   let prepared = false;
   let preparing: Promise<PlatformIntegrityFailure | undefined> | undefined;
   const prepareNow = (): Promise<PlatformIntegrityFailure | undefined> => {
@@ -221,7 +226,7 @@ export function createCapacitorIntegrityProvider(input: {
         return notPrepared;
       }
       try {
-        const answer: unknown = await plugin.requestToken({ requestHash });
+        const answer: unknown = await plugin.requestToken({ requestHash, cloudProjectNumber });
         const token = typeof answer === 'object' && answer !== null
           ? (answer as { readonly token?: unknown }).token
           : undefined;

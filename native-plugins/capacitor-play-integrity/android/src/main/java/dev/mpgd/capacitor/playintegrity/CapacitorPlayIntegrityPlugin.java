@@ -106,10 +106,18 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
             return;
         }
         boolean refresh = Boolean.TRUE.equals(call.getBoolean("refresh", false));
+        Answer answer = new Answer(call);
+        withProviderFor(number, refresh, failure -> settlePrepare(answer, number, failure));
+    }
+
+    /**
+     * Makes {@code number} the current project and calls {@code listener}
+     * with its provider ready. A provider for another project, or any
+     * provider on {@code refresh}, is replaced first.
+     */
+    private void withProviderFor(Long number, boolean refresh, ProviderListener listener) {
         boolean changed = !number.equals(cloudProjectNumber);
         cloudProjectNumber = number;
-        Answer answer = new Answer(call);
-        ProviderListener listener = failure -> settlePrepare(answer, number, failure);
         if (changed || refresh) {
             provider = null;
             if (preparing != null) {
@@ -134,9 +142,11 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
     }
 
     /**
-     * Requests an integrity token for {@code requestHash}. A missing provider
-     * is prepared first, and a provider Play reports as expired is prepared
-     * again once.
+     * Requests an integrity token for {@code requestHash} from the project
+     * the call names in {@code cloudProjectNumber}, or from the project of
+     * the last {@code prepare} when it names none. A missing provider is
+     * prepared first, a provider for another project is replaced, and a
+     * provider Play reports as expired is prepared again once.
      */
     @PluginMethod
     public void requestToken(PluginCall call) {
@@ -149,20 +159,39 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
             reject(call, PlayIntegrityPolicy.invalidArgument("requestHash must be 1 to 500 bytes."));
             return;
         }
+        Long project = cloudProjectNumber;
+        JSObject data = call.getData();
+        if (data.has("cloudProjectNumber") && !data.isNull("cloudProjectNumber")) {
+            // A value that is not a string reads as null here and is refused,
+            // not ignored: the call must not fall back to another project.
+            project = PlayIntegrityPolicy.parseCloudProjectNumber(call.getString("cloudProjectNumber"));
+            if (project == null) {
+                reject(
+                    call,
+                    PlayIntegrityPolicy.invalidArgument(
+                        "cloudProjectNumber must be a string of decimal digits."));
+                return;
+            }
+        }
         if (destroyed || manager == null) {
             reject(call, PlayIntegrityPolicy.unavailable());
             return;
         }
-        if (cloudProjectNumber == null) {
+        if (project == null) {
             reject(call, PlayIntegrityPolicy.notPrepared());
             return;
         }
-        requestWithProvider(new Answer(call), requestHash, cloudProjectNumber, true);
+        requestWithProvider(new Answer(call), requestHash, project, true);
     }
 
-    private void requestWithProvider(
-        Answer answer, String requestHash, Long project, boolean mayPrepareAgain) {
-        withProvider(failure -> {
+    /**
+     * {@code first} is the call itself: it makes {@code project} current, so
+     * a token never comes from a project another caller prepared in between.
+     * The one further attempt after an expired provider only waits for the
+     * provider, and is superseded when the project changed meanwhile.
+     */
+    private void requestWithProvider(Answer answer, String requestHash, Long project, boolean first) {
+        ProviderListener listener = failure -> {
             if (answer.settled) {
                 return;
             }
@@ -190,7 +219,7 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
                     })
                     .addOnFailureListener(error -> {
                         Integer errorCode = errorCodeOf(error);
-                        if (mayPrepareAgain
+                        if (first
                             && errorCode != null
                             && PlayIntegrityPolicy.needsNewProvider(errorCode)
                             && !answer.settled) {
@@ -207,7 +236,12 @@ public class CapacitorPlayIntegrityPlugin extends Plugin {
                 logUnexpected("token request", error);
                 answer.reject(PlayIntegrityPolicy.unknown());
             }
-        });
+        };
+        if (first) {
+            withProviderFor(project, false, listener);
+        } else {
+            withProvider(listener);
+        }
     }
 
     /** Calls {@code listener} with the provider ready, preparing one when there is none. */

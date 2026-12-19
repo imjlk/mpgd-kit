@@ -18,6 +18,14 @@ export interface PlayIntegrityTokenRequest {
    * the request the token protects, never plain player data. 1 to 500 bytes.
    */
   readonly requestHash: string;
+  /**
+   * The project the token must come from, as in `prepare`. With it the call
+   * needs no earlier `prepare`, and a provider that is ready for another
+   * project is replaced first: the token never comes from a project some
+   * other caller prepared in between. Without it the call uses the project
+   * of the last `prepare`.
+   */
+  readonly cloudProjectNumber?: string;
 }
 
 export interface PlayIntegrityTokenResponse {
@@ -40,10 +48,10 @@ export interface CapacitorPlayIntegrityPlugin {
   prepare(options: PlayIntegrityPrepareOptions): Promise<void>;
   /**
    * Requests an integrity token (`StandardIntegrityTokenProvider.request`).
-   * Needs one earlier `prepare` call for the project number. A provider that
-   * is missing is prepared first, and one that Play reports as expired is
-   * prepared again once. Rejects with `PLAY_INTEGRITY_TIMEOUT` after one
-   * minute.
+   * Needs the project number: `cloudProjectNumber` in the call, or one
+   * earlier `prepare` call. A provider that is missing is prepared first,
+   * and one that Play reports as expired is prepared again once. Rejects
+   * with `PLAY_INTEGRITY_TIMEOUT` after one minute.
    */
   requestToken(options: PlayIntegrityTokenRequest): Promise<PlayIntegrityTokenResponse>;
 }
