@@ -159,6 +159,11 @@ leaves Crashlytics neither collecting after an opt-out nor idle after an
 opt-in. Pass
 `crashReporting: { collectionPreference }` to keep it elsewhere.
 
+Crashlytics keeps one collection setting for the app, so every gateway in the
+WebView shares the player's choice: a choice made through one gateway's
+reporter holds for the others, and a reporter created later takes the current
+choice instead of the stored one. `requireConsent` stays each reporter's own.
+
 If the game's privacy policy needs consent **before** anything is collected,
 create the gateway with `crashReporting: { requireConsent: true }`, turn
 automatic collection off in the shell, and call `setCollectionEnabled(true)`

@@ -67,6 +67,52 @@ The source tests and installed-tarball consumer validate composition, types,
 error paths, and fallback behavior. They do not establish that any optional
 SDK works on a physical device or that a store/ad setup is release-ready.
 
+## Shared native plugin state
+
+This rule is for contributors who write or change a provider in this package.
+
+A native plugin is shared; an adapter instance is not. Capacitor reaches a
+plugin through one object per registered name: `registerPlugin` gives a
+second caller the object it registered first. An adapter factory can run more
+than once in one WebView (every `createCapacitorPlatformGateway` call creates
+its own sink, reporter and providers), so several adapter instances can drive
+one plugin. The SDK behind a plugin keeps its state for the app, not for a
+caller: Firebase keeps its collection setting across launches
+([Analytics](https://firebase.google.com/docs/analytics/configure-data-collection),
+[Crashlytics](https://firebase.google.com/docs/crashlytics/android/customize-crash-reports)),
+and the UMP SDK uses the consent status of the previous session
+([UMP](https://developers.google.com/admob/android/privacy)).
+
+- State that describes the plugin or its SDK belongs to the plugin: a
+  prepared or initialized flag, the configuration last applied, a collection
+  or consent choice, a native call in flight that other callers must wait
+  for. Keep it in a module-level `WeakMap` or `WeakSet` keyed by the plugin
+  object, so every instance over that plugin reads and changes one record and
+  a reloaded WebView starts fresh. Or let the native side check every request,
+  and keep only a hint in the instance.
+- When the native call behind that state fails or its outcome is unknown,
+  drop what the call would have confirmed (a prepared flag, the configuration
+  taken as applied), so the next call asks again instead of repeating an
+  earlier success. A choice the game or the player made stays, marked as not
+  yet taken by the SDK, so it keeps gating and is tried again.
+- Read shared state again after every wait: another instance may have changed
+  it meanwhile, and an older value must not reach the SDK after a newer one.
+- Keep in the instance what is its own: the options the game created it with,
+  its listeners and subscriptions, the answers to its own calls (keyed by an
+  id it created), and values it reads from the native side on each use.
+- Register a plugin by name once per module (`registered ??=
+  registerPlugin(name)`): Capacitor warns about a second registration.
+- Test a change with two adapter instances over one plugin stub.
+
+Where it applies:
+
+| Provider | State of the plugin | Kept |
+| --- | --- | --- |
+| Analytics | the game's collection choice, the choice the SDK has not taken, the queue of native calls | per plugin; the first sink reads the stored choice, a later one takes the live one |
+| Crash reporting | the player's collection choice and the choice the SDK has not taken | per plugin; `requireConsent` and the context keys stay with each reporter |
+| AdMob rewarded | the request configuration, a show in progress, an ad whose outcome or load is unknown | per SDK. The consent answer stays with each provider: it answers for that provider's audience, and before each load the provider checks that the SDK still carries that audience's configuration |
+| Integrity | the project the native token provider was prepared for | checked by the native plugin: each token request names the project, and the provider's `prepared` flag is only a hint |
+
 ## Commerce providers
 
 Commerce ([RFC](../../docs/specs/commerce/commerce-v2-rfc.md)) has one

@@ -51,6 +51,17 @@ export interface CapacitorIntegrityOptions {
   readonly plugin?: CapacitorPlayIntegrityPlugin;
 }
 
+let registeredPlugin: CapacitorPlayIntegrityPlugin | undefined;
+
+/**
+ * The plugin by its registered name. Registered once: Capacitor answers a
+ * second registration with the same object, but warns about it.
+ */
+function playIntegrityPlugin(): CapacitorPlayIntegrityPlugin {
+  registeredPlugin ??= registerPlugin<CapacitorPlayIntegrityPlugin>(capacitorPlayIntegrityPluginName);
+  return registeredPlugin;
+}
+
 const pluginCodePattern = /^PLAY_INTEGRITY_[A-Z0-9_]{1,48}$/u;
 /** The plugin codes of a request Play would refuse however often it is sent. */
 const invalidRequestCodes: readonly string[] = [
@@ -166,8 +177,7 @@ export function createCapacitorIntegrityProvider(input: {
       },
     };
   }
-  const plugin = options.plugin
-    ?? registerPlugin<CapacitorPlayIntegrityPlugin>(capacitorPlayIntegrityPluginName);
+  const plugin = options.plugin ?? playIntegrityPlugin();
   const status: PlatformIntegrityStatus = {
     provider: capacitorIntegrityProvider,
     state: 'available',

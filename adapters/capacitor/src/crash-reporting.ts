@@ -112,6 +112,40 @@ function kitContextValue(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]/gu, ' ').slice(0, 128);
 }
 
+let registeredPlugin: CapacitorCrashlyticsPlugin | undefined;
+
+/**
+ * The plugin by its registered name. Registered once: Capacitor answers a
+ * second registration with the same object, but warns about it.
+ */
+function crashlyticsPlugin(): CapacitorCrashlyticsPlugin {
+  registeredPlugin ??= registerPlugin<CapacitorCrashlyticsPlugin>(capacitorCrashlyticsPluginName);
+  return registeredPlugin;
+}
+
+/**
+ * The player's collection choice behind one plugin. Crashlytics keeps one
+ * collection switch for the app, which every reporter over the same plugin
+ * turns, so the choice belongs to the plugin, not to a reporter ("Shared
+ * native plugin state" in the package README).
+ */
+interface CrashCollection {
+  /**
+   * The player's last choice: stored in an earlier launch or made since,
+   * through whichever reporter. `undefined` before there is one.
+   */
+  choice: boolean | undefined;
+  /**
+   * The choice the SDK has not taken yet. The stored choice is applied to
+   * the SDK again at every start: an earlier native setEnabled may have
+   * failed, leaving the SDK collecting after an opt-out or idle after an
+   * opt-in. Until the SDK takes it, the choice is retried with each report
+   * or breadcrumb.
+   */
+  pending: boolean | undefined;
+}
+const collections = new WeakMap<object, CrashCollection>();
+
 /**
  * A `CrashReporter` backed by Firebase Crashlytics. Native crashes are
  * captured by the Crashlytics SDK on its own; this reporter adds non-fatal
@@ -121,6 +155,13 @@ function kitContextValue(value: string): string {
  * reporter is created, so native crashes carry them too. When the first of
  * them fails (Firebase not configured) the reporter is `not-configured` and
  * later calls do nothing; a failing game key is skipped.
+ *
+ * Crashlytics has one collection switch for the app, so every reporter over
+ * the same plugin shares the player's choice: a choice made through one
+ * holds for all, and a reporter created later, such as a second gateway's,
+ * takes the live choice instead of the stored one. `requireConsent` stays
+ * each reporter's own: it holds that reporter's JavaScript reports while
+ * there is no choice.
  */
 export function createCapacitorCrashReporter(options: CapacitorCrashReporterOptions): CrashReporter {
   const isPluginAvailable = options.isPluginAvailable
@@ -131,8 +172,7 @@ export function createCapacitorCrashReporter(options: CapacitorCrashReporterOpti
       state: 'not-installed',
     });
   }
-  const plugin = options.plugin
-    ?? registerPlugin<CapacitorCrashlyticsPlugin>(capacitorCrashlyticsPluginName);
+  const plugin = options.plugin ?? crashlyticsPlugin();
   // Build ids are often long hex strings, which the token rule of
   // `redactCrashText` would hide, so the kit's own keys are not redacted.
   // `mpgd_target` goes first: its result tells whether Firebase is configured.
@@ -144,8 +184,8 @@ export function createCapacitorCrashReporter(options: CapacitorCrashReporterOpti
   const gameContext = Object.entries(sanitizeCrashContext(options.context ?? {}))
     .filter(([key]) => !key.startsWith('mpgd_'));
   // The player's last choice gates JavaScript reports. The SDK keeps it
-  // across launches but Android cannot read it back, so the reporter keeps
-  // its own copy; on iOS the SDK's value fills a missing one.
+  // across launches but Android cannot read it back, so the reporters over
+  // the plugin keep one copy; on iOS the SDK's value fills a missing one.
   const preference = options.collectionPreference ?? createLocalCrashCollectionPreferenceStore();
   // A game-supplied store may throw; the choice then lives for the session
   // only, and the native toggle still runs.
@@ -156,26 +196,33 @@ export function createCapacitorCrashReporter(options: CapacitorCrashReporterOpti
       return undefined;
     }
   };
-  const storedChoice = readPreference();
-  let collectionEnabled: boolean | undefined = storedChoice
-    ?? (options.requireConsent === true ? false : undefined);
-  // The stored choice is applied to the SDK again at every start: an earlier
-  // native setEnabled may have failed, leaving the SDK collecting after an
-  // opt-out or idle after an opt-in. Until the SDK takes it, the choice is
-  // retried with each report or breadcrumb.
-  let nativeChoicePending: boolean | undefined = storedChoice;
+  // The first reporter over the plugin reads the stored choice; a later one
+  // takes the live choice.
+  let collection = collections.get(plugin);
+  if (collection === undefined) {
+    const storedChoice = readPreference();
+    collection = { choice: storedChoice, pending: storedChoice };
+    collections.set(plugin, collection);
+  }
+  const shared = collection;
+  /** The SDK's own value on iOS, read while there is no choice. */
+  let nativeValue: boolean | undefined;
+  const collectionEnabled = (): boolean | undefined =>
+    shared.choice ?? (options.requireConsent === true ? false : nativeValue);
   const applyNativeChoice = async (): Promise<void> => {
-    const enabled = nativeChoicePending;
-    if (enabled === undefined || enabled !== collectionEnabled) {
+    const enabled = shared.pending;
+    if (enabled === undefined || enabled !== shared.choice) {
       return;
     }
     try {
       await plugin.setEnabled({ enabled });
-      if (!enabled) {
+      // Read again after the wait: the player may have turned it on meanwhile,
+      // and the reports made since are theirs to send.
+      if (!enabled && shared.choice === false) {
         await plugin.deleteUnsentReports();
       }
-      if (nativeChoicePending === enabled) {
-        nativeChoicePending = undefined;
+      if (shared.pending === enabled) {
+        shared.pending = undefined;
       }
     } catch {
       // Retried with the next report and at the next start.
@@ -196,10 +243,10 @@ export function createCapacitorCrashReporter(options: CapacitorCrashReporterOpti
           // One key the SDK refuses does not stop reporting.
         }
       }
-      if (collectionEnabled === undefined && options.target === 'ios') {
+      if (collectionEnabled() === undefined && options.target === 'ios') {
         try {
           const { enabled } = await plugin.isEnabled();
-          collectionEnabled ??= enabled;
+          nativeValue ??= enabled;
         } catch {
           // Unknown stays unknown.
         }
@@ -215,7 +262,7 @@ export function createCapacitorCrashReporter(options: CapacitorCrashReporterOpti
       return false;
     }
     await applyNativeChoice();
-    return collectionEnabled !== false;
+    return collectionEnabled() !== false;
   };
   // Native crashes can happen before any JavaScript report, so the context
   // keys are set right away. Keys stay on the device until a report is sent,
@@ -227,7 +274,7 @@ export function createCapacitorCrashReporter(options: CapacitorCrashReporterOpti
       if (!await prepare()) {
         return { provider: capacitorCrashReportingProvider, state: 'not-configured' };
       }
-      let enabled = collectionEnabled;
+      let enabled = collectionEnabled();
       if (enabled === undefined && options.target === 'ios') {
         try {
           enabled = (await plugin.isEnabled()).enabled;
@@ -273,29 +320,41 @@ export function createCapacitorCrashReporter(options: CapacitorCrashReporterOpti
       }
     },
     async setCollectionEnabled(enabled) {
-      // Set before any wait, so a report racing with the toggle sees it.
-      collectionEnabled = enabled;
+      // Set before any wait, so a report racing with the toggle sees it, in
+      // every reporter over the plugin.
+      shared.choice = enabled;
       // This call applies the choice itself; only its failure leaves it
       // pending.
-      nativeChoicePending = undefined;
+      shared.pending = undefined;
       try {
         preference.write(enabled);
       } catch {
         // Kept for this session; the SDK still persists the native choice.
       }
       if (!await prepare()) {
+        // Not applied by this reporter: another one over the plugin that is
+        // ready applies it with its next report.
+        if (shared.choice === enabled) {
+          shared.pending = enabled;
+        }
+        return;
+      }
+      // Another reporter over the plugin may have made a later choice while
+      // this one waited, and applied it: an older value must not reach the
+      // SDK after it.
+      if (shared.choice !== enabled) {
         return;
       }
       try {
         await plugin.setEnabled({ enabled });
-        if (!enabled) {
+        if (!enabled && shared.choice === false) {
           await plugin.deleteUnsentReports();
         }
       } catch {
         // The session flag still gates JavaScript reports; the native choice
         // stays pending and is retried with the next report and next start.
-        if (collectionEnabled === enabled) {
-          nativeChoicePending = enabled;
+        if (shared.choice === enabled) {
+          shared.pending = enabled;
         }
       }
     },

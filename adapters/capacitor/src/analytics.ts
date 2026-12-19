@@ -69,6 +69,39 @@ export interface CapacitorAnalyticsOptions {
   readonly plugin?: CapacitorFirebaseAnalyticsPlugin;
 }
 
+let registeredPlugin: CapacitorFirebaseAnalyticsPlugin | undefined;
+
+/**
+ * The plugin by its registered name. Registered once: Capacitor answers a
+ * second registration with the same object, but warns about it.
+ */
+function firebaseAnalyticsPlugin(): CapacitorFirebaseAnalyticsPlugin {
+  registeredPlugin ??= registerPlugin<CapacitorFirebaseAnalyticsPlugin>(
+    capacitorFirebaseAnalyticsPluginName,
+  );
+  return registeredPlugin;
+}
+
+/**
+ * The collection choice behind one plugin. Firebase keeps one collection
+ * switch for the app, which every sink over the same plugin turns, so the
+ * choice and the native calls that apply it belong to the plugin, not to a
+ * sink ("Shared native plugin state" in the package README).
+ */
+interface AnalyticsCollection {
+  /** The game's choice, by whichever sink made it last. */
+  enabled: boolean;
+  /**
+   * The choice the SDK has not confirmed yet. It starts as the stored one:
+   * an earlier native call may have failed, and a shell may leave Firebase's
+   * own default on.
+   */
+  pending: boolean | undefined;
+  /** One native call at a time, so a retry never repeats a call still on its way. */
+  applying: Promise<void>;
+}
+const collections = new WeakMap<object, AnalyticsCollection>();
+
 /** Firebase cuts off at 40 characters; a longer name is refused, not shortened. */
 const firebaseNameMaxLength = 40;
 /** Firebase reserves these prefixes for its own event and parameter names. */
@@ -136,6 +169,11 @@ export function toFirebaseAnalyticsEvent(value: unknown): CapacitorFirebaseAnaly
  * failure), the choice is tried again with each log and at the next start, and
  * logs are dropped meanwhile. The status says so: `collectionEnabled` is the
  * game's choice, and `collectionConfirmed` is whether the SDK has taken it.
+ *
+ * Firebase has one collection switch for the app, so every sink over the same
+ * plugin shares one choice: a choice made through one holds for all, and a
+ * sink created later, such as a second gateway's, takes the live choice
+ * instead of the stored one.
  */
 export function createCapacitorAnalyticsSink(options: CapacitorAnalyticsOptions = {}): PlatformAnalyticsSink {
   if (options.sink !== undefined) {
@@ -146,8 +184,7 @@ export function createCapacitorAnalyticsSink(options: CapacitorAnalyticsOptions 
   if (!isPluginAvailable(capacitorFirebaseAnalyticsPluginName)) {
     return createUnsupportedPlatformAnalyticsSink();
   }
-  const plugin = options.plugin
-    ?? registerPlugin<CapacitorFirebaseAnalyticsPlugin>(capacitorFirebaseAnalyticsPluginName);
+  const plugin = options.plugin ?? firebaseAnalyticsPlugin();
   const preference = options.collectionPreference ?? createLocalAnalyticsCollectionPreferenceStore();
   // A game-supplied store may throw; the choice then lives for the session
   // only, and the SDK still keeps the native one.
@@ -158,35 +195,40 @@ export function createCapacitorAnalyticsSink(options: CapacitorAnalyticsOptions 
       return undefined;
     }
   };
-  let collectionEnabled = storedChoice() === true;
-  // The choice the SDK has not confirmed yet. It starts as the stored one: an
-  // earlier native call may have failed, and a shell may leave Firebase's own
-  // default on.
-  let nativeChoicePending: boolean | undefined = collectionEnabled;
-  let applying: Promise<void> = Promise.resolve();
-  // One at a time, so a retry never repeats a call that is still on its way.
+  // The first sink over the plugin reads the stored choice and applies it to
+  // the SDK; a later one, such as another gateway's, takes the live choice.
+  const known = collections.get(plugin);
+  const collection: AnalyticsCollection = known ?? {
+    enabled: storedChoice() === true,
+    pending: undefined,
+    applying: Promise.resolve(),
+  };
   const applyNativeChoice = (): Promise<void> => {
-    applying = applying.then(async () => {
-      const enabled = nativeChoicePending;
-      if (enabled === undefined || enabled !== collectionEnabled) {
+    collection.applying = collection.applying.then(async () => {
+      const enabled = collection.pending;
+      if (enabled === undefined || enabled !== collection.enabled) {
         return;
       }
       try {
         await plugin.setEnabled({ enabled });
         // Read again after the wait: the game may have turned it on meanwhile.
-        if (!enabled && !collectionEnabled) {
+        if (!enabled && !collection.enabled) {
           await plugin.resetAnalyticsData();
         }
-        if (nativeChoicePending === enabled) {
-          nativeChoicePending = undefined;
+        if (collection.pending === enabled) {
+          collection.pending = undefined;
         }
       } catch {
         // Retried with the next log and at the next start.
       }
     });
-    return applying;
+    return collection.applying;
   };
-  void applyNativeChoice();
+  if (known === undefined) {
+    collection.pending = collection.enabled;
+    collections.set(plugin, collection);
+    void applyNativeChoice();
+  }
 
   return {
     async getStatus() {
@@ -194,10 +236,10 @@ export function createCapacitorAnalyticsSink(options: CapacitorAnalyticsOptions 
         provider: capacitorAnalyticsProvider,
         state: 'available',
         logTypes: platformAnalyticsLogTypes,
-        collectionEnabled,
+        collectionEnabled: collection.enabled,
         // Not waited for: a status never hangs on the native call. Until the
         // SDK answered, or after it refused, the choice is only the game's.
-        collectionConfirmed: nativeChoicePending === undefined,
+        collectionConfirmed: collection.pending === undefined,
       };
     },
     async log(entry) {
@@ -206,11 +248,11 @@ export function createCapacitorAnalyticsSink(options: CapacitorAnalyticsOptions 
         return false;
       }
       // Also while collection is off: a refusal the SDK did not take is tried again.
-      if (nativeChoicePending !== undefined) {
+      if (collection.pending !== undefined) {
         await applyNativeChoice();
       }
       // The SDK drops events while its own collection is off.
-      if (!collectionEnabled || nativeChoicePending !== undefined) {
+      if (!collection.enabled || collection.pending !== undefined) {
         return false;
       }
       try {
@@ -222,9 +264,10 @@ export function createCapacitorAnalyticsSink(options: CapacitorAnalyticsOptions 
       }
     },
     async setCollectionEnabled(enabled) {
-      // Set before any wait, so a log racing with the switch sees it.
-      collectionEnabled = enabled;
-      nativeChoicePending = enabled;
+      // Set before any wait, so a log racing with the switch sees it, in
+      // every sink over the plugin.
+      collection.enabled = enabled;
+      collection.pending = enabled;
       try {
         preference.write(enabled);
       } catch {
