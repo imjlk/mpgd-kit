@@ -1,6 +1,6 @@
 {
   "name": "@mpgd/capacitor-play-integrity",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Opt-in Android Play Integrity (Standard API) token requests for mpgd Capacitor games.",
   "license": "MIT",
   "repository": {

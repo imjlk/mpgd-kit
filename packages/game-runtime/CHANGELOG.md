@@ -1,5 +1,11 @@
 # @mpgd/game-runtime
 
+## 0.10.11 — 2026-12-20
+
+### Patch changes
+
+- Updated dependencies: @mpgd/game-services@0.38.0, @mpgd/platform@0.40.0
+
 ## 0.10.10 — 2026-12-19
 
 ### Patch changes

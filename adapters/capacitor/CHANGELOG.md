@@ -1,5 +1,35 @@
 # @mpgd/adapter-capacitor
 
+## 0.24.0 — 2026-12-20
+
+### Fixed
+
+- [6cefd082](https://github.com/imjlk/mpgd-kit/commit/6cefd082ab2904ad664b7a7029a6cc3544e071d7) `PlatformAnalyticsStatus` has `collectionConfirmed`: whether the host SDK has taken the game's `collectionEnabled` choice. The Capacitor gateway reports it for Firebase.
+  
+  Before, `getStatus()` returned `collectionEnabled: true` while the native call that turns Firebase on was still on its way or had failed (Firebase not configured, a bridge failure), although every log was being dropped; and `collectionEnabled: false` while a refusal had not reached the SDK, although Firebase could still be collecting by its own default. The status now keeps the two apart: `collectionEnabled` is the game's choice and `collectionConfirmed` is `false` until the SDK took it. `readPlatformAnalyticsStatus` keeps the new field only as a boolean next to `collectionEnabled`. Nothing changes for a host that decides collection itself. — Thanks @imjlk!
+- [a7dea9c3](https://github.com/imjlk/mpgd-kit/commit/a7dea9c3a550d11908189792ca62f924fdba00fd) Analytics sinks and crash reporters over the same native plugin now share one collection choice. Each `createCapacitorPlatformGateway` call creates its own sink and reporter, and before each kept its own copy of the choice, although Firebase keeps one setting for the app. With two gateways in one WebView, a player who turned collection off through one was still reported through the other: its sink kept sending logs and answering `true`, its status said collection was on, and its reporter kept recording JavaScript errors. A sink created later over a store without a choice turned Firebase off and deleted its data although the player had turned collection on, and the native calls of two sinks or two reporters could cross: data or unsent reports were deleted after collection was turned on again, and a reporter that had waited for its start could send the SDK an older choice after a newer one.
+  
+  The choice, the choice the SDK has not taken yet, and the queue of native calls now belong to the plugin: the first sink or reporter reads the stored choice, later ones take the live one, and a choice made through any of them holds for all. `requireConsent` and the crash context keys stay with each reporter. The adapter also registers the analytics, crash-reporting and integrity plugins once, so a second gateway no longer makes Capacitor warn about a second registration.
+  
+  The package README states the rule for contributors under "Shared native plugin state": state that describes a native plugin or its SDK is kept per plugin object, or checked by the native side on each request, and is cleared when the native call behind it fails. — Thanks @imjlk!
+- [3111b6d5](https://github.com/imjlk/mpgd-kit/commit/3111b6d531a071d28713545b1c1a66be81cea0d9) A game that never uses push no longer has `@capacitor-firebase/messaging` in its bundle. `loadCapacitorNotificationSdks` now takes the push plugin by the name it registers with Capacitor (`FirebaseMessaging`), as the analytics and crash-reporting providers already do, instead of importing the plugin's package. That import pulled the plugin's web half, and with it the `firebase` SDK, into every bundle that could resolve the package. In a pnpm workspace where one project ends up with `@capacitor-firebase/*` plugins of two major lines, pnpm 12 links no `firebase` for them, and a Vite build could stop with `MISSING_EXPORT ... "__vite-optional-peer-dep:firebase/messaging:@capacitor-firebase/messaging"`. On a device the registered name answers with the same native plugin as before; `importPush` still imports the package for a game that wants its exported object. The local-notifications plugin is imported as before.
+  
+  The optional peers `@capacitor-firebase/messaging` and `@capacitor-firebase/crashlytics` now accept `^8.5.2 || ^9.0.0`, like `@capacitor-firebase/analytics`, so a Capacitor 9 shell can keep all three plugins on one major. The 9.0.0 plugins were compared with 8.7.0 at the source level for what the adapter and the kit's native code call; the kit's tests still run against 8.x, and no device run was made with 9.x. With messaging 9.x, leave Firebase Installation IDs off: the notifications provider registers FCM tokens. — Thanks @imjlk!
+
+### Added
+
+- [475e6296](https://github.com/imjlk/mpgd-kit/commit/475e6296f4d70868d42be69dd775248b6a748d51) Android games can ask Google Play to vouch for a request, and their server can check the answer. `mpgd target init capacitor --providers play-integrity` installs the new `@mpgd/capacitor-play-integrity` plugin (Play Integrity Standard API, Android only) into the game-owned shell. With the Google Cloud project number passed as `integrity: { cloudProjectNumber }`, `gateway.integrity` of `createCapacitorPlatformGateway` requests an integrity token bound to a request hash; without the plugin, without the number, and on iOS it answers `unsupported` or `not-configured` and asks Play for nothing.
+  
+  `@mpgd/platform/integrity` defines the port: `PlatformGateway.integrity` is an optional `PlatformIntegrityProvider` with `getStatus`, `prepare` and `requestToken(requestHash)`, which never throw. `createPlatformIntegrityRequestHash` derives the same request hash on the game and on its server, and `readPlatformIntegrityTokenResult` reads what a client sent.
+  
+  `@mpgd/game-services/play-integrity` verifies on the server: it has Google decode the token with a service account, checks the verdict against the request (package, request hash, freshness, an optional replay store) and reports findings for the app, the device and the licence. It is observe-only by default: every verification is allowed and handed to an `onVerification` log hook that carries no token and no player ID. A game refuses requests only for the findings it lists in `blockOn`.
+  
+  Setup, request binding and the privacy answers are in `docs/PLAY_INTEGRITY.md`. The kit compiles and unit-tests the plugin and the server code; a real verdict needs a device with Google Play and a linked Cloud project, checked with a Play-distributed build as the install that should pass. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/bridge@0.20.6, @mpgd/capacitor-game-services@0.10.2, @mpgd/capacitor-play-integrity@0.1.0, @mpgd/game-runtime@0.10.11, @mpgd/game-services@0.38.0, @mpgd/platform@0.40.0, @mpgd/target-config@0.24.18
+
 ## 0.23.0 — 2026-12-19
 
 ### Added

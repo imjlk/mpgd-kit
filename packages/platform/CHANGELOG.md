@@ -1,5 +1,23 @@
 # @mpgd/platform
 
+## 0.40.0 — 2026-12-20
+
+### Added
+
+- [421e0f8d](https://github.com/imjlk/mpgd-kit/commit/421e0f8d0f4206d022b8e0077bb529a179c467f5) `@mpgd/platform/usage-statistics` is an optional helper for games that turn host analytics on or off from the player's choice. `createUsageStatistics` keeps the choice (`granted`, `denied`, or none yet) on the device, applies it to every `PlatformAnalyticsSink` that has `setCollectionEnabled` at start and on each change, and keeps every build whose mode (`import.meta.env.MODE`) is not `production` off, with no logs sent. Such a sink receives logs only while collection is requested, and no sink that stops answering can hold up the helper for more than `usageStatisticsSinkTimeoutMs` (10 seconds). `createUsageStatisticsChoiceStore` keeps the choice in `localStorage` under the game's key; a choice it cannot read keeps collection off for the launch. `createUsageStatisticsCollectionPreference` gives the Capacitor gateway's `analytics.collectionPreference` the helper's gated request, so Firebase starts from it and is never turned on for a closed gate or a refusal while the helper starts.
+  
+  `getStatus()` reports the gate, the player's choice, what was requested of the sinks, and whether the host SDKs took it, from each sink's `collectionConfirmed`. Whether, when and how to ask, audience and regional rules, and the wording stay with the game, which passes their outcome as `eligible` and `defaultChoice`. Nothing changes for a game that does not use the helper. The guide is `docs/USAGE_STATISTICS.md`. — Thanks @imjlk!
+- [6cefd082](https://github.com/imjlk/mpgd-kit/commit/6cefd082ab2904ad664b7a7029a6cc3544e071d7) `PlatformAnalyticsStatus` has `collectionConfirmed`: whether the host SDK has taken the game's `collectionEnabled` choice. The Capacitor gateway reports it for Firebase.
+  
+  Before, `getStatus()` returned `collectionEnabled: true` while the native call that turns Firebase on was still on its way or had failed (Firebase not configured, a bridge failure), although every log was being dropped; and `collectionEnabled: false` while a refusal had not reached the SDK, although Firebase could still be collecting by its own default. The status now keeps the two apart: `collectionEnabled` is the game's choice and `collectionConfirmed` is `false` until the SDK took it. `readPlatformAnalyticsStatus` keeps the new field only as a boolean next to `collectionEnabled`. Nothing changes for a host that decides collection itself. — Thanks @imjlk!
+- [475e6296](https://github.com/imjlk/mpgd-kit/commit/475e6296f4d70868d42be69dd775248b6a748d51) Android games can ask Google Play to vouch for a request, and their server can check the answer. `mpgd target init capacitor --providers play-integrity` installs the new `@mpgd/capacitor-play-integrity` plugin (Play Integrity Standard API, Android only) into the game-owned shell. With the Google Cloud project number passed as `integrity: { cloudProjectNumber }`, `gateway.integrity` of `createCapacitorPlatformGateway` requests an integrity token bound to a request hash; without the plugin, without the number, and on iOS it answers `unsupported` or `not-configured` and asks Play for nothing.
+  
+  `@mpgd/platform/integrity` defines the port: `PlatformGateway.integrity` is an optional `PlatformIntegrityProvider` with `getStatus`, `prepare` and `requestToken(requestHash)`, which never throw. `createPlatformIntegrityRequestHash` derives the same request hash on the game and on its server, and `readPlatformIntegrityTokenResult` reads what a client sent.
+  
+  `@mpgd/game-services/play-integrity` verifies on the server: it has Google decode the token with a service account, checks the verdict against the request (package, request hash, freshness, an optional replay store) and reports findings for the app, the device and the licence. It is observe-only by default: every verification is allowed and handed to an `onVerification` log hook that carries no token and no player ID. A game refuses requests only for the findings it lists in `blockOn`.
+  
+  Setup, request binding and the privacy answers are in `docs/PLAY_INTEGRITY.md`. The kit compiles and unit-tests the plugin and the server code; a real verdict needs a device with Google Play and a linked Cloud project, checked with a Play-distributed build as the install that should pass. — Thanks @imjlk!
+
 ## 0.39.0 — 2026-12-19
 
 ### Added
