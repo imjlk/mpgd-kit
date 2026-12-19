@@ -200,6 +200,28 @@ const signal = new AbortController().signal;
       status: 429,
       retryAfterSeconds: 120,
     },
+    // A numeric zero is kept: "retry now" is an answer, not a missing header.
+    {
+      answer: () => googleError(429, 'RESOURCE_EXHAUSTED', { 'Retry-After': '0' }),
+      code: 'PLAY_INTEGRITY_API_QUOTA_EXCEEDED',
+      retryable: true,
+      status: 429,
+      retryAfterSeconds: 0,
+    },
+    // More than a day is cut to a day, and junk is no delay.
+    {
+      answer: () => googleError(503, 'UNAVAILABLE', { 'Retry-After': '999999' }),
+      code: 'PLAY_INTEGRITY_API_UNAVAILABLE',
+      retryable: true,
+      status: 503,
+      retryAfterSeconds: 86_400,
+    },
+    {
+      answer: () => googleError(503, 'UNAVAILABLE', { 'Retry-After': 'soon' }),
+      code: 'PLAY_INTEGRITY_API_UNAVAILABLE',
+      retryable: true,
+      status: 503,
+    },
     // A used-up daily quota is not always HTTP 429: Google's canonical status decides.
     { answer: () => googleError(403, 'RESOURCE_EXHAUSTED'), code: 'PLAY_INTEGRITY_API_QUOTA_EXCEEDED', retryable: true, status: 403 },
     { answer: () => googleError(503, 'UNAVAILABLE'), code: 'PLAY_INTEGRITY_API_UNAVAILABLE', retryable: true, status: 503 },
@@ -996,6 +1018,69 @@ function verifierFor(
   assert.deepEqual(dropped, [accessToken]);
 }
 
+// `Retry-After` may be an HTTP date, as the OAuth client already reads it.
+{
+  const inTwoMinutes = new Date(Date.now() + 120_000).toUTCString();
+  const dated = await apiErrorOf(
+    clientAnswering(() => googleError(503, 'UNAVAILABLE', { 'Retry-After': inTwoMinutes })).client
+      .decodeIntegrityToken({ packageName, integrityToken, signal }),
+  );
+  assert.equal(dated.code, 'PLAY_INTEGRITY_API_UNAVAILABLE');
+  assert.ok(
+    dated.retryAfterSeconds !== undefined && dated.retryAfterSeconds > 100 && dated.retryAfterSeconds <= 121,
+    String(dated.retryAfterSeconds),
+  );
+  const past = await apiErrorOf(
+    clientAnswering(() => googleError(503, 'UNAVAILABLE', { 'Retry-After': new Date(0).toUTCString() })).client
+      .decodeIntegrityToken({ packageName, integrityToken, signal }),
+  );
+  assert.equal(past.retryAfterSeconds, undefined);
+}
+
+// A caller that aborts right after the call starts nothing: neither the token
+// source nor the request runs, although both are queued behind the signal check.
+{
+  let minted = 0;
+  let fetched = 0;
+  const client = createPlayIntegrityClient({
+    getAccessToken: () => {
+      minted += 1;
+      return accessToken;
+    },
+    fetch: async () => {
+      fetched += 1;
+      return Response.json({ tokenPayloadExternal: {} });
+    },
+  });
+  const caller = new AbortController();
+  const pending = apiErrorOf(
+    client.decodeIntegrityToken({ packageName, integrityToken, signal: caller.signal }),
+  );
+  caller.abort();
+  assert.equal((await pending).code, 'PLAY_INTEGRITY_API_ABORTED');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual([minted, fetched], [0, 0]);
+
+  // The same for a token source that answers and a caller that aborts before the request.
+  const afterToken = new AbortController();
+  const second = createPlayIntegrityClient({
+    getAccessToken: () => {
+      afterToken.abort();
+      return accessToken;
+    },
+    fetch: async () => {
+      fetched += 1;
+      return Response.json({ tokenPayloadExternal: {} });
+    },
+  });
+  assert.equal(
+    (await apiErrorOf(second.decodeIntegrityToken({ packageName, integrityToken, signal: afterToken.signal }))).code,
+    'PLAY_INTEGRITY_API_ABORTED',
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(fetched, 0);
+}
+
 // The caller's abort also ends a response whose body stalls after the headers
 // arrived, an answer or an error, whether or not the stream's cancel settles.
 for (const status of [200, 500]) {
@@ -1186,6 +1271,80 @@ for (const status of [200, 500]) {
   const waited = await stalled.verify({ result: sent, requestHash });
   assert.deepEqual(waited.findings, ['REPLAY_CHECK_UNAVAILABLE']);
   assert.equal(waited.allowed, true);
+
+  // A claim whose turn comes after the check was already reported as failed
+  // is not made: the store records no use that nobody was told of.
+  const lateKeys: string[] = [];
+  const slowDigest = {
+    digest: async (algorithm: AlgorithmIdentifier, data: BufferSource) => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      return crypto.subtle.digest(algorithm, data);
+    },
+  } as unknown as SubtleCrypto;
+  const late = createPlayIntegrityVerifier({
+    packageName,
+    client: decoding(genuine()),
+    now: () => now,
+    timeoutMs: 20,
+    subtle: slowDigest,
+    replayStore: {
+      claim: async (key) => {
+        lateKeys.push(key);
+        return true;
+      },
+    },
+  });
+  const tooLate = await late.verify({ result: sent, requestHash });
+  assert.deepEqual(tooLate.findings, ['REPLAY_CHECK_UNAVAILABLE']);
+  await new Promise((resolve) => setTimeout(resolve, 90));
+  assert.deepEqual(lateKeys, []);
+
+  // The token that is recorded is the one whose verdict was judged, also when
+  // the caller's object changes while Google decodes it.
+  const recorded: string[] = [];
+  const changing = { ...sent };
+  const swapping = createPlayIntegrityVerifier({
+    packageName,
+    client: {
+      decodeIntegrityToken: async () => {
+        (changing as { token: string }).token = `${sent.token}-other`;
+        return genuine();
+      },
+    },
+    now: () => now,
+    replayStore: {
+      claim: async (key) => {
+        recorded.push(key);
+        return true;
+      },
+    },
+  });
+  assert.deepEqual((await swapping.verify({ result: changing, requestHash })).findings, []);
+  const digest = new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sent.token)),
+  );
+  assert.deepEqual(recorded, [
+    `play-integrity-token-sha256:${[...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`,
+  ]);
+
+  // A caller that aborts right after the call does not start the decode.
+  let decodes = 0;
+  const counted = createPlayIntegrityVerifier({
+    packageName,
+    client: {
+      decodeIntegrityToken: async () => {
+        decodes += 1;
+        return genuine();
+      },
+    },
+    now: () => now,
+  });
+  const leaving = new AbortController();
+  const left = counted.verify({ result: sent, requestHash, signal: leaving.signal });
+  leaving.abort();
+  await left;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(decodes, 0);
 }
 
 // Enforcement is the game's explicit choice, finding by finding.

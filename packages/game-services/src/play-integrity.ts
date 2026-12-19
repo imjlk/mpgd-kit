@@ -5,7 +5,7 @@ import {
   type CreateGoogleAccessTokenSourceInput,
   type GoogleAccessTokenSource,
 } from './google-access-token.js';
-import { createAccessTokenSource, errorOptionsOf } from './google-oauth.js';
+import { createAccessTokenSource, errorOptionsOf, retryAfterOf } from './google-oauth.js';
 
 /**
  * Server-side Google Play Integrity verification
@@ -233,7 +233,12 @@ export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): 
       try {
         // A token source that ignores the signal is still bounded by it.
         accessToken = await untilAborted(
-          Promise.resolve().then(() => options.getAccessToken(signal)),
+          Promise.resolve().then(() => {
+            // The caller may have aborted since the check above: a source
+            // that ignores the signal must not start after that.
+            signal.throwIfAborted();
+            return options.getAccessToken(signal);
+          }),
           signal,
         );
       } catch (error) {
@@ -258,8 +263,9 @@ export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): 
         throw new PlayIntegrityApiError('PLAY_INTEGRITY_API_ACCESS_TOKEN_UNAVAILABLE', false);
       }
       // A fetch that ignores the signal is still bounded by it.
-      const pending = Promise.resolve().then(() =>
-        requestFetch(
+      const pending = Promise.resolve().then(() => {
+        signal.throwIfAborted();
+        return requestFetch(
           `${playIntegrityOrigin}/v1/${encodeURIComponent(packageName)}:decodeIntegrityToken`,
           {
             method: 'POST',
@@ -272,8 +278,8 @@ export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): 
             redirect: 'manual',
             signal,
           },
-        ),
-      );
+        );
+      });
       let response: Response;
       try {
         response = await untilAborted(pending, signal);
@@ -295,7 +301,7 @@ export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): 
         });
       }
       if (!response.ok) {
-        const retryAfterSeconds = readRetryAfter(response);
+        const retryAfterSeconds = readRetryAfter(response, Date.now());
         // The refused access token is forgotten before the body is read: a
         // body that stalls must not leave it cached for the next call.
         if (response.status === 401) {
@@ -857,8 +863,11 @@ export function createPlayIntegrityVerifier(input: CreatePlayIntegrityVerifierIn
       // A client that ignores the signal, or throws on the spot, is still bounded.
       return {
         payload: await untilAborted(
-          Promise.resolve().then(() =>
-            client.decodeIntegrityToken({ packageName, integrityToken, signal: controller.signal })),
+          Promise.resolve().then(() => {
+            // Not started for a caller that aborted before the turn came.
+            controller.signal.throwIfAborted();
+            return client.decodeIntegrityToken({ packageName, integrityToken, signal: controller.signal });
+          }),
           controller.signal,
         ),
       };
@@ -904,7 +913,10 @@ export function createPlayIntegrityVerifier(input: CreatePlayIntegrityVerifierIn
           : {}),
       };
     }
-    const decoded = await decode(result.token, verifyInput.signal);
+    // Read once: the token whose verdict is judged is the one recorded
+    // below, also for a caller that passes an object it changes meanwhile.
+    const integrityToken = result.token;
+    const decoded = await decode(integrityToken, verifyInput.signal);
     if ('error' in decoded) {
       const { code, retryable, retryAfterSeconds } = decoded.error;
       return {
@@ -948,8 +960,13 @@ export function createPlayIntegrityVerifier(input: CreatePlayIntegrityVerifierIn
         // that does not answer in time is a failed check, not a wait.
         const ttlSeconds = Math.ceil((maxTokenAgeMs + clockToleranceMs) / 1000)
           + playIntegrityReplayTtlMarginSeconds;
-        const claimed = await withinTime(async () => {
-          const key = `play-integrity-token-sha256:${await sha256Hex(result.token, input.subtle)}`;
+        const claimed = await withinTime(async (timedOut) => {
+          const key = `play-integrity-token-sha256:${await sha256Hex(integrityToken, input.subtle)}`;
+          // A claim that would start after the check was already reported
+          // as failed is not made: it would record a use nobody was told of.
+          if (timedOut()) {
+            throw new Error('Play Integrity replay check started too late.');
+          }
           return replayStore.claim(key, ttlSeconds);
         }, timeoutMs);
         if (!claimed) {
@@ -1121,12 +1138,18 @@ function readDuration(value: number | undefined, fallback: number, label: string
  * `timeoutMs`. `work` runs inside the chain, so one that throws on the spot
  * rejects too, and one that settles after the bound is ignored.
  */
-function withinTime<T>(work: () => T | Promise<T>, timeoutMs: number): Promise<T> {
+/**
+ * `work` bounded by `timeoutMs`. The work goes on after the bound; it gets
+ * `timedOut` to ask whether its result can still be used.
+ */
+function withinTime<T>(work: (timedOut: () => boolean) => T | Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
+    let expired = false;
     const timer = setTimeout(() => {
+      expired = true;
       reject(new Error('Play Integrity step timed out.'));
     }, timeoutMs);
-    Promise.resolve().then(work).then(
+    Promise.resolve().then(() => work(() => expired)).then(
       (value) => {
         clearTimeout(timer);
         resolve(value);
@@ -1212,12 +1235,12 @@ function isIntegrityToken(value: unknown): value is string {
     && integrityTokenPattern.test(value);
 }
 
-function readRetryAfter(response: Response): number | undefined {
-  const header = response.headers.get('Retry-After');
-  if (header === null || !/^[0-9]{1,9}$/u.test(header.trim())) {
-    return undefined;
-  }
-  return Math.min(Number(header.trim()), maxRetryAfterSeconds);
+/** `Retry-After` in seconds, from a number (zero included) or an HTTP date, at most a day. */
+function readRetryAfter(response: Response, now: number): number | undefined {
+  const header = response.headers.get('Retry-After')?.trim() ?? '';
+  return /^[0-9]{1,9}$/u.test(header)
+    ? Math.min(Number(header), maxRetryAfterSeconds)
+    : retryAfterOf(response, now);
 }
 
 async function readGoogleErrorStatus(
