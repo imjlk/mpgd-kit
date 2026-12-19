@@ -1,13 +1,10 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
-import { inspectAnalyticsShell } from '../../packages/cli/src/analytics-starter.js';
-import {
-  inspectCrashReportingShell,
-  shellUsesCrashlytics,
-} from '../../packages/cli/src/crash-reporting-starter.js';
-import { readIosReleaseInfoPlist } from '../../packages/cli/src/native-shell-identity.js';
-import { readIosPushWiringInput } from '../../packages/cli/src/native-shell-ios-push-files.js';
+import { inspectAnalyticsShell } from './analytics-starter.js';
+import { inspectCrashReportingShell, shellUsesCrashlytics } from './crash-reporting-starter.js';
+import { readIosReleaseInfoPlist } from './native-shell-identity.js';
+import { readIosPushWiringInput } from './native-shell-ios-push-files.js';
 import {
   androidGradleAppliedScripts,
   androidGradleConfiguresShrinking,
@@ -30,7 +27,7 @@ import {
   shellUsesAdMob,
   shellUsesFirebaseMessaging,
   type NativeShellPolicyIssue,
-} from '../../packages/cli/src/native-shell-store-policy.js';
+} from './native-shell-store-policy.js';
 
 /**
  * Reads the store-facing settings of the game-owned shell (never the stage)
