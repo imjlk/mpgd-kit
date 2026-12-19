@@ -9,6 +9,7 @@ import {
   createUsageStatistics,
   createUsageStatisticsChoiceStore,
   isUsageStatisticsProductionMode,
+  usageStatisticsSwitchTimeoutMs,
   type UsageStatisticsChoice,
   type UsageStatisticsChoiceStore,
   type UsageStatisticsOptions,
@@ -380,6 +381,32 @@ describe('createUsageStatistics', () => {
     expect(sink.setCollectionEnabled.mock.calls).toEqual([[false], [true]]);
     expect(usage.requested()).toBe(true);
     expect(await usage.getStatus()).toMatchObject({ requested: true, confirmed: true });
+  });
+
+  it('stops waiting for a sink that does not answer', async () => {
+    vi.useFakeTimers();
+    try {
+      const sink = switchableSink({ enabled: true });
+      sink.setCollectionEnabled.mockImplementationOnce(() => new Promise<void>(() => {}));
+      const usage = production({ sinks: [sink] });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sink.setCollectionEnabled.mock.calls).toEqual([[false]]);
+
+      let done = false;
+      const change = usage.setChoice('granted').then(() => {
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(usageStatisticsSwitchTimeoutMs - 1);
+      expect(sink.setCollectionEnabled).toHaveBeenCalledOnce();
+      expect(done).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await change;
+      expect(sink.setCollectionEnabled.mock.calls).toEqual([[false], [true]]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('never throws when a store or a sink fails', async () => {

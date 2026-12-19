@@ -108,6 +108,13 @@ export function createUsageStatisticsChoiceStore(options: UsageStatisticsChoiceS
   };
 }
 
+/**
+ * How long one `setCollectionEnabled` call may take before the helper stops
+ * waiting for it, so that a sink that never answers cannot hold up the next
+ * choice. The call itself is not cancelled.
+ */
+export const usageStatisticsSwitchTimeoutMs = 10_000;
+
 /** The build mode that may collect: `import.meta.env.MODE` of a production build. */
 export const usageStatisticsProductionMode = 'production';
 
@@ -205,9 +212,11 @@ export interface UsageStatistics {
   requested(): boolean;
   /**
    * Keep the player's choice and apply it to every switchable sink. Resolves
-   * once each sink has settled; read `getStatus().confirmed` to learn whether
-   * the SDKs took it. Behind a closed gate the choice is kept and collection
-   * stays off. A choice the store cannot keep holds for this launch only.
+   * once each sink has settled, or has not answered within
+   * `usageStatisticsSwitchTimeoutMs`; read `getStatus().confirmed` to learn
+   * whether the SDKs took it. Behind a closed gate the choice is kept and
+   * collection stays off. A choice the store cannot keep holds for this
+   * launch only.
    */
   setChoice(choice: UsageStatisticsChoice): Promise<void>;
   /**
@@ -237,7 +246,9 @@ export interface UsageStatistics {
  *
  * Each sink gets one `setCollectionEnabled` call at a time, and a call reads
  * the choice when it starts: however quickly the player changes their mind,
- * the last call a sink receives carries the last choice.
+ * the last call a sink receives carries the last choice. A call that has not
+ * answered within `usageStatisticsSwitchTimeoutMs` no longer holds up the
+ * next one.
  */
 export function createUsageStatistics(options: UsageStatisticsOptions): UsageStatistics {
   const sinks = Array.from(
@@ -378,10 +389,18 @@ function createCollectionSwitch(
 }
 
 async function applyCollection(sink: PlatformAnalyticsSink, enabled: boolean): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await sink.setCollectionEnabled?.(enabled);
+    await Promise.race([
+      sink.setCollectionEnabled?.(enabled),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, usageStatisticsSwitchTimeoutMs);
+      }),
+    ]);
   } catch {
     // The sink tries again with the next log and at the next start; its status
     // says whether the SDK took the choice.
+  } finally {
+    clearTimeout(timer);
   }
 }
