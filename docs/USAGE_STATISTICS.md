@@ -86,9 +86,9 @@ development` still builds with `NODE_ENV` set to `production`
 ([Vite: env variables and modes](https://vite.dev/guide/env-and-mode)).
 
 Behind a closed gate the helper turns off, at start, every switchable sink
-that reports collection on, in case an earlier production launch on the same
-device left it on, and `log` sends nothing, also to a host that decides
-collection itself. The player's
+that does not report collection off, including one whose status cannot be
+read, in case an earlier production launch on the same device left it on. `log`
+sends nothing, also to a host that decides collection itself. The player's
 choice is still kept, so a staging build can try out the question.
 
 ## The choice
@@ -147,8 +147,11 @@ The Capacitor gateway keeps its own copy of the last choice
 creates the gateway, which is before the helper exists. The helper's stored
 choice decides when the two differ, for example after one of them was
 cleared. At start the helper asks each switchable sink for its status and
-switches only a sink that reports a different `collectionEnabled`, so a launch
-with an unchanged choice adds no call of the helper's own to the gateway's.
+switches only a sink that reports a different `collectionEnabled` or no status,
+so a launch with an unchanged choice adds no call of the helper's own to the
+gateway's. Each sink gets one call at a time, and the helper stops waiting for
+a call after 10 seconds (`usageStatisticsSwitchTimeoutMs`), so a sink that
+never answers cannot hold up a later choice.
 
 The native project still has to set Firebase's own default to off, so that
 nothing is collected before the gateway starts. The CLI writes that default
