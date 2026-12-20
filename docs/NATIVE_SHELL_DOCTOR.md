@@ -35,9 +35,12 @@ It runs four checks and prints one section for each:
   (`src/platform/buildGateways/capacitorAndroid.ts` or `capacitorIos.ts`).
   A game without that file is checked where it calls
   `createCapacitorPlatformGateway` under `src/` (tests, declaration files,
-  dot directories and installed or built output left out). A file there that
-  names only the other platform's target belongs to that platform. The
-  warning names the files it read, and such a file is never rewritten.
+  dot directories and installed or built output left out). A file whose
+  every `target:` is the other platform's string (`target: 'ios'`) belongs to
+  that platform. A target given any other way (a variable, a conditional or a
+  union type) counts for both platforms, and so does a file with no `target:`
+  at all. The warning names the files it read, and such a file is never
+  rewritten.
   "Missing" means no gateway was found at all. A shell that keeps
   `@capacitor/local-notifications` without the messaging plugin is not warned
   about when notifications are not requested: local reminders alone are the
@@ -63,9 +66,12 @@ It runs four checks and prints one section for each:
   A version edited by hand without the shell's install leaves the lockfile
   behind. A workspace install of the game still works, so this is a warning
   fixed by `init`: the rerun installs the shell on its own, which rewrites
-  the lockfile for the game to commit. A shell without a lockfile, or with
-  one laid out in a form other than pnpm 9's `importers` (such as an older
-  lockfile), is not compared.
+  the lockfile for the game to commit. Some shells are not compared: one
+  without a lockfile, one whose lockfile is laid out in a form other than
+  pnpm 9's `importers` (such as an older lockfile), and one whose package
+  pnpm records differently from its plain fields. That last case covers a
+  name in two dependency fields, peer dependencies of the shell's own, and
+  overrides or resolutions.
 
 Every finding ends with what resolves it:
 

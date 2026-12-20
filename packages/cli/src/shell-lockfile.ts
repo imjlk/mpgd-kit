@@ -107,14 +107,24 @@ export function readLockfileRootSpecifiers(content: string): ReadonlyMap<string,
   return specifiers;
 }
 
+/** Whether `value` is an object with at least one entry. */
+function hasEntries(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && Object.keys(value).length > 0;
+}
+
 /**
  * Where the shell's own `pnpm-lock.yaml` differs from its `package.json`: a
  * dependency listed in one and not the other, under another field, or with
  * another specifier. pnpm refuses such a lockfile with `--frozen-lockfile`,
  * and the shell's standalone install (`--no-frozen-lockfile`) rewrites it.
+ *
  * `undefined` when there is nothing to compare: no lockfile, no readable
  * package, or a lockfile laid out in a form {@link readLockfileRootSpecifiers}
- * does not read.
+ * does not read. Also `undefined` for a package pnpm records differently from
+ * its plain fields, since a false report sends the game to reinstall for
+ * nothing: a name in two dependency fields (pnpm merges them by precedence),
+ * peer dependencies of the shell's own (which pnpm may install and record),
+ * and overrides or resolutions.
  */
 export function readShellLockfileDrift(shellDirectory: string): readonly ShellLockfileDrift[] | undefined {
   const lockfile = path.join(shellDirectory, 'pnpm-lock.yaml');
@@ -135,6 +145,13 @@ export function readShellLockfileDrift(shellDirectory: string): readonly ShellLo
     return undefined;
   }
   const shellPackage = parsed as Readonly<Record<string, unknown>>;
+  const pnpmSettings = shellPackage.pnpm;
+  if (hasEntries(shellPackage.peerDependencies) || hasEntries(shellPackage.overrides)
+    || hasEntries(shellPackage.resolutions)
+    || (typeof pnpmSettings === 'object' && pnpmSettings !== null
+      && hasEntries((pnpmSettings as Readonly<Record<string, unknown>>).overrides))) {
+    return undefined;
+  }
   const listed = new Map<string, ShellLockfileDependency>();
   for (const field of dependencyFields) {
     const dependencies = shellPackage[field];
@@ -142,9 +159,10 @@ export function readShellLockfileDrift(shellDirectory: string): readonly ShellLo
       continue;
     }
     for (const [name, specifier] of Object.entries(dependencies)) {
-      if (typeof specifier === 'string' && !listed.has(name)) {
-        listed.set(name, { field, specifier });
+      if (listed.has(name) || typeof specifier !== 'string') {
+        return undefined;
       }
+      listed.set(name, { field, specifier });
     }
   }
   const drift: ShellLockfileDrift[] = [];

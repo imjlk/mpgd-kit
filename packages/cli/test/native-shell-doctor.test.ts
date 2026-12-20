@@ -861,6 +861,42 @@ try {
     );
   }
 
+  // A plain specifier is read as pnpm writes it, and a package pnpm records
+  // differently from its plain fields is not compared.
+  {
+    const directory = mkdtempSync(path.join(tmpdir(), 'mpgd-shell-lockfile-'));
+    roots.push(directory);
+    writeFileSync(
+      path.join(directory, 'pnpm-lock.yaml'),
+      ['importers:', '', '  .:', '    dependencies:', '      a:', '        specifier: ^1.0.0', '        version: 1.2.0', '']
+        .join('\n'),
+    );
+    const writePackage = (value: unknown): void => {
+      writeFileSync(path.join(directory, 'package.json'), JSON.stringify(value));
+    };
+    writePackage({ dependencies: { a: '^1.0.0' } });
+    assert.deepEqual(readShellLockfileDrift(directory), []);
+    writePackage({ dependencies: { a: '^1.1.0' } });
+    assert.deepEqual(readShellLockfileDrift(directory), [
+      {
+        name: 'a',
+        listed: { field: 'dependencies', specifier: '^1.1.0' },
+        locked: { field: 'dependencies', specifier: '^1.0.0' },
+      },
+    ]);
+    for (const skipped of [
+      { dependencies: { a: '^1.1.0' }, optionalDependencies: { a: '^1.1.0' } },
+      { dependencies: { a: '^1.1.0' }, devDependencies: { a: '^1.1.0' } },
+      { dependencies: { a: '^1.1.0' }, peerDependencies: { b: '^2.0.0' } },
+      { dependencies: { a: '^1.1.0' }, pnpm: { overrides: { a: '1.1.0' } } },
+      { dependencies: { a: '^1.1.0' }, overrides: { a: '1.1.0' } },
+      { dependencies: { a: '^1.1.0' }, resolutions: { a: '1.1.0' } },
+    ]) {
+      writePackage(skipped);
+      assert.equal(readShellLockfileDrift(directory), undefined, JSON.stringify(skipped));
+    }
+  }
+
   // A step that depends on what the shell installs: analytics. The collection
   // default an older project lacks is a step, and the initializer's note and
   // the production check about it are both marked as settled by the migration.

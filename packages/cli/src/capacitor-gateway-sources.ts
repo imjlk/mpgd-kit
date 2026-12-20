@@ -1,14 +1,16 @@
 import { lstatSync, readdirSync, readFileSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 
+export type CapacitorGatewayPlatform = 'android' | 'ios';
+
 /** A game source file that creates a Capacitor gateway, where the game keeps it. */
 export interface CapacitorGatewaySource {
   /** Relative to the game root, with forward slashes. */
   readonly path: string;
   readonly content: string;
+  /** The platforms its gateway may serve ({@link capacitorGatewayPlatformsOf}). */
+  readonly platforms: ReadonlySet<CapacitorGatewayPlatform>;
 }
-
-export type CapacitorGatewayPlatform = 'android' | 'ios';
 
 /**
  * The gateways a generated game has. The initializer reads these by name;
@@ -60,6 +62,59 @@ function codeOf(source: string): string {
   );
 }
 
+/**
+ * `source` without its block and line comments, so that a note about an
+ * option is not taken for the option. String and template literals are kept
+ * whole: a `//` or `/*` inside one starts no comment. A line ends at any
+ * JavaScript line terminator. A `//` inside a regular expression literal
+ * still reads as a comment, which errs toward a reminder.
+ */
+export function withoutSourceComments(source: string): string {
+  const lineTerminator = /[\n\r\u2028\u2029]/u;
+  let code = '';
+  for (let index = 0; index < source.length;) {
+    const character = source[index] ?? '';
+    const next = source[index + 1];
+    if (character === '"' || character === "'" || character === '`') {
+      // To the closing quote; a string that is never closed runs to the end
+      // of its line, a template to the end of the file.
+      const start = index;
+      index += 1;
+      while (index < source.length) {
+        const current = source[index];
+        if (current === '\\') {
+          index += 2;
+          continue;
+        }
+        if (current !== undefined && lineTerminator.test(current) && character !== '`') {
+          break;
+        }
+        index += 1;
+        if (current === character) {
+          break;
+        }
+      }
+      code += source.slice(start, index);
+      continue;
+    }
+    if (character === '/' && next === '/') {
+      const end = source.slice(index).search(lineTerminator);
+      index = end === -1 ? source.length : index + end;
+      continue;
+    }
+    if (character === '/' && next === '*') {
+      const end = source.indexOf('*/', index + 2);
+      index = end === -1 ? source.length : end + 2;
+      // Keeps the two sides apart, as the comment did.
+      code += ' ';
+      continue;
+    }
+    code += character;
+    index += 1;
+  }
+  return code;
+}
+
 function isTestOrDeclaration(name: string): boolean {
   return /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(name) || /\.d\.[cm]?ts$/u.test(name);
 }
@@ -67,6 +122,35 @@ function isTestOrDeclaration(name: string): boolean {
 /** Whether `source` calls the function `name` outside its strings and comments. */
 export function capacitorGatewayCalls(source: string, name: string): boolean {
   return new RegExp(`\\b${name}\\s*\\(`, 'u').test(codeOf(source));
+}
+
+const bothPlatforms: ReadonlySet<CapacitorGatewayPlatform> = new Set(['android', 'ios']);
+
+/**
+ * The platforms a gateway source may serve, from the `target` it passes:
+ * where every `target:` outside comments is the string `'android'` or
+ * `'ios'`, those platforms. A target given any other way (a variable, a
+ * conditional, a shorthand `{ target }`, a union type such as
+ * `'android' | 'ios'`, another string) may be either platform, and so is a
+ * source with no `target:` at all, whose options may be built elsewhere.
+ * Other strings in the file (`Capacitor.getPlatform() === 'ios'`) decide
+ * nothing.
+ */
+export function capacitorGatewayPlatformsOf(content: string): ReadonlySet<CapacitorGatewayPlatform> {
+  const code = withoutSourceComments(content);
+  const literal = new Set<CapacitorGatewayPlatform>();
+  let open = /[{,]\s*target\s*[,}]/u.test(code);
+  for (const match of code.matchAll(
+    /\btarget\s*:\s*(['"`])(android|ios)\1(?!\s*\|)|\btarget\s*:/gu,
+  )) {
+    const platform = match[2];
+    if (platform === 'android' || platform === 'ios') {
+      literal.add(platform);
+    } else {
+      open = true;
+    }
+  }
+  return open || literal.size === 0 ? bothPlatforms : literal;
 }
 
 /**
@@ -111,7 +195,7 @@ export function findCapacitorGatewaySources(gameRoot: string): readonly Capacito
         }
         const content = readFileSync(file, 'utf8');
         if (capacitorGatewayCalls(content, 'createCapacitorPlatformGateway')) {
-          found.push({ path: child, content });
+          found.push({ path: child, content, platforms: capacitorGatewayPlatformsOf(content) });
         }
       } catch {
         // A file that cannot be read is no gateway the plan can check.
@@ -123,19 +207,14 @@ export function findCapacitorGatewaySources(gameRoot: string): readonly Capacito
 }
 
 /**
- * The sources that may create the platform's gateway: those that name it as a
- * string (`target: 'android'`), and those that name neither platform, whose
- * target may come from a variable. One that names only the other platform is
- * that platform's.
+ * The sources that may create the platform's gateway: a source whose every
+ * `target` is the other platform's string is that platform's alone.
  */
 export function capacitorGatewaySourcesFor(
   sources: readonly CapacitorGatewaySource[],
   platform: CapacitorGatewayPlatform,
 ): readonly CapacitorGatewaySource[] {
-  const names = (source: CapacitorGatewaySource, candidate: CapacitorGatewayPlatform): boolean =>
-    new RegExp(`['"\`]${candidate}['"\`]`, 'u').test(source.content);
-  const other: CapacitorGatewayPlatform = platform === 'android' ? 'ios' : 'android';
-  return sources.filter((source) => names(source, platform) || !names(source, other));
+  return sources.filter((source) => source.platforms.has(platform));
 }
 
 /** `Android` or `iOS`, as a warning names the platform. */
