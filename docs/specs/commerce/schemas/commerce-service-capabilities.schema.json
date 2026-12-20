@@ -45,6 +45,34 @@
         "additionalProperties": false,
         "description": "The backend's published commerce capabilities (RFC \"Provider capabilities\nendpoint\"): the protocol version it speaks and one row per store its\nevidence registry accepts. The client runtime compares it with its\nprovider's capability block at start."
       },
+      "CommerceServiceIntegrityCapability": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "const": "play-integrity",
+            "description": "The service whose token the backend reads.",
+            "readOnly": true
+          },
+          "mode": {
+            "oneOf": [
+              {
+                "const": "enforce"
+              },
+              {
+                "const": "observe"
+              }
+            ],
+            "description": "`observe`: the backend records the verdict and it never changes a\nverification. `enforce`: a verdict the backend's policy names may refuse\none.",
+            "readOnly": true
+          }
+        },
+        "required": [
+          "provider",
+          "mode"
+        ],
+        "additionalProperties": false,
+        "description": "An integrity token the backend reads with one store's purchase\nverifications (RFC \"Provider capabilities endpoint\")."
+      },
       "CommerceServiceStoreCapabilities": {
         "type": "object",
         "properties": {
@@ -87,6 +115,11 @@
               "subscription"
             ],
             "additionalProperties": false,
+            "readOnly": true
+          },
+          "integrity": {
+            "$ref": "#/components/schemas/CommerceServiceIntegrityCapability",
+            "description": "Present when the backend reads an integrity token sent with this store's\npurchase verifications and accepts its request header from other\norigins. A client without an integrity provider ignores it.",
             "readOnly": true
           }
         },

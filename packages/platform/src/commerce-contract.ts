@@ -353,6 +353,21 @@ export interface ActiveSubscription {
   readonly autoRenew: boolean;
 }
 
+/**
+ * An integrity token the backend reads with one store's purchase
+ * verifications (RFC "Provider capabilities endpoint").
+ */
+export interface CommerceServiceIntegrityCapability {
+  /** The service whose token the backend reads. */
+  readonly provider: 'play-integrity';
+  /**
+   * `observe`: the backend records the verdict and it never changes a
+   * verification. `enforce`: a verdict the backend's policy names may refuse
+   * one.
+   */
+  readonly mode: 'observe' | 'enforce';
+}
+
 /** What the backend accepts for one store (RFC "Provider capabilities endpoint"). */
 export interface CommerceServiceStoreCapabilities {
   readonly store: StoreId;
@@ -365,6 +380,12 @@ export interface CommerceServiceStoreCapabilities {
     readonly durable: boolean;
     readonly subscription: boolean;
   };
+  /**
+   * Present when the backend reads an integrity token sent with this store's
+   * purchase verifications and accepts its request header from other
+   * origins. A client without an integrity provider ignores it.
+   */
+  readonly integrity?: CommerceServiceIntegrityCapability;
 }
 
 /**

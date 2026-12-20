@@ -10,11 +10,17 @@ import type {
   RewardedAdResult,
 } from '@mpgd/platform';
 import type { CommerceServiceCapabilities } from '@mpgd/platform/commerce';
+import type {
+  PlatformIntegrityFailure,
+  PlatformIntegrityProvider,
+  PlatformIntegrityTokenResult,
+} from '@mpgd/platform/integrity';
 
 import {
   resolveClientRewardClaim,
   type ClientRewardEvidenceRegistry,
 } from './client-reward-evidence.js';
+import { resolveCommerceStoreId } from './commerce-evidence-registry.js';
 import {
   createCommerceReconciler,
   toGameServicesPurchaseResult,
@@ -44,6 +50,14 @@ import type {
 import { observeGameServicesOperation } from './operation-progress.js';
 import { withLegacyOrpcErrorCompat } from './orpc-error-compat.js';
 export { withLegacyOrpcErrorCompat } from './orpc-error-compat.js';
+import {
+  createPurchaseIntegrityRequestHash,
+  defaultPurchaseIntegrityWaitMs,
+  encodePurchaseIntegrityHeader,
+  purchaseIntegrityHeader,
+  type PurchaseIntegrityBindingOptions,
+  type PurchaseIntegrityClientOptions,
+} from './purchase-integrity.js';
 import {
   GameServicesHeaderResolutionError,
   GameServicesRuntimeClosedError,
@@ -126,7 +140,10 @@ export interface GameServicesBackendTransportRequest<TBody = unknown> {
   readonly method: 'POST';
   readonly endpoint: GameServicesBackendEndpoint;
   readonly body: TBody;
-  /** Resolved for this request only; custom transports must not forward elsewhere. */
+  /**
+   * Resolved for this request only; custom transports must not forward
+   * elsewhere, nor follow a redirect with `purchaseIntegrityHeader`.
+   */
   readonly headers?: Readonly<Record<string, string>>;
 }
 
@@ -141,6 +158,26 @@ export interface GameServicesBackendTransport {
 
 export interface CreateGameServicesHttpBackendApiInput {
   readonly transport: GameServicesBackendTransport;
+  /**
+   * Sends an integrity token with each purchase verification of a store whose
+   * capabilities row carries `integrity` (see
+   * `@mpgd/game-services/purchase-integrity`), in the
+   * `purchaseIntegrityHeader` request header. Only after
+   * `getCommerceCapabilities` named such a store; nothing changes before.
+   * A token never makes a verification fail and never holds it up longer
+   * than `waitMs` (plus the hash). If the request with the header fails with
+   * a `TypeError` (how a browser reports a refused CORS preflight), it is sent
+   * once more without the header with the same body and idempotency key, so
+   * the backend's verification must be idempotent. If that resend succeeds, no
+   * header is sent until the next capabilities read (one that came in during
+   * the attempt counts); if it fails too, it was a network failure and the
+   * header stays on. The fetch transport refuses redirects of requests that
+   * carry the header, which `fetch` also reports as a `TypeError`: a verify
+   * endpoint that redirects therefore gets no header until the next
+   * capabilities read, so serve it without one. A custom transport must
+   * refuse such redirects itself.
+   */
+  readonly integrity?: PurchaseIntegrityClientOptions;
 }
 
 export interface CreateGameServicesFetchBackendTransportInput {
@@ -163,6 +200,12 @@ export type GameServicesFetch = (
     readonly method: 'POST';
     readonly headers: Record<string, string>;
     readonly body: string;
+    /**
+     * `'error'` on a request that carries an integrity token, so a `fetch`
+     * that honours it never takes the token to another origin through a
+     * redirect. Absent otherwise.
+     */
+    readonly redirect?: 'error';
   },
 ) => Promise<GameServicesFetchResponse>;
 
@@ -643,14 +686,21 @@ export function createGameServicesClient(input: CreateGameServicesClientInput): 
 export function createGameServicesHttpBackendApi(
   input: CreateGameServicesHttpBackendApiInput,
 ): GameServicesBackendApi {
+  const integrity = input.integrity === undefined
+    ? undefined
+    : createPurchaseIntegrityAttachment(input.integrity);
+
   return {
     purchases: {
       async verifyPurchase(body) {
-        return sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
-          input.transport,
-          gameServicesBackendEndpoints.verifyPurchase,
-          body,
-        );
+        if (integrity === undefined) {
+          return sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
+            input.transport,
+            gameServicesBackendEndpoints.verifyPurchase,
+            body,
+          );
+        }
+        return verifyPurchaseWithIntegrity(input.transport, integrity, body);
       },
       async getPurchaseLedgerStatus(body) {
         return sendGameServicesBackendRequest<
@@ -659,11 +709,19 @@ export function createGameServicesHttpBackendApi(
         >(input.transport, gameServicesBackendEndpoints.getPurchaseLedgerStatus, body);
       },
       async getCommerceCapabilities() {
-        return sendGameServicesBackendRequest<Record<string, never>, CommerceServiceCapabilities>(
-          input.transport,
-          gameServicesBackendEndpoints.getCommerceCapabilities,
-          {},
-        );
+        if (integrity === undefined) {
+          return sendGameServicesBackendRequest<Record<string, never>, CommerceServiceCapabilities>(
+            input.transport,
+            gameServicesBackendEndpoints.getCommerceCapabilities,
+            {},
+          );
+        }
+        const capabilities = await sendGameServicesBackendRequest<
+          Record<string, never>,
+          CommerceServiceCapabilities
+        >(input.transport, gameServicesBackendEndpoints.getCommerceCapabilities, {});
+        integrity.read(capabilities);
+        return capabilities;
       },
     },
     adRewards: {
@@ -705,6 +763,9 @@ export function createGameServicesFetchBackendTransport(
           'content-type': 'application/json',
         },
         body: JSON.stringify(request.body),
+        // A redirect could carry the token to another origin; refuse it instead (a TypeError, so the
+        // purchase verification goes once more without the token).
+        ...(carriesPurchaseIntegrity(request.headers) ? { redirect: 'error' as const } : {}),
       });
 
       return {
@@ -797,10 +858,196 @@ function isGameServicesLeaderboardTarget(
     || target === 'reddit';
 }
 
+/** The integrity state of one HTTP backend API (`CreateGameServicesHttpBackendApiInput.integrity`). */
+interface PurchaseIntegrityAttachment {
+  /** Takes the stores whose capabilities row carries a Play Integrity capability. */
+  read(capabilities: unknown): void;
+  /** The header value for this verify request, or `undefined` to send none. Never rejects. */
+  headerFor(body: VerifyPurchaseRequest): Promise<string | undefined>;
+  /** Counts capabilities reads, so a stop can tell whether one came in since. */
+  readGeneration(): number;
+  /** Sends no header until the next capabilities read, unless one came in since `generation`. */
+  stopIfUnchangedSince(generation: number): void;
+}
+
+const purchaseIntegrityTimeout: PlatformIntegrityFailure = Object.freeze({
+  ok: false,
+  provider: 'play-integrity',
+  reason: 'transient',
+  code: 'PLAY_INTEGRITY_TIMEOUT',
+});
+/** The longest delay a timer takes; a longer one fires at once. */
+const maxTimerDelayMs = 2_147_483_647;
+
+function createPurchaseIntegrityAttachment(
+  options: PurchaseIntegrityClientOptions,
+): PurchaseIntegrityAttachment {
+  const waitMs = options.waitMs ?? defaultPurchaseIntegrityWaitMs;
+  if (typeof waitMs !== 'number' || !Number.isFinite(waitMs) || waitMs <= 0
+    || waitMs > maxTimerDelayMs) {
+    throw new RangeError(
+      `integrity.waitMs must be a positive number of milliseconds, at most ${maxTimerDelayMs}.`,
+    );
+  }
+  const { provider } = options;
+  const binding: PurchaseIntegrityBindingOptions = {
+    ...(options.action === undefined ? {} : { action: options.action }),
+    ...(options.requestHashParts === undefined ? {} : { requestHashParts: options.requestHashParts }),
+  };
+  let stores: ReadonlySet<string> = new Set();
+  let prepared = false;
+  let generation = 0;
+
+  return {
+    read(capabilities) {
+      generation += 1;
+      stores = readPurchaseIntegrityStores(capabilities);
+      if (stores.size > 0 && !prepared) {
+        prepared = true;
+        // A warm-up only: `requestToken` prepares on demand, so a failure here changes nothing.
+        void Promise.resolve().then(() => provider.prepare()).catch(() => undefined);
+      }
+    },
+    async headerFor(body) {
+      try {
+        if (stores.size === 0 || !stores.has(resolveCommerceStoreId(body))) {
+          return undefined;
+        }
+        const requestHash = await createPurchaseIntegrityRequestHash(body, binding);
+        if (requestHash === undefined) {
+          return undefined;
+        }
+        return encodePurchaseIntegrityHeader(await requestTokenWithin(provider, requestHash, waitMs));
+      } catch {
+        return undefined;
+      }
+    },
+    readGeneration() {
+      return generation;
+    },
+    stopIfUnchangedSince(since) {
+      // A newer capabilities answer that names the store outranks the refusal it raced.
+      if (generation === since) {
+        stores = new Set();
+      }
+    },
+  };
+}
+
+/** Store ids whose row names a Play Integrity capability; none for a malformed answer. */
+function readPurchaseIntegrityStores(capabilities: unknown): ReadonlySet<string> {
+  const stores = new Set<string>();
+  try {
+    const rows: unknown = isRecord(capabilities) ? capabilities.stores : undefined;
+    if (!Array.isArray(rows)) {
+      return stores;
+    }
+    const list: readonly unknown[] = rows;
+    for (const row of list) {
+      if (isRecord(row) && typeof row.store === 'string' && row.store.length > 0
+        && isRecord(row.integrity) && row.integrity.provider === 'play-integrity') {
+        stores.add(row.store);
+      }
+    }
+    return stores;
+  } catch {
+    // A throwing getter or proxy is a malformed answer.
+    return new Set();
+  }
+}
+
+/** The provider's answer, or a `PLAY_INTEGRITY_TIMEOUT` failure once `waitMs` has passed. */
+function requestTokenWithin(
+  provider: PlatformIntegrityProvider,
+  requestHash: string,
+  waitMs: number,
+): Promise<PlatformIntegrityTokenResult> {
+  return new Promise<PlatformIntegrityTokenResult>((resolve, reject) => {
+    const timer = setTimeout(() => resolve(purchaseIntegrityTimeout), waitMs);
+    Promise.resolve().then(() => provider.requestToken(requestHash)).then(
+      (result) => {
+        clearTimeout(timer);
+        resolve(result);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+async function verifyPurchaseWithIntegrity(
+  transport: GameServicesBackendTransport,
+  integrity: PurchaseIntegrityAttachment,
+  body: VerifyPurchaseRequest,
+): Promise<VerifyPurchaseResponse> {
+  const endpoint = gameServicesBackendEndpoints.verifyPurchase;
+  // Taken before the token wait, so a capabilities read during it or the sends counts as newer.
+  const generation = integrity.readGeneration();
+  const header = await integrity.headerFor(body);
+  if (header === undefined) {
+    return sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
+      transport,
+      endpoint,
+      body,
+    );
+  }
+  // Read before `sendGameServicesBackendRequest` hides the error behind its own.
+  let refused = false;
+  const watched: GameServicesBackendTransport = {
+    async send(request) {
+      try {
+        return await transport.send(request);
+      } catch (error) {
+        refused = error instanceof TypeError;
+        throw error;
+      }
+    },
+  };
+  try {
+    return await sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
+      watched,
+      endpoint,
+      body,
+      { [purchaseIntegrityHeader]: header },
+    );
+  } catch (error) {
+    if (!refused) {
+      throw error;
+    }
+  }
+  // A browser reports a CORS preflight the backend refused (a backend that
+  // stopped allowing the header) as a TypeError, but also a network failure:
+  // send it once as before. Only when that succeeds was the header the cause,
+  // so stop sending it until the capabilities say otherwise (a read that came
+  // in meanwhile already has). If it fails too, the network failed and the
+  // next verification tries the header again.
+  const response = await sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
+    transport,
+    endpoint,
+    body,
+  );
+  integrity.stopIfUnchangedSince(generation);
+  return response;
+}
+
+function carriesPurchaseIntegrity(headers: Readonly<Record<string, string>> | undefined): boolean {
+  if (headers === undefined) {
+    return false;
+  }
+  return Object.keys(headers).some((name) => name.toLowerCase() === purchaseIntegrityHeader);
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 async function sendGameServicesBackendRequest<TRequest, TResponse>(
   transport: GameServicesBackendTransport,
   endpoint: GameServicesBackendEndpoint,
   body: TRequest,
+  headers?: Readonly<Record<string, string>>,
 ): Promise<TResponse> {
   let response: GameServicesBackendTransportResponse;
   try {
@@ -808,6 +1055,7 @@ async function sendGameServicesBackendRequest<TRequest, TResponse>(
       method: 'POST',
       endpoint,
       body,
+      ...(headers === undefined ? {} : { headers }),
     });
   } catch (error) {
     if (error instanceof GameServicesHeaderResolutionError || error instanceof GameServicesRuntimeClosedError) {
