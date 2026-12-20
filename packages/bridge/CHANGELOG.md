@@ -1,5 +1,11 @@
 # @mpgd/bridge
 
+## 0.20.7 — 2026-12-21
+
+### Patch changes
+
+- Updated dependencies: @mpgd/platform@0.41.0
+
 ## 0.20.6 — 2026-12-20
 
 ### Patch changes

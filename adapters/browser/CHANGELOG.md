@@ -1,5 +1,11 @@
 # @mpgd/adapter-browser
 
+## 0.12.15 — 2026-12-21
+
+### Patch changes
+
+- Updated dependencies: @mpgd/platform@0.41.0
+
 ## 0.12.14 — 2026-12-20
 
 ### Patch changes

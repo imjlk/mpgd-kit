@@ -1,5 +1,11 @@
 # @mpgd/i18n
 
+## 0.6.39 — 2026-12-21
+
+### Patch changes
+
+- Updated dependencies: @mpgd/platform@0.41.0
+
 ## 0.6.38 — 2026-12-20
 
 ### Patch changes
