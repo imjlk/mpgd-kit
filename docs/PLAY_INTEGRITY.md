@@ -316,7 +316,13 @@ cause and none is sent until the next capabilities read; if it fails too, it
 was the network, the failure is the caller's, and the header stays on.
 Rolling back to a server that does not allow the header costs each client one
 resend, not a purchase; a verify request is idempotent by its
-`idempotencyKey`.
+`idempotencyKey`. The fetch transport sends a request with the header with
+`redirect: 'error'`, so a redirect cannot take the token to another origin;
+`fetch` reports that refusal as a `TypeError` too, so serve the verify route
+without a redirect (no trailing-slash or host canonicalisation in front of it),
+or each capabilities read buys one refused attempt and a resend before the
+header stops again. A custom `fetch` that ignores `redirect`, or a custom
+transport, gives no such guarantee.
 
 **The server.** Build a verifier source once per isolate, and observe in the
 verify route after the grant:

@@ -563,6 +563,44 @@ function headerOf(call: GameServicesBackendTransportRequest | undefined): string
   assert.equal(Object.hasOwn(inits[2] ?? {}, 'redirect'), false);
 }
 
+// A redirect refused for the token reads as a TypeError as well: the verification
+// goes once more without the token (free to follow it), and the header stops.
+{
+  const urls: string[] = [];
+  const headered: boolean[] = [];
+  const { provider } = fakeProvider(() => issued);
+  const purchases = createGameServicesHttpBackendApi({
+    transport: createGameServicesFetchBackendTransport({
+      baseUrl: 'https://services.example.test',
+      fetch: async (url, init) => {
+        urls.push(url);
+        headered.push(Object.hasOwn(init.headers, purchaseIntegrityHeader));
+        if (init.redirect === 'error') {
+          throw new TypeError('Failed to fetch');
+        }
+        const body = url.endsWith(gameServicesBackendEndpoints.getCommerceCapabilities)
+          ? capabilitiesWith(['google-play'])
+          : granted;
+        return { ok: true, status: 200, text: async () => JSON.stringify(body) };
+      },
+    }),
+    integrity: { provider },
+  }).purchases;
+  await purchases.getCommerceCapabilities?.();
+  assert.deepEqual(await purchases.verifyPurchase(request), granted);
+  assert.deepEqual(await purchases.verifyPurchase(request), granted);
+  assert.deepEqual(headered, [false, true, false, false]);
+  assert.deepEqual(
+    urls.map((url) => url.slice('https://services.example.test'.length)),
+    [
+      gameServicesBackendEndpoints.getCommerceCapabilities,
+      gameServicesBackendEndpoints.verifyPurchase,
+      gameServicesBackendEndpoints.verifyPurchase,
+      gameServicesBackendEndpoints.verifyPurchase,
+    ],
+  );
+}
+
 // A network failure also reaches the client as a TypeError. When the resend
 // without the header fails too, the header was not the cause: the failure is
 // the caller's and the next verification sends the header again.

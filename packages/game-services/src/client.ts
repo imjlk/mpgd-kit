@@ -172,7 +172,10 @@ export interface CreateGameServicesHttpBackendApiInput {
    * header is sent until the next capabilities read (one that came in during
    * the attempt counts); if it fails too, it was a network failure and the
    * header stays on. The fetch transport refuses redirects of requests that
-   * carry the header.
+   * carry the header, which `fetch` also reports as a `TypeError`: a verify
+   * endpoint that redirects therefore gets no header until the next
+   * capabilities read, so serve it without one. A custom transport must
+   * refuse such redirects itself.
    */
   readonly integrity?: PurchaseIntegrityClientOptions;
 }
@@ -198,8 +201,9 @@ export type GameServicesFetch = (
     readonly headers: Record<string, string>;
     readonly body: string;
     /**
-     * `'error'` on a request that carries an integrity token, so a redirect
-     * never takes the token to another origin. Absent otherwise.
+     * `'error'` on a request that carries an integrity token, so a `fetch`
+     * that honours it never takes the token to another origin through a
+     * redirect. Absent otherwise.
      */
     readonly redirect?: 'error';
   },
