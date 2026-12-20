@@ -18,6 +18,7 @@ import {
   capacitorShellProviderSupportFiles,
   planCapacitorShellStarter,
 } from '../src/capacitor-shell-starter.js';
+import { capacitorGatewayPlatformsOf } from '../src/capacitor-gateway-sources.js';
 
 const kitRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const templateRoot = path.join(kitRoot, 'packages/cli/templates/phaser-game');
@@ -287,6 +288,99 @@ try {
     assert.match(
       plan.warnings[1] ?? '',
       /capacitorIos\.ts is missing; register createCapacitorStoreKitServiceProvider/u,
+    );
+  }
+
+  // Without the template's files, a gateway the game keeps elsewhere is checked
+  // there, per platform, and is never rewritten.
+  {
+    const root = createGame();
+    roots.push(root);
+    unlinkSync(path.join(root, androidGateway));
+    unlinkSync(path.join(root, iosGateway));
+    const ownAndroid = 'src/platform/gateways/android.ts';
+    const ownIos = 'src/platform/gateways/ios.ts';
+    mkdirSync(path.join(root, 'src/platform/gateways'), { recursive: true });
+    const wiredAndroid = "import { createCapacitorPlayBillingServiceProvider } from '@mpgd/capacitor-play-billing';\n"
+      + "export const gateway = createCapacitorPlatformGateway({ target: 'android', "
+      + 'providers: [createCapacitorPlayBillingServiceProvider({ products })] });\n';
+    // The factory named in a comment or a string registers nothing.
+    const unwiredIos = '// TODO: createCapacitorStoreKitServiceProvider()\n'
+      + "export const gateway = createCapacitorPlatformGateway({ target: 'ios', "
+      + "note: 'createCapacitorStoreKitServiceProvider()' });\n";
+    writeFileSync(path.join(root, ownAndroid), wiredAndroid);
+    writeFileSync(path.join(root, ownIos), unwiredIos);
+    const plan = planCapacitorShellStarter({
+      ...baseInput(root),
+      providerIds: ['play-billing', 'storekit'],
+    });
+    assert.deepEqual(
+      plan.changedFiles.filter((file) => file.startsWith('src/')),
+      [],
+    );
+    assert.deepEqual(plan.warnings.filter((warning) => /ServiceProvider/u.test(warning)), [
+      'No iOS gateway calls createCapacitorStoreKitServiceProvider (the game creates its gateway in '
+        + `${ownIos}); register createCapacitorStoreKitServiceProvider from @mpgd/capacitor-storekit `
+        + 'there so the shell plugin is used.',
+    ]);
+    assert.equal(readFileSync(path.join(root, ownAndroid), 'utf8'), wiredAndroid);
+    assert.equal(readFileSync(path.join(root, ownIos), 'utf8'), unwiredIos);
+
+    // One gateway for both platforms, whose target is a variable, serves
+    // Android too, though it compares the platform with 'ios'.
+    rmSync(path.join(root, 'src/platform/gateways'), { recursive: true });
+    mkdirSync(path.join(root, 'src/platform/gateways'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'src/platform/gateways/native.ts'),
+      "const platform = Capacitor.getPlatform() === 'ios' ? 'ios' : 'android';\n"
+        + 'export const gateway = createCapacitorPlatformGateway({ target: platform, providers: [\n'
+        + "  platform === 'ios' ? createCapacitorStoreKitServiceProvider({ products })\n"
+        + '    : createCapacitorPlayBillingServiceProvider({ products }),\n'
+        + '] });\n',
+    );
+    const shared = planCapacitorShellStarter({
+      ...baseInput(root),
+      providerIds: ['play-billing', 'storekit'],
+    });
+    assert.deepEqual(
+      shared.warnings.filter((warning) => /ServiceProvider/u.test(warning)),
+      [],
+    );
+  }
+
+  // The platforms a gateway source serves come from the target it passes.
+  {
+    const platformsOf = (content: string): string[] => [...capacitorGatewayPlatformsOf(content)].sort();
+    assert.deepEqual(platformsOf("createCapacitorPlatformGateway({ target: 'android' });"), [
+      'android',
+    ]);
+    assert.deepEqual(platformsOf('createCapacitorPlatformGateway({ target: "ios" as const });'), [
+      'ios',
+    ]);
+    // Other strings decide nothing; a target in a comment is no target.
+    assert.deepEqual(
+      platformsOf(
+        "// target: 'android'\nif (Capacitor.getPlatform() === 'android') {}\n"
+          + "createCapacitorPlatformGateway({ target: 'ios' });",
+      ),
+      ['ios'],
+    );
+    for (const open of [
+      'createCapacitorPlatformGateway({ target: platform });',
+      'createCapacitorPlatformGateway({ target, appVersion });',
+      "createCapacitorPlatformGateway({ target: isIos ? 'ios' : 'android' });",
+      "type Options = { target: 'android' | 'ios' };\ncreateCapacitorPlatformGateway({ target: 'android' });",
+      "createCapacitorPlatformGateway({ target: 'android' });\ncreateCapacitorPlatformGateway({ target: native });",
+      'createCapacitorPlatformGateway(options);',
+    ]) {
+      assert.deepEqual(platformsOf(open), ['android', 'ios'], open);
+    }
+    // Both literal targets in one file: the file serves both.
+    assert.deepEqual(
+      platformsOf(
+        "createCapacitorPlatformGateway({ target: 'android' });\ncreateCapacitorPlatformGateway({ target: 'ios' });",
+      ),
+      ['android', 'ios'],
     );
   }
 

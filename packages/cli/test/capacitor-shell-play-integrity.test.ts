@@ -374,6 +374,48 @@ try {
     );
     assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), reminder);
 
+    // Without the template's file, the plan reads the gateway where the game creates it.
+    const templateGateway = readFileSync(path.join(root, gatewayFile), 'utf8');
+    rmSync(path.join(root, gatewayFile));
+    const ownGateway = 'src/platform/gateways/android.ts';
+    mkdirSync(path.dirname(path.join(root, ownGateway)), { recursive: true });
+    writeFileSync(
+      path.join(root, ownGateway),
+      "export const gateway = createCapacitorPlatformGateway({ target: 'android', "
+        + "integrity: { cloudProjectNumber: '1' } });\n",
+    );
+    assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), []);
+    writeFileSync(
+      path.join(root, ownGateway),
+      "export const gateway = createCapacitorPlatformGateway({ target: 'android' });\n",
+    );
+    assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), [
+      `play-integrity: no Android gateway sets cloudProjectNumber (the game creates its gateway in ${ownGateway}); `
+        + 'pass integrity: { cloudProjectNumber } (the number of the Google Cloud project linked in Play '
+        + 'Console) to createCapacitorPlatformGateway; until then gateway.integrity answers not-configured.',
+    ]);
+    // An iOS gateway, a test, and a call in a comment are no Android gateway.
+    rmSync(path.join(root, ownGateway));
+    const unrelated = {
+      'src/platform/gateways/ios.ts':
+        "createCapacitorPlatformGateway({ target: 'ios', integrity: { cloudProjectNumber } });\n",
+      'src/platform/gateways/android.test.ts':
+        "createCapacitorPlatformGateway({ target: 'android', integrity: { cloudProjectNumber } });\n",
+      'src/platform/gateways/notes.ts':
+        "// createCapacitorPlatformGateway({ target: 'android', integrity: { cloudProjectNumber } });\n",
+    };
+    for (const [file, content] of Object.entries(unrelated)) {
+      writeFileSync(path.join(root, file), content);
+    }
+    assert.deepEqual(integrityWarnings(planCapacitorShellStarter(input(root)).warnings), [
+      `play-integrity: ${gatewayFile} is missing; where the game creates its Android gateway, `
+        + 'pass integrity: { cloudProjectNumber } (the number of the Google Cloud project linked in '
+        + 'Play Console) to createCapacitorPlatformGateway; until then gateway.integrity answers '
+        + 'not-configured.',
+    ]);
+    rmSync(path.join(root, 'src/platform/gateways'), { recursive: true });
+    writeFileSync(path.join(root, gatewayFile), templateGateway);
+
     // Dropping the provider never removes the plugin; the plan says so.
     const dropped = planCapacitorShellStarter(input(root, []));
     assert.deepEqual(dropped.playIntegrityPlugins, []);

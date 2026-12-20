@@ -23,6 +23,14 @@ import { DOMParser, type Document, type Element } from '@xmldom/xmldom';
 import { minVersion, satisfies, valid, validRange } from 'semver';
 
 import {
+  capacitorGatewayCalls,
+  capacitorGatewayLocation,
+  capacitorGatewayPlatformName,
+  capacitorGatewaySourcesFor,
+  findCapacitorGatewaySources,
+  type CapacitorGatewaySource,
+} from './capacitor-gateway-sources.js';
+import {
   capacitorGatewayRegistersNotifications,
   conflictingPushPlugin,
   notificationsCapacitorGatewayModules,
@@ -632,7 +640,10 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
         );
       }
     }
-    if (notifications === undefined) {
+    // What the provider leaves behind always includes its messaging plugin.
+    // Local notifications alone are a setup of the game's own (reminders
+    // without push), which the provider never owned.
+    if (notifications === undefined && existingShellDependencies[notificationsMessagingPlugin] !== undefined) {
       for (const name of notificationsShellPlugins) {
         if (existingShellDependencies[name] !== undefined) {
           warnings.push(
@@ -4139,9 +4150,10 @@ function resolveProviderPlugin(
  * already imports the plugin is left alone; a gateway that is still the
  * unwired template gateway is replaced by the template's wired gateway, with
  * the support modules it imports written when the game has none; every other
- * gateway is game-owned, so the plan only warns. Nothing here can enable a
- * purchase: the wired gateway registers the store provider, and grants still
- * come from the backend ledger through the reconciler.
+ * gateway is game-owned, so the plan only warns. A game without the template's
+ * gateway file is checked where it creates its gateway itself. Nothing here
+ * can enable a purchase: the wired gateway registers the store provider, and
+ * grants still come from the backend ledger through the reconciler.
  */
 function planProviderGatewayWiring(
   gameRoot: string,
@@ -4150,6 +4162,7 @@ function planProviderGatewayWiring(
   warnings: string[],
 ): PlannedFile[] {
   const planned = new Map<string, string>();
+  let gameGateways: readonly CapacitorGatewaySource[] | undefined;
   for (const plugin of plugins) {
     const current = readExisting(safeDestination(gameRoot, plugin.gatewayFile));
     // Wired means the gateway calls the plugin's service-provider factory; a
@@ -4160,7 +4173,17 @@ function planProviderGatewayWiring(
     const register = `register ${plugin.gatewayFactory} from ${plugin.packageName} there so the `
       + 'shell plugin is used';
     if (current === undefined) {
-      warnings.push(`${plugin.gatewayFile} is missing; ${register}.`);
+      gameGateways ??= findCapacitorGatewaySources(gameRoot);
+      const own = capacitorGatewaySourcesFor(gameGateways, plugin.platform);
+      if (own.some((source) => capacitorGatewayCalls(source.content, plugin.gatewayFactory))) {
+        continue;
+      }
+      warnings.push(
+        own.length === 0
+          ? `${plugin.gatewayFile} is missing; ${register}.`
+          : `No ${capacitorGatewayPlatformName(plugin.platform)} gateway calls ${plugin.gatewayFactory} `
+            + `(${capacitorGatewayLocation(own)}); ${register}.`,
+      );
       continue;
     }
     const legacy = plugin.legacyGatewaySources.includes(current.replace(/\r\n/gu, '\n'));
@@ -4611,14 +4634,27 @@ function planNotificationsProvider(input: {
         return existing !== undefined
           && existing.replace(/\r\n/gu, '\n') !== starterFile(overlayRoot, file);
       });
-  for (const gatewayFile of Object.values(notificationsCapacitorGateways)) {
+  let gameGateways: readonly CapacitorGatewaySource[] | undefined;
+  for (const platform of ['android', 'ios'] as const) {
+    const gatewayFile = notificationsCapacitorGateways[platform];
     const current = input.plannedGateways.find((file) => file.path === gatewayFile)?.content
       ?? readExisting(safeDestination(gameRoot, gatewayFile));
     if (current !== undefined && capacitorGatewayRegistersNotifications(current)) {
       continue;
     }
     if (current === undefined) {
-      warnings.push(`${gatewayFile} is missing; ${register}.`);
+      // A game may create its gateway in a file of its own, which stays as it is.
+      gameGateways ??= findCapacitorGatewaySources(gameRoot);
+      const own = capacitorGatewaySourcesFor(gameGateways, platform);
+      if (own.some((source) => capacitorGatewayRegistersNotifications(source.content))) {
+        continue;
+      }
+      warnings.push(
+        own.length === 0
+          ? `${gatewayFile} is missing; ${register}.`
+          : `No ${capacitorGatewayPlatformName(platform)} gateway registers notifications `
+            + `(${capacitorGatewayLocation(own)}); ${register}.`,
+      );
       continue;
     }
     const template = input.templateRoot === undefined
