@@ -11,6 +11,7 @@ import type {
 } from '@mpgd/platform/integrity';
 
 import {
+  createGameServicesFetchBackendTransport,
   createGameServicesHttpBackendApi,
   gameServicesBackendEndpoints,
   GameServicesBackendError,
@@ -502,6 +503,64 @@ function headerOf(call: GameServicesBackendTransportRequest | undefined): string
   await purchases.verifyPurchase(request);
   assert.equal(headerOf(verifies()[3]), JSON.stringify(issued));
   assert.equal(hashes.length, 2);
+}
+
+// A capabilities read that comes in while the refused attempt is out is newer
+// than the refusal: the stop it would cause is dropped and the header goes on.
+{
+  const backend = fakeBackend();
+  const { provider, hashes } = fakeProvider(() => issued);
+  const answer = backend.answer;
+  const purchases = apiWith(backend, { provider });
+  backend.answer = async (call) => {
+    if (headerOf(call) !== undefined) {
+      await purchases.getCommerceCapabilities?.();
+      throw new TypeError('Failed to fetch');
+    }
+    return answer(call);
+  };
+  await purchases.getCommerceCapabilities?.();
+  assert.deepEqual(await purchases.verifyPurchase(request), granted);
+  backend.answer = answer;
+  assert.deepEqual(await purchases.verifyPurchase(request), granted);
+  const verifies = backend.sent.filter(
+    (call) => call.endpoint === gameServicesBackendEndpoints.verifyPurchase,
+  );
+  assert.equal(verifies.length, 3);
+  assert.equal(Object.hasOwn(verifies[1] ?? {}, 'headers'), false);
+  assert.equal(headerOf(verifies[2]), JSON.stringify(issued));
+  assert.equal(hashes.length, 2);
+}
+
+// The fetch transport refuses a redirect of a request that carries the token,
+// whatever the header's case, and leaves every other request as it was.
+{
+  const inits: { readonly redirect?: string }[] = [];
+  const transport = createGameServicesFetchBackendTransport({
+    baseUrl: 'https://services.example.test',
+    fetch: async (_url, init) => {
+      inits.push(init);
+      return { ok: true, status: 200, text: async () => JSON.stringify(granted) };
+    },
+  });
+  for (const headers of [
+    { [purchaseIntegrityHeader]: JSON.stringify(issued) },
+    { 'X-MPGD-Purchase-Integrity': JSON.stringify(issued) },
+    undefined,
+    { authorization: 'Bearer session' },
+  ]) {
+    await transport.send({
+      method: 'POST',
+      endpoint: gameServicesBackendEndpoints.verifyPurchase,
+      body: request,
+      ...(headers === undefined ? {} : { headers }),
+    });
+  }
+  assert.deepEqual(
+    inits.map((init) => init.redirect),
+    ['error', 'error', undefined, undefined],
+  );
+  assert.equal(Object.hasOwn(inits[2] ?? {}, 'redirect'), false);
 }
 
 // A network failure also reaches the client as a TypeError. When the resend

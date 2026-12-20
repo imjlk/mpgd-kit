@@ -1149,7 +1149,8 @@ export interface ObservePurchaseIntegrityInput extends PurchaseIntegrityBindingO
  * purchase was observed when it was granted, and each decode counts against
  * the quota. Hand the promise to `ctx.waitUntil` so the answer does not wait
  * for Google. A game that enforces (`blockOn`) awaits it before granting
- * instead, and refuses when `allowed` is `false`.
+ * instead, and refuses when it resolves `undefined` (the token was never
+ * checked) or `allowed` is `false`.
  *
  * ```ts
  * const verified = await backend.purchases.verifyPurchase(body);

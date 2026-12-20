@@ -140,7 +140,10 @@ export interface GameServicesBackendTransportRequest<TBody = unknown> {
   readonly method: 'POST';
   readonly endpoint: GameServicesBackendEndpoint;
   readonly body: TBody;
-  /** Resolved for this request only; custom transports must not forward elsewhere. */
+  /**
+   * Resolved for this request only; custom transports must not forward
+   * elsewhere, nor follow a redirect with `purchaseIntegrityHeader`.
+   */
   readonly headers?: Readonly<Record<string, string>>;
 }
 
@@ -166,8 +169,10 @@ export interface CreateGameServicesHttpBackendApiInput {
    * a `TypeError` (how a browser reports a refused CORS preflight), it is sent
    * once more without the header with the same body and idempotency key, so
    * the backend's verification must be idempotent. If that resend succeeds, no
-   * header is sent until the next capabilities read; if it fails too, it was a
-   * network failure and the header stays on.
+   * header is sent until the next capabilities read (one that came in during
+   * the attempt counts); if it fails too, it was a network failure and the
+   * header stays on. The fetch transport refuses redirects of requests that
+   * carry the header.
    */
   readonly integrity?: PurchaseIntegrityClientOptions;
 }
@@ -192,6 +197,11 @@ export type GameServicesFetch = (
     readonly method: 'POST';
     readonly headers: Record<string, string>;
     readonly body: string;
+    /**
+     * `'error'` on a request that carries an integrity token, so a redirect
+     * never takes the token to another origin. Absent otherwise.
+     */
+    readonly redirect?: 'error';
   },
 ) => Promise<GameServicesFetchResponse>;
 
@@ -749,6 +759,9 @@ export function createGameServicesFetchBackendTransport(
           'content-type': 'application/json',
         },
         body: JSON.stringify(request.body),
+        // A redirect could carry the token to another origin; refuse it instead (a TypeError, so the
+        // purchase verification goes once more without the token).
+        ...(carriesPurchaseIntegrity(request.headers) ? { redirect: 'error' as const } : {}),
       });
 
       return {
@@ -847,8 +860,10 @@ interface PurchaseIntegrityAttachment {
   read(capabilities: unknown): void;
   /** The header value for this verify request, or `undefined` to send none. Never rejects. */
   headerFor(body: VerifyPurchaseRequest): Promise<string | undefined>;
-  /** Sends no header until the next capabilities read. */
-  stop(): void;
+  /** Counts capabilities reads, so a stop can tell whether one came in since. */
+  readGeneration(): number;
+  /** Sends no header until the next capabilities read, unless one came in since `generation`. */
+  stopIfUnchangedSince(generation: number): void;
 }
 
 const purchaseIntegrityTimeout: PlatformIntegrityFailure = Object.freeze({
@@ -877,9 +892,11 @@ function createPurchaseIntegrityAttachment(
   };
   let stores: ReadonlySet<string> = new Set();
   let prepared = false;
+  let generation = 0;
 
   return {
     read(capabilities) {
+      generation += 1;
       stores = readPurchaseIntegrityStores(capabilities);
       if (stores.size > 0 && !prepared) {
         prepared = true;
@@ -901,8 +918,14 @@ function createPurchaseIntegrityAttachment(
         return undefined;
       }
     },
-    stop() {
-      stores = new Set();
+    readGeneration() {
+      return generation;
+    },
+    stopIfUnchangedSince(since) {
+      // A newer capabilities answer that names the store outranks the refusal it raced.
+      if (generation === since) {
+        stores = new Set();
+      }
     },
   };
 }
@@ -956,6 +979,8 @@ async function verifyPurchaseWithIntegrity(
   body: VerifyPurchaseRequest,
 ): Promise<VerifyPurchaseResponse> {
   const endpoint = gameServicesBackendEndpoints.verifyPurchase;
+  // Taken before the token wait, so a capabilities read during it or the sends counts as newer.
+  const generation = integrity.readGeneration();
   const header = await integrity.headerFor(body);
   if (header === undefined) {
     return sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
@@ -991,15 +1016,23 @@ async function verifyPurchaseWithIntegrity(
   // A browser reports a CORS preflight the backend refused (a backend that
   // stopped allowing the header) as a TypeError, but also a network failure:
   // send it once as before. Only when that succeeds was the header the cause,
-  // so stop sending it until the capabilities say otherwise. If it fails too,
-  // the network failed and the next verification tries the header again.
+  // so stop sending it until the capabilities say otherwise (a read that came
+  // in meanwhile already has). If it fails too, the network failed and the
+  // next verification tries the header again.
   const response = await sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
     transport,
     endpoint,
     body,
   );
-  integrity.stop();
+  integrity.stopIfUnchangedSince(generation);
   return response;
+}
+
+function carriesPurchaseIntegrity(headers: Readonly<Record<string, string>> | undefined): boolean {
+  if (headers === undefined) {
+    return false;
+  }
+  return Object.keys(headers).some((name) => name.toLowerCase() === purchaseIntegrityHeader);
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

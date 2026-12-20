@@ -358,8 +358,9 @@ another player than the session's, or lacks a bound field, is not decoded; one
 without the header is `TOKEN_MISSING`. Observe only a purchase this request
 granted: a retry or an `alreadyProcessed` answer was observed with its grant,
 and each decode counts against the quota. To enforce, give the source a
-`blockOn`, await the observation before the grant, refuse when `allowed` is
-`false`, and publish `mode: 'enforce'`.
+`blockOn`, await the observation before the grant, refuse when it resolves
+`undefined` (the token was never checked) or `allowed` is `false`, and publish
+`mode: 'enforce'`.
 
 **The binding.** By default a token is bound to `['mpgd-purchase-verify-v1',
 store, playerId, productId, platformTransactionId, idempotencyKey]` of the
