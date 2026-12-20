@@ -504,6 +504,34 @@ function headerOf(call: GameServicesBackendTransportRequest | undefined): string
   assert.equal(hashes.length, 2);
 }
 
+// A network failure also reaches the client as a TypeError. When the resend
+// without the header fails too, the header was not the cause: the failure is
+// the caller's and the next verification sends the header again.
+{
+  const backend = fakeBackend();
+  const { provider, hashes } = fakeProvider(() => issued);
+  const answer = backend.answer;
+  const purchases = apiWith(backend, { provider });
+  await purchases.getCommerceCapabilities?.();
+  backend.answer = async (call) => {
+    if (call.endpoint === gameServicesBackendEndpoints.verifyPurchase) {
+      throw new TypeError('Failed to fetch');
+    }
+    return answer(call);
+  };
+  await assert.rejects(purchases.verifyPurchase(request), GameServicesBackendTransportError);
+  const verifies = () => backend.sent.filter(
+    (call) => call.endpoint === gameServicesBackendEndpoints.verifyPurchase,
+  );
+  assert.equal(verifies().length, 2);
+  assert.equal(headerOf(verifies()[0]), JSON.stringify(issued));
+  assert.equal(Object.hasOwn(verifies()[1] ?? {}, 'headers'), false);
+  backend.answer = answer;
+  assert.deepEqual(await purchases.verifyPurchase(request), granted);
+  assert.equal(headerOf(verifies()[2]), JSON.stringify(issued));
+  assert.equal(hashes.length, 2);
+}
+
 // Any other failure is the caller's, unchanged, and nothing is sent again.
 {
   const backend = fakeBackend();

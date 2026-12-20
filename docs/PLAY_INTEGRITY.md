@@ -298,8 +298,9 @@ const capabilities = withCommerceStoreIntegrity(registry.getCapabilities(), 'goo
 The row then promises that the backend reads the header with that store's
 purchase verifications and allows it from other origins; `mode: 'enforce'`
 says a verdict may refuse one. Clients built before the field, and clients
-without the option, ignore it, and the reconciler's capability check does not
-read it. It is a helper over the published value rather than a backend option
+without the option, ignore it as long as they read the answer without strict
+validation (an older `assertCommerceServiceCapabilities` rejects the unknown
+key), and the reconciler's capability check does not read it. It is a helper over the published value rather than a backend option
 because the promise is about the Worker's HTTP layer (its CORS headers and
 the observing route), which the evidence registry does not know.
 
@@ -310,7 +311,9 @@ only then publish the capability.
 
 **Rolling back.** When the request with the header fails with a `TypeError`
 (how `fetch` reports a refused preflight, or no network), the client sends it
-once more without the header and sends none until the next capabilities read.
+once more without the header. If that resend succeeds, the header was the
+cause and none is sent until the next capabilities read; if it fails too, it
+was the network, the failure is the caller's, and the header stays on.
 Rolling back to a server that does not allow the header costs each client one
 resend, not a purchase; a verify request is idempotent by its
 `idempotencyKey`.
@@ -368,6 +371,8 @@ passes the same `action` and `requestHashParts` to the client option and to
 `observePurchaseIntegrity`:
 
 ```ts
+import type { VerifyPurchaseRequest } from '@mpgd/game-services';
+
 const binding = {
   action: 'example-purchase-v1',
   requestHashParts: (request: VerifyPurchaseRequest) => {
@@ -650,7 +655,10 @@ linked Cloud project. `mpgd` does not verify it for a game either.
   requestHashParts? })`.
 - `createPlayIntegrityVerifierSource({ expectedProjectId, packageName, fetch?,
   maxKeyLength?, …verifier options })` with `get(serviceAccountJson)`;
-  `defaultPlayIntegrityServiceAccountMaxLength`.
+  `defaultPlayIntegrityServiceAccountMaxLength`. It keeps one verifier for the
+  last secret it saw, so use one source per secret (for example per
+  environment); alternating secrets rebuild the verifier and its access-token
+  cache on every call.
 
 `@mpgd/game-services/purchase-integrity` (client and server; also from
 `@mpgd/game-services`):

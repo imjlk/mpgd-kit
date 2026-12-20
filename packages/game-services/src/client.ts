@@ -164,8 +164,10 @@ export interface CreateGameServicesHttpBackendApiInput {
    * A token never makes a verification fail and never holds it up longer
    * than `waitMs` (plus the hash). If the request with the header fails with
    * a `TypeError` (how a browser reports a refused CORS preflight), it is sent
-   * once more without the header, and no header is sent until the next
-   * capabilities read.
+   * once more without the header with the same body and idempotency key, so
+   * the backend's verification must be idempotent. If that resend succeeds, no
+   * header is sent until the next capabilities read; if it fails too, it was a
+   * network failure and the header stays on.
    */
   readonly integrity?: PurchaseIntegrityClientOptions;
 }
@@ -987,14 +989,17 @@ async function verifyPurchaseWithIntegrity(
     }
   }
   // A browser reports a CORS preflight the backend refused (a backend that
-  // stopped allowing the header) as a TypeError: send it as before, and stop
-  // sending the header until the capabilities say otherwise.
-  integrity.stop();
-  return sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
+  // stopped allowing the header) as a TypeError, but also a network failure:
+  // send it once as before. Only when that succeeds was the header the cause,
+  // so stop sending it until the capabilities say otherwise. If it fails too,
+  // the network failed and the next verification tries the header again.
+  const response = await sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
     transport,
     endpoint,
     body,
   );
+  integrity.stop();
+  return response;
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
