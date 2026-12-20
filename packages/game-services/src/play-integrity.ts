@@ -1,11 +1,20 @@
+import type { PlatformEvidenceEnvelope } from '@mpgd/platform';
 import type { PlatformIntegrityTokenResult } from '@mpgd/platform/integrity';
 
 import {
   GoogleAccessTokenError,
+  parseGoogleServiceAccount,
   type CreateGoogleAccessTokenSourceInput,
   type GoogleAccessTokenSource,
 } from './google-access-token.js';
 import { createAccessTokenSource, errorOptionsOf, retryAfterOf } from './google-oauth.js';
+import {
+  createPurchaseIntegrityRequestHash,
+  defaultPurchaseIntegrityAction,
+  readPurchaseIntegrityHeader,
+  type PurchaseIntegrityBindingOptions,
+} from './purchase-integrity.js';
+import type { VerifyPurchaseRequest } from './types.js';
 
 /**
  * Server-side Google Play Integrity verification
@@ -1115,6 +1124,233 @@ export function createMemoryPlayIntegrityReplayStore(
       return true;
     },
   };
+}
+
+export interface ObservePurchaseIntegrityInput extends PurchaseIntegrityBindingOptions {
+  /** The player the request authenticated; a verify request that names another is not observed. */
+  readonly playerId: string;
+  /** The verify request body, as the server received it. */
+  readonly request: unknown;
+  /** The request's `purchaseIntegrityHeader` value: `request.headers.get(purchaseIntegrityHeader)`. */
+  readonly header: string | null | undefined;
+}
+
+/**
+ * Verifies the integrity token a client sent with a purchase verification
+ * (`@mpgd/game-services/purchase-integrity`) against the request as the
+ * client bound it: pass the client's `action` and `requestHashParts` when it
+ * names its own. A request without the header verifies as `TOKEN_MISSING`.
+ * Resolves `undefined` without decoding when the request names another
+ * player than `playerId` or lacks a bound field, and when anything fails.
+ * Never rejects.
+ *
+ * Observing changes nothing. Call it only for a purchase this request
+ * granted, never for a retry or an answer with `alreadyProcessed`: that
+ * purchase was observed when it was granted, and each decode counts against
+ * the quota. Hand the promise to `ctx.waitUntil` so the answer does not wait
+ * for Google. A game that enforces (`blockOn`) awaits it before granting
+ * instead, and refuses when `allowed` is `false`.
+ *
+ * ```ts
+ * const verified = await backend.purchases.verifyPurchase(body);
+ * const verifier = verified.verified && !verified.alreadyProcessed
+ *   ? integrity.get(env.PLAY_INTEGRITY_SERVICE_ACCOUNT)
+ *   : undefined;
+ * if (verifier !== undefined) {
+ *   ctx.waitUntil(observePurchaseIntegrity(verifier, {
+ *     playerId: session.playerId,
+ *     request: body,
+ *     header: request.headers.get(purchaseIntegrityHeader),
+ *   }));
+ * }
+ * ```
+ */
+export async function observePurchaseIntegrity(
+  verifier: PlayIntegrityVerifier,
+  input: ObservePurchaseIntegrityInput,
+): Promise<PlayIntegrityVerification | undefined> {
+  try {
+    const request = readVerifyPurchaseRequest(input.request);
+    if (request === undefined || typeof input.playerId !== 'string' || input.playerId.length === 0
+      || request.playerId !== input.playerId) {
+      return undefined;
+    }
+    const action = input.action ?? defaultPurchaseIntegrityAction;
+    const requestHash = await createPurchaseIntegrityRequestHash(request, {
+      action,
+      ...(input.requestHashParts === undefined ? {} : { requestHashParts: input.requestHashParts }),
+    });
+    if (requestHash === undefined) {
+      return undefined;
+    }
+    return await verifier.verify({
+      result: readPurchaseIntegrityHeader(input.header),
+      requestHash,
+      action,
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+/** The longest service account key `createPlayIntegrityVerifierSource` reads by default, in characters. */
+export const defaultPlayIntegrityServiceAccountMaxLength = 16_384;
+
+export interface CreatePlayIntegrityVerifierSourceInput extends Omit<
+  CreatePlayIntegrityVerifierInput,
+  'client'
+> {
+  /**
+   * The `project_id` the key must name: the Google Cloud project linked to the
+   * app in Play Console. A key of another project gets no verifier.
+   */
+  readonly expectedProjectId: string;
+  /** For the token and decode calls, read at each call; the global `fetch` by default. */
+  readonly fetch?: typeof fetch;
+  /** The longest key read, in characters; `defaultPlayIntegrityServiceAccountMaxLength` by default. */
+  readonly maxKeyLength?: number;
+}
+
+export interface PlayIntegrityVerifierSource {
+  /**
+   * The verifier for a service account key in JSON (a Worker secret), or
+   * `undefined` when there is none to use: no key, an empty one, one longer
+   * than `maxKeyLength`, text that is not JSON or not a service account key,
+   * a key of another project than `expectedProjectId`, or options the
+   * verifier refuses (a package name, a finding in `blockOn`). The answer for
+   * the last key is kept, `undefined` included, so each request may pass the
+   * secret again. Never throws, and reports nothing of the key.
+   */
+  get(serviceAccountJson: string | undefined): PlayIntegrityVerifier | undefined;
+}
+
+/**
+ * Verifiers from a service account key kept as a secret: the access token
+ * source, the decode client, and `createPlayIntegrityVerifier` with these
+ * options, for a key of the expected project. Create one per isolate; the key
+ * and the access token stay in its memory.
+ *
+ * ```ts
+ * const integrity = createPlayIntegrityVerifierSource({
+ *   expectedProjectId: 'example-project',
+ *   packageName: 'com.example.game',
+ *   onVerification: (event) => console.info(JSON.stringify({ type: 'play-integrity', ...event })),
+ * });
+ * ```
+ */
+export function createPlayIntegrityVerifierSource(
+  input: CreatePlayIntegrityVerifierSourceInput,
+): PlayIntegrityVerifierSource {
+  const maxKeyLength = input.maxKeyLength ?? defaultPlayIntegrityServiceAccountMaxLength;
+  // Read at each call, so the fetch in place when a request runs is the one used.
+  const requestFetch = (resource: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const fetcher = input.fetch ?? globalThis.fetch;
+    return fetcher(resource, init);
+  };
+  let last: { readonly key: string; readonly verifier: PlayIntegrityVerifier | undefined } | undefined;
+
+  function verifierFor(key: string): PlayIntegrityVerifier | undefined {
+    if (!Number.isSafeInteger(maxKeyLength) || maxKeyLength <= 0 || key.length > maxKeyLength) {
+      return undefined;
+    }
+    try {
+      const parsed: unknown = JSON.parse(key);
+      if (!isRecord(parsed) || typeof input.expectedProjectId !== 'string'
+        || input.expectedProjectId.length === 0 || parsed.project_id !== input.expectedProjectId) {
+        return undefined;
+      }
+      const tokens = createPlayIntegrityAccessTokenSource({
+        serviceAccount: parseGoogleServiceAccount(parsed),
+        fetch: requestFetch,
+        ...(input.now === undefined ? {} : { now: input.now }),
+        ...(input.subtle === undefined ? {} : { subtle: input.subtle }),
+      });
+      return createPlayIntegrityVerifier({
+        ...input,
+        client: createPlayIntegrityClient({
+          getAccessToken: tokens.get,
+          invalidateAccessToken: tokens.invalidate,
+          fetch: requestFetch,
+        }),
+      });
+    } catch {
+      // Not passed on: an error about the key could quote it.
+      return undefined;
+    }
+  }
+
+  return {
+    get(serviceAccountJson) {
+      if (typeof serviceAccountJson !== 'string' || serviceAccountJson.length === 0) {
+        return undefined;
+      }
+      if (last?.key !== serviceAccountJson) {
+        last = { key: serviceAccountJson, verifier: verifierFor(serviceAccountJson) };
+      }
+      return last.verifier;
+    },
+  };
+}
+
+/**
+ * The verify request a server received, as a typed copy, or `undefined` when
+ * a field has the wrong type. Lengths and formats are the backend's to check.
+ */
+function readVerifyPurchaseRequest(value: unknown): VerifyPurchaseRequest | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const {
+    target,
+    store,
+    deploymentTarget,
+    playerId,
+    productId,
+    platformTransactionId,
+    idempotencyKey,
+    purchasedAt,
+    evidence,
+    intent,
+  } = value;
+  if (typeof target !== 'string' || typeof playerId !== 'string' || typeof productId !== 'string'
+    || typeof platformTransactionId !== 'string' || typeof idempotencyKey !== 'string'
+    || typeof purchasedAt !== 'string'
+    || (store !== undefined && typeof store !== 'string')
+    || (deploymentTarget !== undefined && typeof deploymentTarget !== 'string')
+    || (intent !== undefined && intent !== 'purchase' && intent !== 'restore')) {
+    return undefined;
+  }
+  const envelope = evidence === undefined ? undefined : readEvidenceEnvelope(evidence);
+  if (evidence !== undefined && envelope === undefined) {
+    return undefined;
+  }
+  return {
+    target,
+    playerId,
+    productId,
+    platformTransactionId,
+    idempotencyKey,
+    purchasedAt,
+    ...(store === undefined ? {} : { store }),
+    ...(deploymentTarget === undefined ? {} : { deploymentTarget }),
+    ...(envelope === undefined ? {} : { evidence: envelope }),
+    ...(intent === undefined ? {} : { intent }),
+  };
+}
+
+function readEvidenceEnvelope(value: unknown): PlatformEvidenceEnvelope | undefined {
+  if (!isRecord(value) || typeof value.schema !== 'string' || !isRecord(value.payload)) {
+    return undefined;
+  }
+  const entries: Array<readonly [string, string | number | boolean]> = [];
+  for (const [key, item] of Object.entries(value.payload)) {
+    if (typeof item !== 'string' && typeof item !== 'number' && typeof item !== 'boolean') {
+      return undefined;
+    }
+    entries.push([key, item]);
+  }
+  // Own properties for every key, `__proto__` included.
+  return { schema: value.schema, payload: Object.fromEntries(entries) };
 }
 
 /** The longest delay a timer takes; a longer one fires at once. */

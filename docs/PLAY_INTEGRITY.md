@@ -14,6 +14,7 @@ The kit adds the pieces, all optional:
 | `@mpgd/capacitor-play-integrity` | The game-owned Capacitor shell, Android only | Wraps the Standard API of `com.google.android.play:integrity` 1.7.0: warm up a token provider, request a token |
 | `gateway.integrity` (`@mpgd/platform/integrity`) | The game | Asks for a token bound to one request; never throws, never decides |
 | `@mpgd/game-services/play-integrity` | The game's Cloudflare Worker | Has Google decode the token, checks it against the request, reports findings |
+| `@mpgd/game-services/purchase-integrity` | The game and its Worker | Binds a token to each purchase verification and carries it in a header ([Purchases](#purchases)) |
 | `mpgd target init capacitor --providers play-integrity` | The CLI | Installs the plugin into the shell |
 
 **It starts observe-only.** The server reports what it found and refuses
@@ -254,6 +255,133 @@ to live is the acceptance window plus a minute. A store that fails, or does not
 answer within `timeoutMs`, is reported as `REPLAY_CHECK_UNAVAILABLE`.
 `createMemoryPlayIntegrityReplayStore()` is for tests and local runs only.
 
+## Purchases
+
+Purchase verification has this wiring built in, so a game writes no transport
+wrapper, header, or binding of its own. The backend says it reads a token for
+a store, the client then sends one with each verify request of that store, and
+the server observes it after the grant. A backend that says nothing, and a
+client without the option, work exactly as before.
+
+**The client.** Give the HTTP backend API the gateway's provider:
+
+```ts
+import { createGameServicesHttpBackendApi } from '@mpgd/game-services';
+
+const backend = createGameServicesHttpBackendApi({
+  transport,
+  ...(gateway.integrity === undefined ? {} : { integrity: { provider: gateway.integrity } }),
+});
+```
+
+Once `getCommerceCapabilities()` names a store whose row carries `integrity`
+(the commerce reconciler reads it at start), the API calls `prepare()` once.
+For each `verifyPurchase` of that store it asks for a token bound to the
+request and sends what comes back, a failure too, as JSON in the
+`x-mpgd-purchase-integrity` header (`purchaseIntegrityHeader`). It waits at
+most `waitMs` (1.5 seconds by default), then sends a `PLAY_INTEGRITY_TIMEOUT`
+failure instead. A request it cannot bind, a result over 8 KiB, or any error
+sends no header. A token never makes a verification fail.
+
+**The capability.** The backend adds `integrity` to the store's row of its
+commerce capabilities, where it answers `getCommerceCapabilities`:
+
+```ts
+import { withCommerceStoreIntegrity } from '@mpgd/game-services/purchase-integrity';
+
+const capabilities = withCommerceStoreIntegrity(registry.getCapabilities(), 'google-play', {
+  provider: 'play-integrity',
+  mode: 'observe',
+});
+```
+
+The row then promises that the backend reads the header with that store's
+purchase verifications and allows it from other origins; `mode: 'enforce'`
+says a verdict may refuse one. Clients built before the field, and clients
+without the option, ignore it, and the reconciler's capability check does not
+read it. It is a helper over the published value rather than a backend option
+because the promise is about the Worker's HTTP layer (its CORS headers and
+the observing route), which the evidence registry does not know.
+
+**CORS first.** The game's WebView is another origin than the Worker, so a
+request with a custom header needs a preflight that allows it. Add
+`purchaseIntegrityHeader` to `Access-Control-Allow-Headers`, deploy that, and
+only then publish the capability.
+
+**Rolling back.** When the request with the header fails with a `TypeError`
+(how `fetch` reports a refused preflight, or no network), the client sends it
+once more without the header and sends none until the next capabilities read.
+Rolling back to a server that does not allow the header costs each client one
+resend, not a purchase; a verify request is idempotent by its
+`idempotencyKey`.
+
+**The server.** Build a verifier source once per isolate, and observe in the
+verify route after the grant:
+
+```ts
+import {
+  createPlayIntegrityVerifierSource,
+  observePurchaseIntegrity,
+} from '@mpgd/game-services/play-integrity';
+import { purchaseIntegrityHeader } from '@mpgd/game-services/purchase-integrity';
+
+const integrity = createPlayIntegrityVerifierSource({
+  expectedProjectId: 'example-project',
+  packageName: 'com.example.game',
+  onVerification: (event) => console.info(JSON.stringify({ type: 'play-integrity', ...event })),
+});
+
+// In the verify route, after the session was checked:
+const verified = await backend.purchases.verifyPurchase(body);
+const verifier = verified.verified && !verified.alreadyProcessed
+  ? integrity.get(env.PLAY_INTEGRITY_SERVICE_ACCOUNT)
+  : undefined;
+if (verifier !== undefined) {
+  ctx.waitUntil(observePurchaseIntegrity(verifier, {
+    playerId: session.playerId,
+    request: body,
+    header: request.headers.get(purchaseIntegrityHeader),
+  }));
+}
+return Response.json(verified);
+```
+
+`get` takes the secret on every request and parses it only when it changes.
+A missing key, one over 16 KiB, one that is not a service-account key, one
+whose `project_id` is not `expectedProjectId`, or options the verifier refuses
+give no verifier; `get` never throws, so a bad secret stops observation, not
+purchases. `observePurchaseIntegrity` never rejects. A request that names
+another player than the session's, or lacks a bound field, is not decoded; one
+without the header is `TOKEN_MISSING`. Observe only a purchase this request
+granted: a retry or an `alreadyProcessed` answer was observed with its grant,
+and each decode counts against the quota. To enforce, give the source a
+`blockOn`, await the observation before the grant, refuse when `allowed` is
+`false`, and publish `mode: 'enforce'`.
+
+**The binding.** By default a token is bound to `['mpgd-purchase-verify-v1',
+store, playerId, productId, platformTransactionId, idempotencyKey]` of the
+verify request, the store being `store` or, for a v1 request, the one its
+`target` names. Both ends compute it from the same body, so there is no nonce
+round trip, and a copied token fits only the verification it was made for,
+which the ledger grants once. A game that already shipped its own binding
+passes the same `action` and `requestHashParts` to the client option and to
+`observePurchaseIntegrity`:
+
+```ts
+const binding = {
+  action: 'example-purchase-v1',
+  requestHashParts: (request: VerifyPurchaseRequest) => {
+    const token = request.evidence?.payload.purchaseToken;
+    return typeof token === 'string' && token.length > 0
+      ? [request.playerId, request.productId, token]
+      : undefined;
+  },
+};
+```
+
+A token bound one way reads as `REQUEST_HASH_MISMATCH` when checked the other
+way, so keep a deployed binding while installed clients still use it.
+
 ## Observe first, then enforce
 
 Every verification answers with:
@@ -411,6 +539,9 @@ would refuse them all.
   unlicensed account, a hash mismatch, a stale token, an API error, and a
   used-up quota.
 - `readPlayIntegrityVerdict(payload)` normalizes a payload without any network.
+- The purchase path runs on a fake provider and transport:
+  `purchase-integrity.test.ts` covers the header, the binding, the timeout, and
+  the resend, and `play-integrity-purchase.test.ts` the server side.
 
 ### On a device
 
@@ -515,6 +646,27 @@ linked Cloud project. `mpgd` does not verify it for a game either.
   `PlayIntegrityFinding`, `playIntegrityFindings`,
   `playIntegrityRequestBindingFindings`, `PlayIntegrityReplayStore`,
   `createMemoryPlayIntegrityReplayStore()`.
+- `observePurchaseIntegrity(verifier, { playerId, request, header, action?,
+  requestHashParts? })`.
+- `createPlayIntegrityVerifierSource({ expectedProjectId, packageName, fetch?,
+  maxKeyLength?, …verifier options })` with `get(serviceAccountJson)`;
+  `defaultPlayIntegrityServiceAccountMaxLength`.
+
+`@mpgd/game-services/purchase-integrity` (client and server; also from
+`@mpgd/game-services`):
+
+- `purchaseIntegrityHeader`, `purchaseIntegrityHeaderMaxLength`,
+  `defaultPurchaseIntegrityAction`, `defaultPurchaseIntegrityWaitMs`.
+- `PurchaseIntegrityRequestHashParts`,
+  `defaultPurchaseIntegrityRequestHashParts`,
+  `createPurchaseIntegrityRequestHash(request, { action?, requestHashParts? })`.
+- `encodePurchaseIntegrityHeader(result)`, `readPurchaseIntegrityHeader(value)`.
+- `withCommerceStoreIntegrity(capabilities, store, { provider, mode })`.
+- `PurchaseIntegrityClientOptions`: `createGameServicesHttpBackendApi`'s
+  `integrity` option, `{ provider, waitMs?, action?, requestHashParts? }`.
+
+`@mpgd/platform/commerce`: `CommerceServiceIntegrityCapability`, the optional
+`integrity` of a `CommerceServiceStoreCapabilities` row.
 
 `@mpgd/capacitor-play-integrity` (the shell plugin; a game does not import it):
 `CapacitorPlayIntegrity.prepare({ cloudProjectNumber, refresh? })`,
@@ -527,3 +679,10 @@ linked Cloud project. `mpgd` does not verify it for a game either.
 The port is not tied to Play. `provider` names the service that issued a
 token, so another one (App Attest on iOS, for instance) can sit behind the same
 `gateway.integrity` calls with its own server verifier. None exists yet.
+
+The reference Worker (`apps/game-services-worker`) does not read the purchase
+header yet. Wiring it means allowing the header in its CORS, observing after a
+granted purchase with a key from a secret, and only then publishing the
+capability. `createGameServicesRuntime` and the oRPC transport do not pass an
+`integrity` option yet either; until they do, the client side needs a backend
+built with `createGameServicesHttpBackendApi`.

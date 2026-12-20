@@ -500,7 +500,9 @@ one row per store with its schemas, finish owner, and purchase kinds. The
 commerce reconciler compares it with its provider at start and sets the
 provider's availability to `configuration-required` (and refuses
 `requestPurchase` with `CONFIGURATION_REQUIRED`) for a store the backend does
-not accept or a finish owner that disagrees.
+not accept or a finish owner that disagrees. A row may also carry `integrity`
+when the server reads a Play Integrity token with that store's verify requests
+(`withCommerceStoreIntegrity`; see [Play Integrity](PLAY_INTEGRITY.md#purchases)).
 
 ### Revocation entries
 

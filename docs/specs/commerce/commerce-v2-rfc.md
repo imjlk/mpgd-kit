@@ -659,6 +659,7 @@ interface CommerceServiceCapabilities {
     readonly schemas: readonly string[];
     readonly finish: 'client' | 'server' | 'host' | 'none';
     readonly purchase: { readonly consumable: boolean; readonly durable: boolean; readonly subscription: boolean };
+    readonly integrity?: { readonly provider: 'play-integrity'; readonly mode: 'observe' | 'enforce' };
   }[];
 }
 ```
@@ -667,6 +668,13 @@ The client runtime compares this with its provider's capabilities at start.
 A store the backend does not accept, or a finish owner that disagrees, sets
 the provider's availability to `configuration-required` before any purchase
 UI opens.
+
+`integrity`, when present, says the backend reads an integrity token sent
+with that store's verify requests (the `x-mpgd-purchase-integrity` header) and
+allows the header from other origins; `mode` says whether a verdict may refuse
+a verification (`enforce`) or never does (`observe`). It is optional and
+additive: the comparison above does not read it, and a client without an
+integrity provider ignores it. See [Play Integrity](../../PLAY_INTEGRITY.md#purchases).
 
 ### Revocation and expiry entries {#ledger-entries}
 

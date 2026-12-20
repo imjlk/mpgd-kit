@@ -88,6 +88,32 @@ describe('commerce contract tags', () => {
       .toThrow();
   });
 
+  it('accept a store row that names the integrity token it reads, and only a known one', () => {
+    const row = {
+      store: 'google-play',
+      schemas: ['google-play.product-purchase.v2'],
+      finish: 'server',
+      purchase: { consumable: true, durable: true, subscription: false },
+      integrity: { provider: 'play-integrity', mode: 'observe' },
+    } as const;
+    const service = { commerceProtocolVersion: '2.0.0-draft.1', stores: [row] } as const;
+    expect(assertCommerceServiceCapabilities(service)).toEqual(service);
+    expect(assertCommerceServiceCapabilities({
+      ...service,
+      stores: [{ ...row, integrity: { provider: 'play-integrity', mode: 'enforce' } }],
+    })).toBeDefined();
+    for (const integrity of [
+      { provider: 'app-attest', mode: 'observe' },
+      { provider: 'play-integrity', mode: 'later' },
+      { provider: 'play-integrity' },
+      { provider: 'play-integrity', mode: 'observe', extra: 1 },
+      true,
+    ]) {
+      expect(() => assertCommerceServiceCapabilities({ ...service, stores: [{ ...row, integrity }] }))
+        .toThrow();
+    }
+  });
+
   it('keep the published purchase validator strict', () => {
     const purchase = {
       store: 'google-play',

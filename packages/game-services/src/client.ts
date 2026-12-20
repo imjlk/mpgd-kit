@@ -10,11 +10,17 @@ import type {
   RewardedAdResult,
 } from '@mpgd/platform';
 import type { CommerceServiceCapabilities } from '@mpgd/platform/commerce';
+import type {
+  PlatformIntegrityFailure,
+  PlatformIntegrityProvider,
+  PlatformIntegrityTokenResult,
+} from '@mpgd/platform/integrity';
 
 import {
   resolveClientRewardClaim,
   type ClientRewardEvidenceRegistry,
 } from './client-reward-evidence.js';
+import { resolveCommerceStoreId } from './commerce-evidence-registry.js';
 import {
   createCommerceReconciler,
   toGameServicesPurchaseResult,
@@ -44,6 +50,14 @@ import type {
 import { observeGameServicesOperation } from './operation-progress.js';
 import { withLegacyOrpcErrorCompat } from './orpc-error-compat.js';
 export { withLegacyOrpcErrorCompat } from './orpc-error-compat.js';
+import {
+  createPurchaseIntegrityRequestHash,
+  defaultPurchaseIntegrityWaitMs,
+  encodePurchaseIntegrityHeader,
+  purchaseIntegrityHeader,
+  type PurchaseIntegrityBindingOptions,
+  type PurchaseIntegrityClientOptions,
+} from './purchase-integrity.js';
 import {
   GameServicesHeaderResolutionError,
   GameServicesRuntimeClosedError,
@@ -141,6 +155,19 @@ export interface GameServicesBackendTransport {
 
 export interface CreateGameServicesHttpBackendApiInput {
   readonly transport: GameServicesBackendTransport;
+  /**
+   * Sends an integrity token with each purchase verification of a store whose
+   * capabilities row carries `integrity` (see
+   * `@mpgd/game-services/purchase-integrity`), in the
+   * `purchaseIntegrityHeader` request header. Only after
+   * `getCommerceCapabilities` named such a store; nothing changes before.
+   * A token never makes a verification fail and never holds it up longer
+   * than `waitMs` (plus the hash). If the request with the header fails with
+   * a `TypeError` (how a browser reports a refused CORS preflight), it is sent
+   * once more without the header, and no header is sent until the next
+   * capabilities read.
+   */
+  readonly integrity?: PurchaseIntegrityClientOptions;
 }
 
 export interface CreateGameServicesFetchBackendTransportInput {
@@ -643,14 +670,21 @@ export function createGameServicesClient(input: CreateGameServicesClientInput): 
 export function createGameServicesHttpBackendApi(
   input: CreateGameServicesHttpBackendApiInput,
 ): GameServicesBackendApi {
+  const integrity = input.integrity === undefined
+    ? undefined
+    : createPurchaseIntegrityAttachment(input.integrity);
+
   return {
     purchases: {
       async verifyPurchase(body) {
-        return sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
-          input.transport,
-          gameServicesBackendEndpoints.verifyPurchase,
-          body,
-        );
+        if (integrity === undefined) {
+          return sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
+            input.transport,
+            gameServicesBackendEndpoints.verifyPurchase,
+            body,
+          );
+        }
+        return verifyPurchaseWithIntegrity(input.transport, integrity, body);
       },
       async getPurchaseLedgerStatus(body) {
         return sendGameServicesBackendRequest<
@@ -659,11 +693,19 @@ export function createGameServicesHttpBackendApi(
         >(input.transport, gameServicesBackendEndpoints.getPurchaseLedgerStatus, body);
       },
       async getCommerceCapabilities() {
-        return sendGameServicesBackendRequest<Record<string, never>, CommerceServiceCapabilities>(
-          input.transport,
-          gameServicesBackendEndpoints.getCommerceCapabilities,
-          {},
-        );
+        if (integrity === undefined) {
+          return sendGameServicesBackendRequest<Record<string, never>, CommerceServiceCapabilities>(
+            input.transport,
+            gameServicesBackendEndpoints.getCommerceCapabilities,
+            {},
+          );
+        }
+        const capabilities = await sendGameServicesBackendRequest<
+          Record<string, never>,
+          CommerceServiceCapabilities
+        >(input.transport, gameServicesBackendEndpoints.getCommerceCapabilities, {});
+        integrity.read(capabilities);
+        return capabilities;
       },
     },
     adRewards: {
@@ -797,10 +839,173 @@ function isGameServicesLeaderboardTarget(
     || target === 'reddit';
 }
 
+/** The integrity state of one HTTP backend API (`CreateGameServicesHttpBackendApiInput.integrity`). */
+interface PurchaseIntegrityAttachment {
+  /** Takes the stores whose capabilities row carries a Play Integrity capability. */
+  read(capabilities: unknown): void;
+  /** The header value for this verify request, or `undefined` to send none. Never rejects. */
+  headerFor(body: VerifyPurchaseRequest): Promise<string | undefined>;
+  /** Sends no header until the next capabilities read. */
+  stop(): void;
+}
+
+const purchaseIntegrityTimeout: PlatformIntegrityFailure = Object.freeze({
+  ok: false,
+  provider: 'play-integrity',
+  reason: 'transient',
+  code: 'PLAY_INTEGRITY_TIMEOUT',
+});
+/** The longest delay a timer takes; a longer one fires at once. */
+const maxTimerDelayMs = 2_147_483_647;
+
+function createPurchaseIntegrityAttachment(
+  options: PurchaseIntegrityClientOptions,
+): PurchaseIntegrityAttachment {
+  const waitMs = options.waitMs ?? defaultPurchaseIntegrityWaitMs;
+  if (typeof waitMs !== 'number' || !Number.isFinite(waitMs) || waitMs <= 0
+    || waitMs > maxTimerDelayMs) {
+    throw new RangeError(
+      `integrity.waitMs must be a positive number of milliseconds, at most ${maxTimerDelayMs}.`,
+    );
+  }
+  const { provider } = options;
+  const binding: PurchaseIntegrityBindingOptions = {
+    ...(options.action === undefined ? {} : { action: options.action }),
+    ...(options.requestHashParts === undefined ? {} : { requestHashParts: options.requestHashParts }),
+  };
+  let stores: ReadonlySet<string> = new Set();
+  let prepared = false;
+
+  return {
+    read(capabilities) {
+      stores = readPurchaseIntegrityStores(capabilities);
+      if (stores.size > 0 && !prepared) {
+        prepared = true;
+        // A warm-up only: `requestToken` prepares on demand, so a failure here changes nothing.
+        void Promise.resolve().then(() => provider.prepare()).catch(() => undefined);
+      }
+    },
+    async headerFor(body) {
+      try {
+        if (stores.size === 0 || !stores.has(resolveCommerceStoreId(body))) {
+          return undefined;
+        }
+        const requestHash = await createPurchaseIntegrityRequestHash(body, binding);
+        if (requestHash === undefined) {
+          return undefined;
+        }
+        return encodePurchaseIntegrityHeader(await requestTokenWithin(provider, requestHash, waitMs));
+      } catch {
+        return undefined;
+      }
+    },
+    stop() {
+      stores = new Set();
+    },
+  };
+}
+
+/** Store ids whose row names a Play Integrity capability; none for a malformed answer. */
+function readPurchaseIntegrityStores(capabilities: unknown): ReadonlySet<string> {
+  const stores = new Set<string>();
+  try {
+    const rows: unknown = isRecord(capabilities) ? capabilities.stores : undefined;
+    if (!Array.isArray(rows)) {
+      return stores;
+    }
+    const list: readonly unknown[] = rows;
+    for (const row of list) {
+      if (isRecord(row) && typeof row.store === 'string' && row.store.length > 0
+        && isRecord(row.integrity) && row.integrity.provider === 'play-integrity') {
+        stores.add(row.store);
+      }
+    }
+    return stores;
+  } catch {
+    // A throwing getter or proxy is a malformed answer.
+    return new Set();
+  }
+}
+
+/** The provider's answer, or a `PLAY_INTEGRITY_TIMEOUT` failure once `waitMs` has passed. */
+function requestTokenWithin(
+  provider: PlatformIntegrityProvider,
+  requestHash: string,
+  waitMs: number,
+): Promise<PlatformIntegrityTokenResult> {
+  return new Promise<PlatformIntegrityTokenResult>((resolve, reject) => {
+    const timer = setTimeout(() => resolve(purchaseIntegrityTimeout), waitMs);
+    Promise.resolve().then(() => provider.requestToken(requestHash)).then(
+      (result) => {
+        clearTimeout(timer);
+        resolve(result);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+async function verifyPurchaseWithIntegrity(
+  transport: GameServicesBackendTransport,
+  integrity: PurchaseIntegrityAttachment,
+  body: VerifyPurchaseRequest,
+): Promise<VerifyPurchaseResponse> {
+  const endpoint = gameServicesBackendEndpoints.verifyPurchase;
+  const header = await integrity.headerFor(body);
+  if (header === undefined) {
+    return sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
+      transport,
+      endpoint,
+      body,
+    );
+  }
+  // Read before `sendGameServicesBackendRequest` hides the error behind its own.
+  let refused = false;
+  const watched: GameServicesBackendTransport = {
+    async send(request) {
+      try {
+        return await transport.send(request);
+      } catch (error) {
+        refused = error instanceof TypeError;
+        throw error;
+      }
+    },
+  };
+  try {
+    return await sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
+      watched,
+      endpoint,
+      body,
+      { [purchaseIntegrityHeader]: header },
+    );
+  } catch (error) {
+    if (!refused) {
+      throw error;
+    }
+  }
+  // A browser reports a CORS preflight the backend refused (a backend that
+  // stopped allowing the header) as a TypeError: send it as before, and stop
+  // sending the header until the capabilities say otherwise.
+  integrity.stop();
+  return sendGameServicesBackendRequest<VerifyPurchaseRequest, VerifyPurchaseResponse>(
+    transport,
+    endpoint,
+    body,
+  );
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 async function sendGameServicesBackendRequest<TRequest, TResponse>(
   transport: GameServicesBackendTransport,
   endpoint: GameServicesBackendEndpoint,
   body: TRequest,
+  headers?: Readonly<Record<string, string>>,
 ): Promise<TResponse> {
   let response: GameServicesBackendTransportResponse;
   try {
@@ -808,6 +1013,7 @@ async function sendGameServicesBackendRequest<TRequest, TResponse>(
       method: 'POST',
       endpoint,
       body,
+      ...(headers === undefined ? {} : { headers }),
     });
   } catch (error) {
     if (error instanceof GameServicesHeaderResolutionError || error instanceof GameServicesRuntimeClosedError) {

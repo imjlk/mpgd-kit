@@ -66,6 +66,7 @@ export type {
   CommerceLogicalProductId,
   CommerceProvider,
   CommerceServiceCapabilities,
+  CommerceServiceIntegrityCapability,
   CommerceServiceStoreCapabilities,
   FetchProductsInput,
   FetchProductsType,

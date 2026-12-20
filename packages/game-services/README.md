@@ -53,6 +53,15 @@ It is observe-only by default: `verify` always resolves, `allowed` is always
 ID for the log. A game opts in to refusing requests with `blockOn`, finding by
 finding. Backend only. See [Play Integrity](../../docs/PLAY_INTEGRITY.md).
 
+Purchase verification has the wiring built in.
+`@mpgd/game-services/purchase-integrity` (client and server) binds a token to
+a verify request and carries it in the `x-mpgd-purchase-integrity` header;
+`createGameServicesHttpBackendApi({ integrity })` sends it for each store
+whose capabilities row carries `integrity` (`withCommerceStoreIntegrity`), and
+the server's `observePurchaseIntegrity` checks it after the grant with a
+verifier from `createPlayIntegrityVerifierSource`. See
+[Purchases](../../docs/PLAY_INTEGRITY.md#purchases).
+
 ## Commerce reconciler
 
 `createCommerceReconciler` from `@mpgd/game-services/commerce-reconciler` is
