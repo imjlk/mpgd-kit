@@ -290,6 +290,42 @@ try {
     );
   }
 
+  // Without the template's files, a gateway the game keeps elsewhere is checked
+  // there, per platform, and is never rewritten.
+  {
+    const root = createGame();
+    roots.push(root);
+    unlinkSync(path.join(root, androidGateway));
+    unlinkSync(path.join(root, iosGateway));
+    const ownAndroid = 'src/platform/gateways/android.ts';
+    const ownIos = 'src/platform/gateways/ios.ts';
+    mkdirSync(path.join(root, 'src/platform/gateways'), { recursive: true });
+    const wiredAndroid = "import { createCapacitorPlayBillingServiceProvider } from '@mpgd/capacitor-play-billing';\n"
+      + "export const gateway = createCapacitorPlatformGateway({ target: 'android', "
+      + 'providers: [createCapacitorPlayBillingServiceProvider({ products })] });\n';
+    // The factory named in a comment or a string registers nothing.
+    const unwiredIos = '// TODO: createCapacitorStoreKitServiceProvider()\n'
+      + "export const gateway = createCapacitorPlatformGateway({ target: 'ios', "
+      + "note: 'createCapacitorStoreKitServiceProvider()' });\n";
+    writeFileSync(path.join(root, ownAndroid), wiredAndroid);
+    writeFileSync(path.join(root, ownIos), unwiredIos);
+    const plan = planCapacitorShellStarter({
+      ...baseInput(root),
+      providerIds: ['play-billing', 'storekit'],
+    });
+    assert.deepEqual(
+      plan.changedFiles.filter((file) => file.startsWith('src/')),
+      [],
+    );
+    assert.deepEqual(plan.warnings.filter((warning) => /ServiceProvider/u.test(warning)), [
+      'No iOS gateway calls createCapacitorStoreKitServiceProvider (the game creates its gateway in '
+        + `${ownIos}); register createCapacitorStoreKitServiceProvider from @mpgd/capacitor-storekit `
+        + 'there so the shell plugin is used.',
+    ]);
+    assert.equal(readFileSync(path.join(root, ownAndroid), 'utf8'), wiredAndroid);
+    assert.equal(readFileSync(path.join(root, ownIos), 'utf8'), unwiredIos);
+  }
+
   // A differing game-owned support module keeps the legacy gateway.
   {
     const root = createGame();

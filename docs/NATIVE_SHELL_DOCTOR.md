@@ -31,6 +31,17 @@ It runs four checks and prints one section for each:
   the app ID, display name and providers the shell's `mpgd.native-shell.json`
   records: the files it would write, a native project it would generate, and
   its warnings. A shell the initializer refuses is reported with the reason.
+  A provider's gateway check reads the template's gateway file
+  (`src/platform/buildGateways/capacitorAndroid.ts` or `capacitorIos.ts`).
+  A game without that file is checked where it calls
+  `createCapacitorPlatformGateway` under `src/` (tests, declaration files,
+  dot directories and installed or built output left out). A file there that
+  names only the other platform's target belongs to that platform. The
+  warning names the files it read, and such a file is never rewritten.
+  "Missing" means no gateway was found at all. A shell that keeps
+  `@capacitor/local-notifications` without the messaging plugin is not warned
+  about when notifications are not requested: local reminders alone are the
+  game's own setup.
 - **Native project steps.** Each edit the initializer makes to a new project,
   as `in place`, `pending` (the migration can make it) or `manual` (the
   project is laid out in a way the step does not edit; the note names what to
@@ -47,7 +58,14 @@ It runs four checks and prints one section for each:
   that directory out.
 - **Shell install.** Whether the game's `minimumReleaseAgeExclude` list is
   written in a form the shell's own install can carry, and whether the
-  workspace file could be read at all.
+  workspace file could be read at all. It also checks whether the shell's own
+  `pnpm-lock.yaml` still matches its `package.json`, by field and specifier.
+  A version edited by hand without the shell's install leaves the lockfile
+  behind. A workspace install of the game still works, so this is a warning
+  fixed by `init`: the rerun installs the shell on its own, which rewrites
+  the lockfile for the game to commit. A shell without a lockfile, or with
+  one laid out in a form other than pnpm 9's `importers` (such as an older
+  lockfile), is not compared.
 
 Every finding ends with what resolves it:
 
@@ -123,7 +141,10 @@ providers requested on a command line.
 - A directory kept as a symbolic link is not read. A step that would write
   under it is `manual`, and so is a step that found nothing to do on that
   platform, since it could not be checked. A shell directory reached through
-  a symbolic link is refused, as the initializer refuses it.
+  a symbolic link is refused, as the initializer refuses it. The links
+  `cap sync ios` makes in `ios/App/CapApp-SPM/symlinks` (one per plugin
+  package, ignored by git) are left out of the copy altogether: no step reads
+  there, and they make no step `manual`.
 - `--apply` checks every file against the bytes the plan was made from, and
   the settings files above and the shell's `package.json` (whose plugins
   decide the advertising ID permission) against what the plan read, and writes nothing

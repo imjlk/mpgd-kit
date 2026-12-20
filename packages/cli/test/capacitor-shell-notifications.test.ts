@@ -613,6 +613,64 @@ try {
     );
   }
 
+  // Without the template's files, the game's own gateways are read: one that
+  // registers notifications needs nothing, one that does not is named, and
+  // neither is rewritten.
+  {
+    const root = createGame();
+    roots.push(root);
+    rmSync(path.join(root, androidGateway));
+    rmSync(path.join(root, iosGateway));
+    const ownAndroid = 'src/platform/gateways/android.ts';
+    const ownIos = 'src/platform/gateways/ios.ts';
+    mkdirSync(path.join(root, 'src/platform/gateways'), { recursive: true });
+    writeFileSync(
+      path.join(root, ownAndroid),
+      "export const gateway = createCapacitorPlatformGateway({ target: 'android', "
+        + 'providers: [createCapacitorNotificationServiceProvider(options)] });\n',
+    );
+    writeFileSync(
+      path.join(root, ownIos),
+      "export const gateway = createCapacitorPlatformGateway({ target: 'ios' });\n",
+    );
+    const plan = planCapacitorShellStarter(input(root, ['notifications']));
+    assert.deepEqual(
+      plan.changedFiles.filter((file) => file.startsWith('src/')),
+      [],
+    );
+    assert.deepEqual(
+      plan.warnings.filter((warning) => warning.includes('register createStarterCapacitorNotifications')),
+      [
+        `No iOS gateway registers notifications (the game creates its gateway in ${ownIos}); register `
+          + 'createStarterCapacitorNotifications (src/platform/capacitorNotifications.ts) or '
+          + 'createCapacitorNotificationServiceProvider from @mpgd/adapter-capacitor/notifications in its '
+          + 'providers.',
+      ],
+    );
+  }
+
+  // Local notifications without the messaging plugin are reminders of the
+  // game's own, not something the provider left behind.
+  {
+    const root = createGame();
+    roots.push(root);
+    applyCapacitorShellStarter(planCapacitorShellStarter(input(root, ['notifications'])));
+    const shellPackageFile = path.join(root, 'apps/mobile-capacitor/package.json');
+    const shellPackage = readJson(root, 'apps/mobile-capacitor/package.json') as {
+      dependencies: Record<string, string>;
+    };
+    const { '@capacitor-firebase/messaging': _messaging, ...localOnly } = shellPackage.dependencies;
+    writeFileSync(
+      shellPackageFile,
+      `${JSON.stringify({ ...shellPackage, dependencies: localOnly }, null, 2)}\n`,
+    );
+    const dropped = planCapacitorShellStarter(input(root, []));
+    assert.deepEqual(
+      dropped.warnings.filter((warning) => /still lists @capacitor/u.test(warning)),
+      [],
+    );
+  }
+
   // A differing game-owned module the wired gateway imports keeps the
   // gateway as it is; a target state the game set itself is kept; a `$&` in
   // the display name stays literal.

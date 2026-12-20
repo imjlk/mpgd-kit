@@ -37,6 +37,7 @@ import {
   readShellCatalog,
   shellHasForeignWorkspaceFile,
 } from './shell-catalog.js';
+import { readShellLockfileDrift, type ShellLockfileDrift } from './shell-lockfile.js';
 import { findPnpmWorkspaceFile, readShellReleaseAgeExclusions } from './shell-release-age.js';
 
 /**
@@ -434,6 +435,22 @@ export function inspectNativeShell(input: {
       fix: 'manual',
     });
   }
+  // A shell package edited without its own install (a version bump by hand)
+  // leaves the shell's lockfile behind. A workspace install of the game still
+  // works, so nothing fails until the next standalone install rewrites it.
+  const lockfileDrift = readShellLockfileDrift(shellDirectory);
+  if (lockfileDrift !== undefined && lockfileDrift.length > 0) {
+    const lockfile = `${capacitorShellPath}/pnpm-lock.yaml`;
+    findings.push({
+      source: 'install',
+      level: 'warning',
+      message: `${lockfile} does not match the shell's package.json (${describeLockfileDrift(lockfileDrift)}); `
+        + 'a rerun of the initializer installs the shell on its own, which rewrites the lockfile for the game '
+        + 'to commit.',
+      fix: 'init',
+      files: [lockfile],
+    });
+  }
 
   return {
     gameRoot: shell.gameRoot,
@@ -540,6 +557,29 @@ export function formatNativeShellMigrationPlan(plan: NativeShellMigrationPlan): 
  */
 function shellQuote(value: string): string {
   return /^[\w@%+=:,./-]+$/u.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+/**
+ * The first three mismatches, as `name: package.json 0.7.6, lockfile 0.7.5`
+ * (the field too when it differs), then how many more.
+ */
+function describeLockfileDrift(drift: readonly ShellLockfileDrift[]): string {
+  const side = (
+    entry: ShellLockfileDrift['listed'],
+    other: ShellLockfileDrift['listed'],
+  ): string => {
+    if (entry === undefined) {
+      return 'not listed';
+    }
+    return other === undefined || other.field === entry.field
+      ? entry.specifier
+      : `${entry.specifier} in ${entry.field}`;
+  };
+  const shown = drift.slice(0, 3).map((entry) =>
+    `${entry.name}: package.json ${side(entry.listed, entry.locked)}, lockfile ${side(entry.locked, entry.listed)}`);
+  return drift.length > shown.length
+    ? `${shown.join('; ')}; and ${drift.length - shown.length} more`
+    : shown.join('; ');
 }
 
 function fixLine(finding: NativeShellDoctorFinding, report: NativeShellDoctorReport): string {
@@ -1020,6 +1060,12 @@ function stageEntry(source: string, destination: string, relative: string, stage
     }
     for (const child of children) {
       if (unstagedDirectories.has(child.name) && !child.isFile()) {
+        continue;
+      }
+      // `cap sync ios` links each plugin package into CapApp-SPM/symlinks
+      // (ignored by git, made again on every sync). No step reads there, and
+      // the links would leave each iOS step unchecked.
+      if (child.name === 'symlinks' && path.basename(source) === 'CapApp-SPM' && !child.isFile()) {
         continue;
       }
       stageEntry(

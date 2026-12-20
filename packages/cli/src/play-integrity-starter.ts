@@ -2,6 +2,12 @@ import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { satisfies, valid, validRange } from 'semver';
+import {
+  capacitorGatewayLocation,
+  capacitorGatewaySourcesFor,
+  findCapacitorGatewaySources,
+  templateCapacitorGatewayFiles,
+} from './capacitor-gateway-sources.js';
 
 // `mpgd target init capacitor --providers play-integrity`: Google Play
 // Integrity in the game-owned Capacitor shell. The shell gets the kit's native
@@ -24,7 +30,7 @@ const playIntegrityPluginDir = 'native-plugins/capacitor-play-integrity';
  */
 export const playIntegrityCapacitorRange = '^8.5.1 || ^9.0.0';
 /** The game file the template creates its Android gateway in. */
-const androidGatewayFile = 'src/platform/buildGateways/capacitorAndroid.ts';
+const androidGatewayFile = templateCapacitorGatewayFiles.android;
 
 /** The game-side step the initializer cannot do: the number is the game's own. */
 export const playIntegrityGatewayStep =
@@ -138,10 +144,22 @@ export function planPlayIntegrityProvider(input: {
     ? readFileSync(gatewayFile, 'utf8')
     : undefined;
   if (gateway === undefined) {
-    input.warnings.push(
-      `${playIntegrityProviderId}: ${androidGatewayFile} is missing; where the game creates its `
-        + `Android gateway, ${playIntegrityGatewayStep}.`,
-    );
+    // A game may create its gateway in a file of its own; the template's path
+    // is only where a generated game has it.
+    const own = capacitorGatewaySourcesFor(findCapacitorGatewaySources(input.gameRoot), 'android');
+    if (own.length === 0) {
+      input.warnings.push(
+        `${playIntegrityProviderId}: ${androidGatewayFile} is missing; where the game creates its `
+          + `Android gateway, ${playIntegrityGatewayStep}.`,
+      );
+    } else if (!own.some((source) =>
+      /\bcloudProjectNumber\b/u.test(withoutComments(source.content)),
+    )) {
+      input.warnings.push(
+        `${playIntegrityProviderId}: no Android gateway sets cloudProjectNumber (${capacitorGatewayLocation(own)}); `
+          + `${playIntegrityGatewayStep}.`,
+      );
+    }
   } else if (!/\bcloudProjectNumber\b/u.test(withoutComments(gateway))) {
     input.warnings.push(
       `${playIntegrityProviderId}: ${androidGatewayFile} sets no cloudProjectNumber; `

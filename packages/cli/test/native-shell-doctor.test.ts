@@ -33,6 +33,7 @@ import {
   planNativeShellMigration,
   unifiedDiff,
 } from '../src/native-shell-doctor.js';
+import { readLockfileRootSpecifiers, readShellLockfileDrift } from '../src/shell-lockfile.js';
 
 // `mpgd target shell doctor` and `mpgd target shell migrate`.
 
@@ -690,6 +691,173 @@ try {
         /^ {2}ok: .* steps in place$/u.test(line),
       ),
       false,
+    );
+  }
+
+  // The links `cap sync ios` makes under CapApp-SPM/symlinks are generated,
+  // and leave no iOS step unchecked.
+  {
+    const root = createShell();
+    roots.push(root);
+    const before = stateOf(planNativeShellMigration({ gameRoot: root }));
+    const links = shellFile(root, 'ios/App/CapApp-SPM/symlinks');
+    mkdirSync(links, { recursive: true });
+    mkdirSync(path.join(root, 'capacitor-ios-package'));
+    symlinkSync(path.join(root, 'capacitor-ios-package'), path.join(links, 'capacitor-ios'));
+    const plan = planNativeShellMigration({ gameRoot: root });
+    assert.deepEqual(stateOf(plan), before);
+    assert.deepEqual(
+      plan.steps.flatMap((step) => step.notes).filter((note) => note.includes('symbolic link')),
+      [],
+    );
+    // A link of the same name anywhere else is still not read.
+    const elsewhere = shellFile(root, 'ios/App/App/symlinks');
+    symlinkSync(path.join(root, 'capacitor-ios-package'), elsewhere);
+    assert.ok(
+      planNativeShellMigration({ gameRoot: root }).steps
+        .flatMap((step) => step.notes)
+        .some((note) => note.startsWith('apps/mobile-capacitor/ios/App/App/symlinks is a symbolic link')),
+    );
+  }
+
+  // The shell's own lockfile against its package: an edit by hand that skipped
+  // the shell's install is a warning a rerun of the initializer resolves.
+  {
+    const root = createShell();
+    roots.push(root);
+    const lockfilePath = 'apps/mobile-capacitor/pnpm-lock.yaml';
+    const shellPackage = JSON.parse(readFileSync(shellFile(root, 'package.json'), 'utf8')) as {
+      readonly dependencies?: Record<string, string>;
+      readonly devDependencies?: Record<string, string>;
+    };
+    const section = (field: string, dependencies: Readonly<Record<string, string>> | undefined): string[] =>
+      Object.keys(dependencies ?? {}).length === 0 ? [] : [
+        `    ${field}:`,
+        ...Object.entries(dependencies ?? {}).flatMap(([name, specifier]) => [
+          `      '${name}':`,
+          `        specifier: '${specifier}'`,
+          `        version: ${specifier.replace(/^[\^~]/u, '')}`,
+        ]),
+      ];
+    const lockfile = (
+      dependencies: Readonly<Record<string, string>> | undefined,
+      devDependencies: Readonly<Record<string, string>> | undefined,
+    ): string => [
+      "lockfileVersion: '9.0'",
+      '',
+      'settings:',
+      '  autoInstallPeers: true',
+      '',
+      'importers:',
+      '',
+      '  .:',
+      ...section('dependencies', dependencies),
+      ...section('devDependencies', devDependencies),
+      '',
+      'packages:',
+      '',
+    ].join('\n');
+    const lockfileFindings = (): ReturnType<typeof inspectNativeShell>['findings'] =>
+      inspectNativeShell({ gameRoot: root }).findings.filter((finding) =>
+        finding.message.startsWith(`${lockfilePath} `),
+      );
+    // No lockfile: nothing to compare.
+    assert.deepEqual(lockfileFindings(), []);
+    const dependencies = shellPackage.dependencies ?? {};
+    const [first] = Object.keys(dependencies).sort();
+    assert.ok(first !== undefined);
+    writeFileSync(
+      path.join(root, lockfilePath),
+      lockfile(dependencies, shellPackage.devDependencies),
+    );
+    assert.deepEqual(readShellLockfileDrift(shellFile(root, '.')), []);
+    assert.deepEqual(lockfileFindings(), []);
+    // A version bumped in the package only.
+    const { [first]: firstSpecifier, ...rest } = dependencies;
+    writeFileSync(
+      path.join(root, lockfilePath),
+      lockfile({ ...rest, [first]: '0.0.1' }, shellPackage.devDependencies),
+    );
+    const findings = lockfileFindings();
+    assert.deepEqual(
+      findings.map((finding) => [finding.source, finding.level, finding.fix, finding.files]),
+      [['install', 'warning', 'init', [lockfilePath]]],
+    );
+    assert.equal(
+      findings[0]?.message,
+      `${lockfilePath} does not match the shell's package.json (${first}: package.json ${firstSpecifier}, `
+        + 'lockfile 0.0.1); a rerun of the initializer installs the shell on its own, which rewrites the '
+        + 'lockfile for the game to commit.',
+    );
+    assert.ok(
+      formatNativeShellDoctorReport(inspectNativeShell({ gameRoot: root })).some((line) =>
+        line.startsWith('    fix: rerun mpgd target init capacitor '),
+      ),
+    );
+    // Under another field, missing on one side, and more than three at once.
+    writeFileSync(
+      path.join(root, lockfilePath),
+      lockfile(
+        { ...rest, 'left-over': '1.0.0', 'extra-a': '1.0.0', 'extra-b': '1.0.0' },
+        {
+          ...shellPackage.devDependencies,
+          [first]: firstSpecifier ?? '',
+        },
+      ),
+    );
+    const moved = lockfileFindings()[0]?.message ?? '';
+    assert.ok(moved.includes('extra-a: package.json not listed, lockfile 1.0.0'), moved);
+    assert.ok(
+      moved.includes(
+        `${first}: package.json ${firstSpecifier} in dependencies, lockfile ${firstSpecifier} in devDependencies`,
+      ),
+      moved,
+    );
+    assert.ok(moved.includes('; and 1 more)'), moved);
+    // A layout this reader does not take apart is not compared.
+    writeFileSync(
+      path.join(root, lockfilePath),
+      "lockfileVersion: '6.0'\n\ndependencies:\n  a:\n    specifier: 1.0.0\n",
+    );
+    assert.deepEqual(lockfileFindings(), []);
+  }
+
+  // The lockfile reader: pnpm's quoting, an empty importer, and forms it refuses.
+  {
+    const read = (lines: readonly string[]) => readLockfileRootSpecifiers(lines.join('\n'));
+    assert.deepEqual(
+      read([
+        'importers:',
+        '',
+        '  .:',
+        '    dependencies:',
+        "      '@scope/name':",
+        "        specifier: 'catalog:'",
+        '        version: 1.0.0',
+        '      "quoted":',
+        '        specifier: "^2.0.0"',
+        '        version: 2.1.0',
+        '      plain:',
+        "        specifier: 'it''s'",
+        '    optionalDependencies:',
+        '      optional:',
+        '        specifier: 3.0.0',
+        '',
+        'packages:',
+      ]),
+      new Map([
+        ['@scope/name', { field: 'dependencies', specifier: 'catalog:' }],
+        ['quoted', { field: 'dependencies', specifier: '^2.0.0' }],
+        ['plain', { field: 'dependencies', specifier: "it's" }],
+        ['optional', { field: 'optionalDependencies', specifier: '3.0.0' }],
+      ]),
+    );
+    assert.deepEqual(read(['importers:', '', '  .: {}', '']), new Map());
+    assert.equal(read(["lockfileVersion: '6.0'", 'dependencies:']), undefined);
+    assert.equal(read(['importers:', '  packages/a:', '    dependencies: {}']), undefined);
+    assert.equal(
+      read(['importers:', '  .:', '    dependencies:', '      a:', '        specifier: >=1 <2']),
+      undefined,
     );
   }
 
