@@ -1,5 +1,11 @@
 # @mpgd/catalog
 
+## 0.15.10 — 2026-12-21
+
+### Patch changes
+
+- Updated dependencies: @mpgd/platform@0.41.0
+
 ## 0.15.9 — 2026-12-20
 
 ### Patch changes

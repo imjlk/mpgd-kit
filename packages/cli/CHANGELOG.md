@@ -1,5 +1,11 @@
 # @mpgd/cli
 
+## 0.80.2 — 2026-12-21
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-ait@0.23.8, @mpgd/adapter-browser@0.12.15, @mpgd/adapter-capacitor@0.24.1, @mpgd/adapter-devvit@0.15.11, @mpgd/adapter-verse8@0.7.31, @mpgd/analytics@0.6.4, @mpgd/bridge@0.20.7, @mpgd/capacitor-play-billing@0.7.7, @mpgd/capacitor-storekit@0.8.7, @mpgd/catalog@0.15.10, @mpgd/game-runtime@0.10.12, @mpgd/game-services@0.39.0, @mpgd/i18n@0.6.39, @mpgd/platform@0.41.0, @mpgd/target-config@0.24.19
+
 ## 0.80.1 — 2026-12-20
 
 ### Fixed
