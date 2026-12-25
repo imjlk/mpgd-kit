@@ -252,8 +252,14 @@ try {
     );
     assert.equal(outlasted.stats.queries, 1);
     // The statement went at the wait bound, not after the outside call.
-    assert.ok(statementMs >= d1BatchMaxWaitMs - timerSlackMs, `statement settled after ${statementMs} ms`);
-    assert.ok(statementMs < d1BatchMaxWaitMs * 4 - timerSlackMs, `statement settled after ${statementMs} ms`);
+    assert.ok(
+      statementMs >= d1BatchMaxWaitMs - timerSlackMs,
+      `statement settled after ${statementMs} ms`,
+    );
+    assert.ok(
+      statementMs < d1BatchMaxWaitMs * 4 - timerSlackMs,
+      `statement settled after ${statementMs} ms`,
+    );
   }
 
   // The notifications store keeps its contract with every statement batched,

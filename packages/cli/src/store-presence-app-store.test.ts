@@ -181,7 +181,9 @@ function fakeAsc(initial: Partial<AscState> = {}): FakeAsc {
         writes.push(`delete ${screenshotId}`);
         for (const sets of state.sets.values()) {
           for (const set of sets) {
-            (set as unknown as { screenshots: unknown[] }).screenshots = set.screenshots.filter((shot) => shot.id !== screenshotId);
+            (set as unknown as { screenshots: unknown[] }).screenshots = set.screenshots.filter((
+              shot,
+            ) => shot.id !== screenshotId);
           }
         }
       },

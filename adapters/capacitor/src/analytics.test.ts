@@ -10,7 +10,9 @@ import {
 import { createCapacitorPlatformGateway } from './index.js';
 
 // The plugin's own declarations must satisfy the calls the sink makes.
-const pluginShape: (plugin: FirebaseAnalyticsPlugin) => CapacitorFirebaseAnalyticsPlugin = (plugin) => plugin;
+const pluginShape: (plugin: FirebaseAnalyticsPlugin) => CapacitorFirebaseAnalyticsPlugin = (
+  plugin,
+) => plugin;
 void pluginShape;
 
 function createPlugin(overrides: Partial<CapacitorFirebaseAnalyticsPlugin> = {}) {
@@ -24,7 +26,9 @@ function createPlugin(overrides: Partial<CapacitorFirebaseAnalyticsPlugin> = {})
   return Object.assign(plugin, overrides) as typeof plugin;
 }
 
-function memoryPreference(initial?: boolean): AnalyticsCollectionPreferenceStore & { readonly value: () => boolean | undefined } {
+function memoryPreference(
+  initial?: boolean,
+): AnalyticsCollectionPreferenceStore & { readonly value: () => boolean | undefined } {
   let stored = initial;
   return {
     read: () => stored,

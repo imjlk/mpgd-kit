@@ -30,7 +30,9 @@ export const onePlayManagedPurchaseEvidenceSchema = 'oneplay.managed-purchase.v1
 
 export interface OnePlayCommerceServerPort {
   /** Authenticated server intent issuance; never construct the payload in the game. */
-  issueIntent(input: { readonly productId: string; readonly platformProductId: string; readonly idempotencyKey: string }): Promise<{ readonly developerPayload: string }>;
+  issueIntent(
+    input: { readonly productId: string; readonly platformProductId: string; readonly idempotencyKey: string },
+  ): Promise<{ readonly developerPayload: string }>;
 }
 export interface OnePlayCommerceProduct {
   readonly id: string;
@@ -250,7 +252,9 @@ export function createOnePlayCommerceProvider(input: {
       if (server === undefined) {
         return notStarted(new CommerceError('CONFIGURATION_REQUIRED', { message: 'ONE play checkout intents need a server integration.' }));
       }
-      if (product === undefined || (request.quantity !== undefined && request.quantity > 1) || request.offerId !== undefined) {
+      if (
+        product === undefined || (request.quantity !== undefined && request.quantity > 1) || request.offerId !== undefined
+      ) {
         return notStarted(new CommerceError('ITEM_UNAVAILABLE', { message: `ONE play does not sell ${request.logicalId} this way.` }));
       }
       if (onePlayFullscreenOwners.has(sdk)) {
@@ -297,7 +301,9 @@ export function createOnePlayCommerceProvider(input: {
             : commerceErrorInfoOf(error));
         }
         const developerPayload: unknown = typeof intent === 'object' && intent !== null ? intent.developerPayload : undefined;
-        if (!identifier(developerPayload) || new TextEncoder().encode(developerPayload).length > 200) {
+        if (
+          !identifier(developerPayload) || new TextEncoder().encode(developerPayload).length > 200
+        ) {
           return intentFailed(new CommerceError('INVALID_RESPONSE', { message: 'ONE play checkout intent is invalid.' }).toCommerceErrorInfo());
         }
         if (onePlayFullscreenOwners.get(sdk) !== owner) { return releasedBeforeSheet(); }
@@ -371,5 +377,9 @@ export function createOnePlayCommerceProvider(input: {
 }
 
 function identifier(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 4096 && value.trim() === value && !/[\u0000-\u001f\u007f]/u.test(value);
+  return typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 4096 &&
+    value.trim() === value &&
+    !/[\u0000-\u001f\u007f]/u.test(value);
 }

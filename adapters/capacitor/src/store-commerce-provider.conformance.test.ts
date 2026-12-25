@@ -202,7 +202,9 @@ function createVectorProvider(context: CommerceConformanceContext): {
   return { provider, store: actor };
 }
 
-function createBridgedVectorProvider(context: CommerceConformanceContext): CommerceConformanceHarness {
+function createBridgedVectorProvider(
+  context: CommerceConformanceContext,
+): CommerceConformanceHarness {
   const { provider, store } = createVectorProvider(context);
   const gateway = createCapacitorPlatformGateway({
     target: 'android',

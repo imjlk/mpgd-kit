@@ -395,7 +395,9 @@ assert.throws(() => resolvePurchaseRestoreSharingPolicy({ mode: 'other' as 'shar
   let refundFirst: (() => Promise<void>) | undefined;
   const store: GameServicesStore = {
     recordEntitlementGrant: async (input) => {
-      if (input.evidenceVerificationId?.includes('#mpgd-holder:') === true && refundFirst !== undefined) {
+      if (
+        input.evidenceVerificationId?.includes('#mpgd-holder:') === true && refundFirst !== undefined
+      ) {
         const refund = refundFirst;
         refundFirst = undefined;
         await refund();
@@ -455,7 +457,9 @@ assert.throws(() => resolvePurchaseRestoreSharingPolicy({ mode: 'other' as 'shar
   let interleave: (() => Promise<void>) | undefined;
   const store: GameServicesStore = {
     recordEntitlementGrant: async (input) => {
-      if (input.evidenceVerificationId?.includes('#mpgd-holder:') === true && interleave !== undefined) {
+      if (
+        input.evidenceVerificationId?.includes('#mpgd-holder:') === true && interleave !== undefined
+      ) {
         const run = interleave;
         interleave = undefined;
         await run();

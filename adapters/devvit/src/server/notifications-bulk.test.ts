@@ -59,7 +59,10 @@ function fakePlugin(options: {
   return { plugin, calls, listed, optedIn };
 }
 
-function request(userId: string, body = 'A live event started.'): NotificationRemoteDeliveryRequest {
+function request(
+  userId: string,
+  body = 'A live event started.',
+): NotificationRemoteDeliveryRequest {
   return {
     idempotencyKey: `event:${userId}`,
     sendKey: `event:${userId}`,
@@ -295,7 +298,9 @@ describe('Devvit bulk sends through the service', () => {
       '': { userIds: ['t2_a', 't2_b', 't2_c', 'not-a-user'], next: 'cursor-2' },
       'cursor-2': { userIds: [] },
     };
-    const paged = { ...plugin, listOptedInUsers: async (input: { limit?: number; after?: string | undefined }) => {
+    const paged = { ...plugin, listOptedInUsers: async (
+      input: { limit?: number; after?: string | undefined },
+    ) => {
       listed.push(input);
       return pages[(input.after ?? '') as keyof typeof pages];
     } };

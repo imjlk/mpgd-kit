@@ -839,7 +839,9 @@ export function createCapacitorStoreKitStoreSdk(
       // An adapter that reads sheet facts over a native build without them
       // would refuse every purchase: report the store as needing a rebuild,
       // so the shop sells nothing and no idempotency key is spent.
-      if (presentation !== undefined && presentation.followed() && !(await presentation.supported())) {
+      if (
+        presentation !== undefined && presentation.followed() && !(await presentation.supported())
+      ) {
         return 'configuration-required';
       }
       try {

@@ -1607,7 +1607,10 @@ describe('Capacitor notifications provider: opens and events', () => {
     const { provider, sdks } = setup();
     const events: NotificationEvent[] = [];
     provider.subscribe((event) => events.push(event));
-    for (const route of ['//evil.example/x', '/\\evil.example', '/a/../b', 'https://evil.example/', '/%2F/evil']) {
+    for (
+      const route of
+      ['//evil.example/x', '/\\evil.example', '/a/../b', 'https://evil.example/', '/%2F/evil']
+    ) {
       sdks.emitPush('notificationActionPerformed', {
         actionId: 'tap',
         notification: { data: { topic: 'friend-challenge', route, count: 3, aps: 'x', 'gcm.n.e': '1' } },

@@ -337,7 +337,8 @@ function planLanguage(input: {
   const language = typeof remote?.language === 'string'
     ? remote.language
     : canonicalLanguageTag(input.language);
-  const video = entry.video ?? (typeof remote?.video === 'string' && remote.video !== '' ? remote.video : undefined);
+  const video = entry.video ??
+    (typeof remote?.video === 'string' && remote.video !== '' ? remote.video : undefined);
   const fullDescription = normalizeLineBreaks(entry.fullDescription);
   const text = [
     describeTextChange('title', remote?.title, entry.title),
@@ -418,7 +419,11 @@ function planImageSlot(
  * neither cannot be compared, so the plan stops instead of re-uploading it
  * on every run.
  */
-function remoteImageDigest(image: PlayImage, local: readonly LocalStoreImage[], imageType: PlayImageType): string {
+function remoteImageDigest(
+  image: PlayImage,
+  local: readonly LocalStoreImage[],
+  imageType: PlayImageType,
+): string {
   if (typeof image.sha256 === 'string' && image.sha256 !== '') {
     return image.sha256.toLowerCase();
   }
@@ -666,7 +671,10 @@ export async function applyPlayPresence(input: {
       await discardEdit(port, packageName, editId);
       return { packageName, status: 'unchanged', languages: [] };
     }
-    if (current.remoteSha256 !== saved.remoteSha256 || current.desiredSha256 !== saved.desiredSha256) {
+    if (
+      current.remoteSha256 !== saved.remoteSha256 ||
+      current.desiredSha256 !== saved.desiredSha256
+    ) {
       throw new StorePlanStaleError(
         'The Google Play store listing or the store presence file changed since the plan.',
         storePresencePlanCommand,
@@ -810,7 +818,11 @@ function localImage(
 }
 
 /** Discard an edit; a failure here must not hide the error that led to it. */
-async function discardEdit(port: PlayStoreListingPort, packageName: string, editId: string): Promise<void> {
+async function discardEdit(
+  port: PlayStoreListingPort,
+  packageName: string,
+  editId: string,
+): Promise<void> {
   try {
     await port.deleteEdit(packageName, editId);
   } catch {

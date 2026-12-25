@@ -9,6 +9,8 @@ export async function createBuildGateway(runtime: RuntimeConfig): Promise<Platfo
   return createCrazyGamesPlatformGateway({
     launch: __MPGD_PLATFORM_TARGET__?.crazyGamesLaunch ?? 'basic',
     placementIds: placements.filter((placement) => placement.type === 'interstitial'
-      && resolveAdPlacementPlatformId(placement, runtime.configTarget) !== undefined).map((placement) => placement.id),
+      && resolveAdPlacementPlatformId(placement, runtime.configTarget) !== undefined).map((
+        placement,
+      ) => placement.id),
   });
 }

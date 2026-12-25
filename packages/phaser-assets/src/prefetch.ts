@@ -13,7 +13,10 @@ export interface PhaserPackPrefetchOptions {
   /** Unique retained RGBA estimates + PCM samples + HTML5 Blob bytes. Not total process/GPU memory. */
   readonly maxRetainedBytes?: number;
   /** Prepare cold packs with acquireDeliveredPack for ZIP/mixed delivery, using this same loader. Warm handover uses the resident loader directly. */
-  readonly acquire?: (packId: string, options: PhaserPackPrefetchAcquireOptions) => Promise<PhaserAssetPackLease>;
+  readonly acquire?: (
+    packId: string,
+    options: PhaserPackPrefetchAcquireOptions,
+  ) => Promise<PhaserAssetPackLease>;
 }
 export interface PhaserPackPrefetcher {
   /** Explicitly allow background work. False aborts the running prefetch; warm leases remain bounded. */
@@ -21,7 +24,10 @@ export interface PhaserPackPrefetcher {
   /** Higher priority first, FIFO at equal priority. Duplicate queued ids share one operation. */
   enqueue(packId: string, priority?: number): Promise<PhaserPackPrefetchResult>;
   /** Foreground admission pauses prefetch until every foreground acquisition settles. */
-  acquire(packId: string, options?: PhaserPackPrefetchAcquireOptions): Promise<PhaserAssetPackLease>;
+  acquire(
+    packId: string,
+    options?: PhaserPackPrefetchAcquireOptions,
+  ): Promise<PhaserAssetPackLease>;
   /** Cancel queued/running work or evict a warm pack. Does not touch a consumer's independent lease. */
   cancel(packId: string): void;
   snapshot(): { readonly idle: boolean; readonly foreground: number; readonly queued: readonly string[]; readonly warming: string | null; readonly warm: readonly string[]; readonly retainedBytes: number };
@@ -41,7 +47,10 @@ interface Warm {
 }
 
 /** Opt-in, single-flight prefetch owned by one application. Creation starts no work. */
-export function createPhaserPackPrefetcher(loader: PhaserAssetPackLoader, options: PhaserPackPrefetchOptions = {}): PhaserPackPrefetcher {
+export function createPhaserPackPrefetcher(
+  loader: PhaserAssetPackLoader,
+  options: PhaserPackPrefetchOptions = {},
+): PhaserPackPrefetcher {
   const maxQueued = options.maxQueuedPacks ?? 16;
   const maxWarm = options.maxWarmPacks ?? 2;
   const maxBytes = options.maxRetainedBytes ?? 64 * 1024 * 1024;
@@ -119,7 +128,9 @@ export function createPhaserPackPrefetcher(loader: PhaserAssetPackLoader, option
           const resources = resourcesOf(lease);
           let ownBytes = 0;
           for (const bytes of resources.values()) {
-            if (!Number.isSafeInteger(bytes) || bytes < 0 || ownBytes > Number.MAX_SAFE_INTEGER - bytes) {
+            if (
+              !Number.isSafeInteger(bytes) || bytes < 0 || ownBytes > Number.MAX_SAFE_INTEGER - bytes
+            ) {
               throw new Error('Invalid prefetch resident payload accounting');
             }
             ownBytes += bytes;

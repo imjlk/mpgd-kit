@@ -149,7 +149,11 @@ function readSourceFile(rootPath: string, entryPath: string): Buffer {
   }
   const relativeToRoot = relative(realpathSync(rootPath), realpathSync(current));
   // Exact '..' components only: names like '..dots' stay inside the root.
-  if (relativeToRoot === '..' || relativeToRoot.startsWith(`..${sep}`) || isAbsolute(relativeToRoot)) {
+  if (
+    relativeToRoot === '..' ||
+    relativeToRoot.startsWith(`..${sep}`) ||
+    isAbsolute(relativeToRoot)
+  ) {
     throw new Error(`Pack source path escapes the source root: ${entryPath}`);
   }
   const data = readFileSync(current);

@@ -380,7 +380,10 @@ test('commerce and notifications handlers each serve only their own methods', as
 });
 
 test('notifications backend methods are served by the backend handler only, and fail closed without it', async () => {
-  for (const handler of [createHandler(new FakeDevvitRedis(), playerId), createHandler(new FakeDevvitRedis(), undefined)]) {
+  for (
+    const handler of
+    [createHandler(new FakeDevvitRedis(), playerId), createHandler(new FakeDevvitRedis(), undefined)]
+  ) {
     for (const method of bridgeNotificationsBackendMethods) {
       const response = await handler(request(method, { expectedPlayer: playerId }));
       assertError(response, 'NOTIFICATIONS_CONFIGURATION_REQUIRED');

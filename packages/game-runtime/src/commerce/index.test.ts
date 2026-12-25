@@ -55,7 +55,11 @@ function fixture(withFacts = true, purchase: Commerce['requestPurchase'] = async
     presentation,
     controlled,
     listeners,
-    emit(state: PlatformPurchasePresentationEvent['state'], sequence: number, idempotencyKey = 'first') {
+    emit(
+      state: PlatformPurchasePresentationEvent['state'],
+      sequence: number,
+      idempotencyKey = 'first',
+    ) {
       for (const listener of [...listeners]) {
         listener({ state, sequence, idempotencyKey });
       }

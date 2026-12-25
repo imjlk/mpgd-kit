@@ -9,7 +9,11 @@ describe('AIT authority fetch', () => {
     const resource = new URL('https://example.test/api/iap/verify');
     const init = { method: 'POST', body: '{}', headers: { 'Idempotency-Key': 'purchase-1' } };
     const dependencies = {
-      fetch: vi.fn(function (this: unknown, actualResource: RequestInfo | URL, actualInit?: RequestInit) {
+      fetch: vi.fn(function (
+        this: unknown,
+        actualResource: RequestInfo | URL,
+        actualInit?: RequestInit,
+      ) {
         expect(this).toBeUndefined();
         expect(actualResource).toBe(resource.href);
         expect(actualInit).toBe(init);

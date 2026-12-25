@@ -43,7 +43,9 @@ export interface RenderJsonSchemaFilesInput {
 }
 
 /** One file per named schema, each carrying only the components it references, plus an index. */
-export function renderJsonSchemaFiles(input: RenderJsonSchemaFilesInput): readonly JsonSchemaFile[] {
+export function renderJsonSchemaFiles(
+  input: RenderJsonSchemaFilesInput,
+): readonly JsonSchemaFile[] {
   const components = input.collection.components.schemas ?? {};
   if (input.collection.schemas.length !== input.names.length) {
     throw new Error(`typia produced an unexpected number of ${input.label} schemas.`);

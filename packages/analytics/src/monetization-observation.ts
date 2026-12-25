@@ -14,8 +14,16 @@ export interface MonetizationObservation {
 }
 export type MonetizationObserver = (event: MonetizationObservation) => void | Promise<void>;
 export interface MonetizationAttempt {
-  stage(stage: MonetizationObservation['stage'], status: MonetizationObservation['status'], errorCode?: string): void;
-  finish(stage: MonetizationObservation['stage'], status: Exclude<MonetizationObservation['status'], 'requested'>, errorCode?: string): void;
+  stage(
+    stage: MonetizationObservation['stage'],
+    status: MonetizationObservation['status'],
+    errorCode?: string,
+  ): void;
+  finish(
+    stage: MonetizationObservation['stage'],
+    status: Exclude<MonetizationObservation['status'], 'requested'>,
+    errorCode?: string,
+  ): void;
 }
 
 /**
@@ -47,7 +55,11 @@ export function createMonetizationAttempt(input: {
   const startedAt = readClock();
   const valid = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/u.test(operationId)
     && (productId === undefined || /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/u.test(productId));
-  const emit = (stage: MonetizationObservation['stage'], status: MonetizationObservation['status'], errorCode?: string): void => {
+  const emit = (
+    stage: MonetizationObservation['stage'],
+    status: MonetizationObservation['status'],
+    errorCode?: string,
+  ): void => {
     if (!valid || !observer) {
       return;
     }

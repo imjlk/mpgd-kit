@@ -12,7 +12,10 @@ import type { StarterContext } from '../runtime/gameContext';
  * catalog sells a non-consumable such as REMOVE_ADS). The grant still comes
  * only from the backend ledger (`restorePurchases.ts`). Returns the disposer.
  */
-export function mountRestorePurchasesButton(mount: HTMLElement, context: StarterContext): () => void {
+export function mountRestorePurchasesButton(
+  mount: HTMLElement,
+  context: StarterContext,
+): () => void {
   const services = context.gameServices;
   const restore = createStarterRestorePurchases({
     gateway: context.platform,

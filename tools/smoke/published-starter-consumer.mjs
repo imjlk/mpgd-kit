@@ -244,7 +244,11 @@ export function collectPublishedPackageSpecs(directory) {
       const manifest = JSON.parse(readFileSync(path, 'utf8'));
       for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
         const dependencies = manifest[field];
-        if (dependencies === null || typeof dependencies !== 'object' || Array.isArray(dependencies)) {
+        if (
+          dependencies === null ||
+          typeof dependencies !== 'object' ||
+          Array.isArray(dependencies)
+        ) {
           continue;
         }
         for (const [name, spec] of Object.entries(dependencies)) {

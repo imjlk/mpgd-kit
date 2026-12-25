@@ -24,7 +24,9 @@ type Call = readonly [method: keyof CapacitorHapticsPlugin, options?: unknown];
 
 function createPlugin(fail?: () => never) {
   const calls: Call[] = [];
-  const record = (method: keyof CapacitorHapticsPlugin) => async (options?: unknown): Promise<void> => {
+  const record = (method: keyof CapacitorHapticsPlugin) => async (
+    options?: unknown,
+  ): Promise<void> => {
     calls.push(options === undefined ? [method] : [method, options]);
     fail?.();
   };

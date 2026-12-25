@@ -56,7 +56,9 @@ const storeVectors = vectors.filter((vector) => vector.wallet === undefined);
  * `complete`, `update`, or `error` step has no counterpart in the SDK. The
  * remaining vectors name an evidence authority other than the purchase token.
  */
-export function onePlayVectorIncompatibility(vector: CommerceConformanceVector): string | undefined {
+export function onePlayVectorIncompatibility(
+  vector: CommerceConformanceVector,
+): string | undefined {
   const capabilities = createCommerceConformanceCapabilities(vector.profile);
   if (capabilities.authority.evidence !== 'client-token') {
     return `authority.evidence '${capabilities.authority.evidence}': ONE play purchases are verified `
@@ -260,7 +262,9 @@ const applicableVectors: readonly CommerceConformanceVector[] = [
 ];
 
 /** The SDK reason that yields a fixture error; the fixture names it as the `storeCode`. */
-function sdkReasonOf(result: Extract<CommerceConformanceRequestResultFixture, { error: unknown }>): string {
+function sdkReasonOf(
+  result: Extract<CommerceConformanceRequestResultFixture, { error: unknown }>,
+): string {
   return result.error.storeCode ?? 'payment_failed';
 }
 

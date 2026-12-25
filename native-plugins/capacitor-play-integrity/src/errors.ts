@@ -66,7 +66,8 @@ export interface PlayIntegrityPluginError {
 const unimplementedCodes: readonly string[] = ['UNIMPLEMENTED', 'UNAVAILABLE'];
 
 function isPlayIntegrityErrorCode(value: unknown): value is PlayIntegrityErrorCode {
-  return typeof value === 'string' && (playIntegrityErrorCodes as readonly string[]).includes(value);
+  return typeof value === 'string' &&
+    (playIntegrityErrorCodes as readonly string[]).includes(value);
 }
 
 /**

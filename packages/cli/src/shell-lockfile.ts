@@ -50,7 +50,9 @@ function readScalar(raw: string): string | undefined {
  * older lockfile without importers, or a form this reader does not take
  * apart), and nothing is compared then.
  */
-export function readLockfileRootSpecifiers(content: string): ReadonlyMap<string, ShellLockfileDependency> | undefined {
+export function readLockfileRootSpecifiers(
+  content: string,
+): ReadonlyMap<string, ShellLockfileDependency> | undefined {
   const lines = content.replace(/\r\n/gu, '\n').split('\n');
   const importers = lines.indexOf('importers:');
   if (importers < 0) {
@@ -126,7 +128,9 @@ function hasEntries(value: unknown): boolean {
  * peer dependencies of the shell's own (which pnpm may install and record),
  * and overrides or resolutions.
  */
-export function readShellLockfileDrift(shellDirectory: string): readonly ShellLockfileDrift[] | undefined {
+export function readShellLockfileDrift(
+  shellDirectory: string,
+): readonly ShellLockfileDrift[] | undefined {
   const lockfile = path.join(shellDirectory, 'pnpm-lock.yaml');
   const manifest = path.join(shellDirectory, 'package.json');
   if (!existsSync(lockfile) || !lstatSync(lockfile).isFile()
@@ -141,7 +145,12 @@ export function readShellLockfileDrift(shellDirectory: string): readonly ShellLo
   } catch {
     return undefined;
   }
-  if (locked === undefined || typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+  if (
+    locked === undefined ||
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    Array.isArray(parsed)
+  ) {
     return undefined;
   }
   const shellPackage = parsed as Readonly<Record<string, unknown>>;

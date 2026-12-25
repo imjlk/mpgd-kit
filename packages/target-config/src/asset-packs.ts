@@ -27,8 +27,14 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function assertAssetPackDeliveryPolicy(input: unknown): asserts input is AssetPackDeliveryPolicy {
-  if (!record(input) || (input.defaultLocation !== 'packaged' && input.defaultLocation !== 'remote')) {
+export function assertAssetPackDeliveryPolicy(
+  input: unknown,
+): asserts input is AssetPackDeliveryPolicy {
+  if (
+    !record(input) ||
+    (input.defaultLocation !== 'packaged' &&
+    input.defaultLocation !== 'remote')
+  ) {
     throw new Error('assetPacks.defaultLocation must be packaged or remote');
   }
   const keys = new Set([
@@ -78,7 +84,9 @@ export function assertAssetPackDeliveryPolicy(input: unknown): asserts input is 
   }
 }
 
-export function assertAssetPackTargetPolicy(input: unknown): asserts input is AssetPackTargetPolicy {
+export function assertAssetPackTargetPolicy(
+  input: unknown,
+): asserts input is AssetPackTargetPolicy {
   assertAssetPackDeliveryPolicy(input);
   const buildConfig = (input as unknown as Record<string, unknown>).buildConfig;
   if (typeof buildConfig !== 'string' || !buildConfig.trim()) {
@@ -151,7 +159,13 @@ export function createAssetPackTargetURLResolver(
   const locations = resolveAssetPackLocations(policy, packs);
   const revisions = new Map(packs.map((pack) => [pack.packId, pack.revision]));
   const local = new URL(packagedBaseUrl);
-  if (!local.pathname.endsWith('/') || local.username || local.password || local.search || local.hash) {
+  if (
+    !local.pathname.endsWith('/') ||
+    local.username ||
+    local.password ||
+    local.search ||
+    local.hash
+  ) {
     throw new Error('Packaged asset base must be a directory URL');
   }
   const remote = policy.remoteBaseUrl;

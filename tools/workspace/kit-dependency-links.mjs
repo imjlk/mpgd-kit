@@ -122,7 +122,7 @@ export function isKitDependencyLinkOwnedBy(entry, owner) {
 export function findKitBuildInstallRoot(gameDirectory) {
   const gameRoot = realpathSync.native(gameDirectory);
   let packageRoot;
-  for (let directory = gameRoot; ; directory = dirname(directory)) {
+  for (let directory = gameRoot;; directory = dirname(directory)) {
     if (existsSync(join(directory, 'pnpm-workspace.yaml'))) {
       return directory;
     }

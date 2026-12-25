@@ -94,7 +94,11 @@ export function createAdSession(input: {
   assertId(input.providerId, 'providerId');
   assertId(input.invocationId, 'invocationId');
   assertFormat(input.format);
-  if (input.rewardSignal !== undefined && input.rewardSignal !== 'immediate' && input.rewardSignal !== 'delayed') {
+  if (
+    input.rewardSignal !== undefined &&
+    input.rewardSignal !== 'immediate' &&
+    input.rewardSignal !== 'delayed'
+  ) {
     throw new TypeError('Invalid ad reward signal.');
   }
   return Object.freeze({
@@ -276,7 +280,9 @@ export function assertAdShowResult(value: unknown): AdShowResult {
     assertReason(record.reason);
   }
   if ((record.format === 'interstitial') !== (record.eligibility === 'not-applicable')
-    || ((record.outcome === 'shown' || record.outcome === 'skipped') && record.presentation !== 'closed')
+    || ((record.outcome === 'shown' ||
+      record.outcome === 'skipped') &&
+      record.presentation !== 'closed')
     || (record.presentation === 'unknown' && record.outcome !== 'pending')
     || (record.outcome === 'pending' && record.presentation !== 'unknown')
     || (record.outcome === 'unavailable' && record.presentation !== 'not-started')
@@ -321,7 +327,11 @@ export function toAdAdapter(provider: AdProvider): AdAdapter {
   if (provider.rewardSignal !== 'immediate' && provider.rewardSignal !== 'delayed') {
     throw new TypeError('Invalid advertising provider reward signal.');
   }
-  if (provider.presentationAudio !== undefined && provider.presentationAudio !== 'requested' && provider.presentationAudio !== 'started') {
+  if (
+    provider.presentationAudio !== undefined &&
+    provider.presentationAudio !== 'requested' &&
+    provider.presentationAudio !== 'started'
+  ) {
     throw new TypeError('Invalid advertising presentation audio policy.');
   }
   return {
@@ -336,7 +346,9 @@ export function toAdAdapter(provider: AdProvider): AdAdapter {
       const result = assertAdShowResult(await provider.show({
         ...input, format: 'rewarded', invocationId: input.idempotencyKey,
       }));
-      if (result.format !== 'rewarded' || result.providerId !== provider.id || result.invocationId !== input.idempotencyKey) {
+      if (
+        result.format !== 'rewarded' || result.providerId !== provider.id || result.invocationId !== input.idempotencyKey
+      ) {
         throw new TypeError('Ad result does not match its invocation.');
       }
       let status: 'completed' | 'pending' | 'skipped' | 'unavailable' | 'failed';
@@ -355,7 +367,9 @@ export function toAdAdapter(provider: AdProvider): AdAdapter {
       const result = assertAdShowResult(await provider.show({
         ...input, format: 'interstitial', invocationId, idempotencyKey: invocationId,
       }));
-      if (result.format !== 'interstitial' || result.providerId !== provider.id || result.invocationId !== invocationId) {
+      if (
+        result.format !== 'interstitial' || result.providerId !== provider.id || result.invocationId !== invocationId
+      ) {
         throw new TypeError('Ad result does not match its invocation.');
       }
       let status: 'shown' | 'unavailable' | 'skipped' = 'skipped';

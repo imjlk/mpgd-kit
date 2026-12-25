@@ -132,7 +132,10 @@ await test('Windows package transfer preserves dist and rejects wrong provenance
     }
     const metadataPath = join(evidence, 'windows-kit-build/source-starter.json');
     const originalMetadata = readFileSync(metadataPath, 'utf8');
-    for (const [key, value] of Object.entries({ gitSha: 'b'.repeat(40), runId: '124', platform: 'Linux', architecture: 'ARM64', shard: 'remaining', schemaVersion: 1 })) {
+    for (
+      const [key, value] of
+      Object.entries({ gitSha: 'b'.repeat(40), runId: '124', platform: 'Linux', architecture: 'ARM64', shard: 'remaining', schemaVersion: 1 })
+    ) {
       const metadata: unknown = JSON.parse(originalMetadata);
       assert.ok(isObject(metadata));
       metadata[key] = value;

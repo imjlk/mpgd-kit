@@ -555,7 +555,11 @@ function validatePlanTargets(plan: MutablePlan): void {
   }
 }
 
-function rejectUnknownFields(entry: Record<string, unknown>, allowed: readonly string[], label: string): void {
+function rejectUnknownFields(
+  entry: Record<string, unknown>,
+  allowed: readonly string[],
+  label: string,
+): void {
   for (const key of Object.keys(entry)) {
     if (!allowed.includes(key)) {
       throw new Error(`${label} has an unsupported field: ${key}.`);

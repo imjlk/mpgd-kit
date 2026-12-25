@@ -93,7 +93,8 @@ export function isDsymIdentityList(value: unknown): value is readonly NativeDsym
 
 /** A dSYM bundle file name: no path separator or control character, not hidden. */
 export function isDsymBundleName(name: string): boolean {
-  return name.length <= 255 && /^[^./\\\u0000-\u001f\u007f][^/\\\u0000-\u001f\u007f]*\.dSYM$/u.test(name);
+  return name.length <= 255 &&
+    /^[^./\\\u0000-\u001f\u007f][^/\\\u0000-\u001f\u007f]*\.dSYM$/u.test(name);
 }
 
 /**

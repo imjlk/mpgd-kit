@@ -13,7 +13,10 @@ export interface JavaScriptEntry {
 }
 
 /** Exact paths keep existing migration debt from silently allowing new JavaScript. */
-export function validateJavaScriptInventory(files: readonly string[], entries: readonly JavaScriptEntry[]): string[] {
+export function validateJavaScriptInventory(
+  files: readonly string[],
+  entries: readonly JavaScriptEntry[],
+): string[] {
   const errors: string[] = [];
   const existing = new Set(files);
   const registered = new Set<string>();
@@ -25,7 +28,12 @@ export function validateJavaScriptInventory(files: readonly string[], entries: r
     if (!existing.has(entry.file)) {
       errors.push(`Stale JavaScript entry: ${entry.file}`);
     }
-    if (!/\.(?:[cm]?js|jsx)$/.test(entry.file) || /[*?\[\]\\]/.test(entry.file) || entry.file.startsWith('/') || entry.file.split('/').includes('..')) {
+    if (
+      !/\.(?:[cm]?js|jsx)$/.test(entry.file) ||
+      /[*?\[\]\\]/.test(entry.file) ||
+      entry.file.startsWith('/') ||
+      entry.file.split('/').includes('..')
+    ) {
       errors.push(`JavaScript inventory requires an exact repository-relative path: ${entry.file}`);
     }
     if (!entry.reason.trim()) {

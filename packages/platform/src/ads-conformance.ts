@@ -142,7 +142,8 @@ export function assertAdConformanceVector(value: unknown): AdConformanceVector {
   }
   if ((profile.policyEnabled !== undefined && typeof profile.policyEnabled !== 'boolean')
     || (profile.actionRequired !== undefined && typeof profile.actionRequired !== 'boolean')
-    || (profile.preparation !== undefined && !['ready', 'deferred', 'unavailable', 'failed'].includes(profile.preparation as string))) {
+    || (profile.preparation !== undefined &&
+      !['ready', 'deferred', 'unavailable', 'failed'].includes(profile.preparation as string))) {
     throw new TypeError('Invalid advertising vector policy or preparation.');
   }
   for (const supplied of record.steps) {
@@ -152,7 +153,9 @@ export function assertAdConformanceVector(value: unknown): AdConformanceVector {
       throw new TypeError('Invalid advertising vector actor/action.');
     }
     if (['start', 'disposeView', 'started', 'rewardEarned', 'closed', 'failed', 'grant', 'reject', 'recover'].includes(step.action)
-      && (typeof step.invocationId !== 'string' || step.invocationId.trim() === '' || step.invocationId.length > 512)) {
+      && (typeof step.invocationId !== 'string' ||
+        step.invocationId.trim() === '' ||
+        step.invocationId.length > 512)) {
       throw new TypeError('Invalid advertising step invocation identity.');
     }
     if (step.action === 'start' || step.action === 'prepare') {
@@ -170,7 +173,11 @@ export function assertAdConformanceVector(value: unknown): AdConformanceVector {
         }
       }
     }
-    if (step.actor === 'clock' && (!Number.isSafeInteger(step.milliseconds) || (step.milliseconds as number) < 0)) {
+    if (
+      step.actor === 'clock' &&
+      (!Number.isSafeInteger(step.milliseconds) ||
+      (step.milliseconds as number) < 0)
+    ) {
       throw new TypeError('Invalid advertising clock advance.');
     }
     if ((step.action === 'block' || step.action === 'release')
@@ -187,7 +194,10 @@ export function assertAdConformanceVector(value: unknown): AdConformanceVector {
 
 function assertExpectation(value: unknown): void {
   const expected = asRecord(value);
-  if (Object.keys(expected).length === 0 || Object.keys(expected).some((key) => !observationKeys.has(key))) {
+  if (
+    Object.keys(expected).length === 0 ||
+    Object.keys(expected).some((key) => !observationKeys.has(key))
+  ) {
     throw new TypeError('Invalid advertising vector expectations.');
   }
 }
@@ -236,7 +246,11 @@ function cloneValue(value: unknown, depth: number): AdConformanceValue {
   throw new TypeError('Invalid advertising conformance value.');
 }
 
-function assertMatches(actual: AdConformanceValue, expected: AdConformanceValue, path: string): void {
+function assertMatches(
+  actual: AdConformanceValue,
+  expected: AdConformanceValue,
+  path: string,
+): void {
   if (Array.isArray(expected)) {
     if (!Array.isArray(actual) || actual.length !== expected.length) {
       throw new Error(`Advertising observation differs at ${path}.`);

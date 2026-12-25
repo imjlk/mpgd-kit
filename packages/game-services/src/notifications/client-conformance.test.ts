@@ -163,7 +163,9 @@ function createWorkerRoutes(
   };
 }
 
-function createClientBackend(input: CreateNotificationConformanceBackendInput): NotificationConformanceBackend {
+function createClientBackend(
+  input: CreateNotificationConformanceBackendInput,
+): NotificationConformanceBackend {
   const { entry, clock } = input;
   const store = createInMemoryNotificationStore();
   const answers: NotificationConformanceProviderResult[] = [];
@@ -238,7 +240,12 @@ function createClientBackend(input: CreateNotificationConformanceBackendInput): 
     },
     getHeaders: () => (current === undefined ? {} : { authorization: `Bearer ${current.id}` }),
   });
-  const record = (outcome: NotificationDeliveryOutcome, key: string, topic: string, player: string): void => {
+  const record = (
+    outcome: NotificationDeliveryOutcome,
+    key: string,
+    topic: string,
+    player: string,
+  ): void => {
     deliveries.push({ ...outcome, idempotencyKey: key, topic, player, at: clock.now() });
   };
   const noticePolicy = resolveNotificationNoticePolicy(input.deployment);
@@ -383,7 +390,9 @@ function createClientBackend(input: CreateNotificationConformanceBackendInput): 
         const request = send?.request;
         if (request !== undefined || before.has(sendKey)) {
           const previous = [...deliveries].reverse().find((delivered) => delivered.idempotencyKey === sendKey);
-          if (previous === undefined || JSON.stringify(stripMeta(previous)) !== JSON.stringify(outcome)) {
+          if (
+            previous === undefined || JSON.stringify(stripMeta(previous)) !== JSON.stringify(outcome)
+          ) {
             record(outcome, sendKey, request?.topic ?? previous?.topic ?? '', request?.player ?? previous?.player ?? '');
           }
         }

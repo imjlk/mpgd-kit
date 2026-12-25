@@ -615,7 +615,10 @@ export class InMemoryGameServicesStore implements GameServicesStore {
       // above, as the D1 eraser selects it.
       const aboutKeptRevocation = note.revocationLedgerEntryId !== undefined
         && keptRevocationIds.has(note.revocationLedgerEntryId);
-      if (note.revocationLedgerEntryId !== undefined && deletedRevocationIds.has(note.revocationLedgerEntryId)) {
+      if (
+        note.revocationLedgerEntryId !== undefined &&
+        deletedRevocationIds.has(note.revocationLedgerEntryId)
+      ) {
         // It points at a revocation deleted with the player's other grant.
         this.notesById.delete(note.noteId);
         deleted += 1;
@@ -3177,7 +3180,11 @@ async function readRequestText(request: Request, maxBodyBytes: number): Promise<
   return new TextDecoder().decode(bytes);
 }
 
-function jsonResponse(body: unknown, status: number, corsHeaders: CorsHeaders | undefined): Response {
+function jsonResponse(
+  body: unknown,
+  status: number,
+  corsHeaders: CorsHeaders | undefined,
+): Response {
   const headers = new Headers({
     'content-type': 'application/json; charset=utf-8',
   });
@@ -3189,7 +3196,11 @@ function jsonResponse(body: unknown, status: number, corsHeaders: CorsHeaders | 
   });
 }
 
-function textResponse(body: string, status: number, corsHeaders: CorsHeaders | undefined): Response {
+function textResponse(
+  body: string,
+  status: number,
+  corsHeaders: CorsHeaders | undefined,
+): Response {
   const headers = new Headers();
   applyCorsHeaders(headers, corsHeaders);
 

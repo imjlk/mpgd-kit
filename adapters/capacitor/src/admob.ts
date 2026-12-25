@@ -403,7 +403,9 @@ export function createCapacitorAdMobRewardedProvider(
   const show = async (supplied: AdShowInput): Promise<AdShowResult> => {
     const request = assertAdShowInput(supplied);
     const available = availability(request);
-    const result = (state: Omit<AdShowResult, 'providerId' | 'invocationId' | 'format'>): AdShowResult =>
+    const result = (
+      state: Omit<AdShowResult, 'providerId' | 'invocationId' | 'format'>,
+    ): AdShowResult =>
       assertAdShowResult({
         providerId,
         invocationId: request.invocationId,
@@ -538,7 +540,9 @@ export function createCapacitorAdMobRewardedProvider(
         sdk.addListener(RewardAdPluginEvents.FailedToLoad, (error) => {
           // Android NO_FILL is 3 in both the legacy SDK (AdMob 8) and the
           // Next-Gen SDK (AdMob 9); 9 is the legacy mediation no-fill.
-          if (nativeTarget === 'android' && (error.code === 3 || error.code === 9) || nativeTarget === 'ios' && error.code === 1) {
+          if (
+            nativeTarget === 'android' && (error.code === 3 || error.code === 9) || nativeTarget === 'ios' && error.code === 1
+          ) {
             loadFailure = 'no-fill';
           }
         }),
@@ -604,7 +608,8 @@ export function createCapacitorAdMobRewardedProvider(
       // is useful even when the caller's deadline precedes an earned SDK callback.
       emit({ type: 'requested', claimEvidence: candidate });
       displayCalled = true;
-      timer = setTimeout(() => { uncertainSdk.add(sdk); emit({ type: 'unknown' }); finish('timeout'); }, showTimeoutMs);
+      timer =
+        setTimeout(() => { uncertainSdk.add(sdk); emit({ type: 'unknown' }); finish('timeout'); }, showTimeoutMs);
       const unknownOutcome = () => {
         if (!closed && !terminalSettled) {
           uncertainSdk.add(sdk);

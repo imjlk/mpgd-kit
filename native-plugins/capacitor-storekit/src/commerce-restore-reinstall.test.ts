@@ -364,7 +364,11 @@ for (const removeAds of ['unfinished', 'flag-omitted'] as const) {
 async function createUnboundWorld(
   finishSupport: 'supported' | 'unimplemented' | 'absent',
 ): Promise<World> {
-  const unbound = (transactionId: string, productId: string, type: 'consumable' | 'non_consumable') => ({
+  const unbound = (
+    transactionId: string,
+    productId: string,
+    type: 'consumable' | 'non_consumable',
+  ) => ({
     transactionId,
     originalTransactionId: transactionId,
     productId,

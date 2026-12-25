@@ -75,7 +75,9 @@ function validatePackageMetadata(name: string, packageJson: PackageJson): void {
   }
 }
 
-function readRootExport(packageJson: PackageJson): { readonly types?: string; readonly default?: string } {
+function readRootExport(
+  packageJson: PackageJson,
+): { readonly types?: string; readonly default?: string } {
   if (typeof packageJson.exports !== 'object' || packageJson.exports === null) {
     throw new Error(`${packageJson.name ?? 'package'} must define exports`);
   }

@@ -79,17 +79,27 @@ const serviceTopic: NotificationTopicDeclaration = {
   copy: { ko: { title: '도전', body: '{{name}}님이 도전했어요.' } },
 };
 
-function vectorCatalog(topics: readonly NotificationTopicDeclaration[]): NotificationServiceCatalog {
+function vectorCatalog(
+  topics: readonly NotificationTopicDeclaration[],
+): NotificationServiceCatalog {
   return { defaultLocale: 'ko', topicsFor: () => topics };
 }
 
-const session = (player: string, installationId = 'install-1', sessionId = `s-${player}-${installationId}`): NotificationSession => ({
+const session = (
+  player: string,
+  installationId = 'install-1',
+  sessionId = `s-${player}-${installationId}`,
+): NotificationSession => ({
   player,
   sessionId,
   installationId,
 });
 
-async function expectCode(promise: Promise<unknown>, code: string, message?: string): Promise<void> {
+async function expectCode(
+  promise: Promise<unknown>,
+  code: string,
+  message?: string,
+): Promise<void> {
   await assert.rejects(promise, (error: unknown) => {
     assert.equal((error as { readonly code?: unknown }).code, code, message);
     return true;
@@ -2024,7 +2034,8 @@ for (const claimLeaseSeconds of [1, 86_400]) {
   });
   await service.deliver({ idempotencyKey: 'a-1', player: 'p-1', topic: 'friend-challenge' });
   const dueIn = (): number =>
-    (Date.parse(notificationSendDueAt(store.inspect().sends[0] as NotificationStoredSend) ?? '') - Date.parse(time.now()))
+    (Date.parse(notificationSendDueAt(store.inspect().sends[0] as NotificationStoredSend) ?? '') -
+      Date.parse(time.now()))
     / 1000;
   const waits = [dueIn()];
   time.advance(299);

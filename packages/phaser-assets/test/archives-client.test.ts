@@ -794,7 +794,9 @@ describe('bounded ZIP decode client', () => {
   it.each([
     true,
     false,
-  ])('returns buffered entries when the worker replies to releases synchronously (buffered first: %s)', async (bufferedFirst) => {
+  ])('returns buffered entries when the worker replies to releases synchronously (buffered first: %s)', async (
+    bufferedFirst,
+  ) => {
     const zip = fixture();
     const createSyncReplyWorker = (): ZipDecodeWorkerLike => {
       const listeners: ((event: MessageEvent<ArchiveWorkerResponse>) => void)[] = [];

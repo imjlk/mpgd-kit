@@ -219,7 +219,7 @@ export async function installDependencies(input: {
 }): Promise<void> {
   // workerd's install script sometimes resolves another workerd version's
   // binary while pnpm is still linking; a repeated install completes it.
-  for (let attempt = 1; ; attempt += 1) {
+  for (let attempt = 1;; attempt += 1) {
     const install = await run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], {
       cwd: input.checkout,
       env: input.env,
@@ -251,7 +251,11 @@ export async function installDependencies(input: {
 }
 
 /** The replicate's change against its snapshot commit, untracked files included. */
-export async function captureDiff(checkout: string, base: string, env: Readonly<Record<string, string>>): Promise<string> {
+export async function captureDiff(
+  checkout: string,
+  base: string,
+  env: Readonly<Record<string, string>>,
+): Promise<string> {
   const indexEnv = { ...env, GIT_INDEX_FILE: join(checkout, '.git', 'eval-index') };
   await runChecked('git', ['read-tree', base], { cwd: checkout, env: indexEnv });
   await runChecked('git', ['add', '-A'], { cwd: checkout, env: indexEnv });

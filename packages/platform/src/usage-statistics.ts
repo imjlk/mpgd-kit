@@ -79,13 +79,16 @@ export interface UsageStatisticsChoiceStoreOptions {
  * as the text it stores. Any other stored text counts as unreadable rather
  * than as no choice: it may have been a refusal.
  */
-export function createUsageStatisticsChoiceStore(options: UsageStatisticsChoiceStoreOptions): UsageStatisticsChoiceStore {
+export function createUsageStatisticsChoiceStore(
+  options: UsageStatisticsChoiceStoreOptions,
+): UsageStatisticsChoiceStore {
   const { key } = options;
   if (typeof key !== 'string' || key.trim().length === 0) {
     throw new TypeError('A usage statistics choice store needs a non-empty key.');
   }
   const storage = (): UsageStatisticsStorage => {
-    const found = options.storage ?? (globalThis as { readonly localStorage?: UsageStatisticsStorage }).localStorage;
+    const found = options.storage ??
+      (globalThis as { readonly localStorage?: UsageStatisticsStorage }).localStorage;
     if (found === undefined || found === null) {
       throw new Error('No storage for the usage statistics choice.');
     }
@@ -473,7 +476,9 @@ export function createUsageStatisticsCollectionPreference(
   };
 }
 
-function resolveGate(options: Pick<UsageStatisticsRequestOptions, 'mode' | 'eligible'>): UsageStatisticsGate {
+function resolveGate(
+  options: Pick<UsageStatisticsRequestOptions, 'mode' | 'eligible'>,
+): UsageStatisticsGate {
   if (!isUsageStatisticsProductionMode(options.mode)) {
     return 'non-production';
   }
@@ -523,7 +528,9 @@ const timedOut: unique symbol = Symbol('timed out');
  * `usageStatisticsSinkTimeoutMs`. The call starts at once; a sink that throws
  * rejects, and one that answers too late resolves `timedOut`.
  */
-async function askSink<T>(call: () => T | Promise<T>): Promise<{ readonly answer: Promise<T>; readonly result: T | typeof timedOut }> {
+async function askSink<T>(
+  call: () => T | Promise<T>,
+): Promise<{ readonly answer: Promise<T>; readonly result: T | typeof timedOut }> {
   const answer = (async () => call())();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -541,7 +548,9 @@ async function askSink<T>(call: () => T | Promise<T>): Promise<{ readonly answer
   }
 }
 
-async function readStatus(sink: PlatformAnalyticsSink): Promise<PlatformAnalyticsStatus | undefined> {
+async function readStatus(
+  sink: PlatformAnalyticsSink,
+): Promise<PlatformAnalyticsStatus | undefined> {
   try {
     const { result } = await askSink(() => sink.getStatus());
     return result === timedOut ? undefined : readPlatformAnalyticsStatus(result);

@@ -47,15 +47,25 @@ export interface AdClaimEvidenceObservation {
 /** Connect late SDK candidates to the reserved journal operation, without reopening UI. */
 export function createAdClaimEvidenceRecoveryObserver(input: {
   readonly recovery: {
-    recoverRewardResult(idempotencyKey: string, reward: { readonly status: 'pending'; readonly rewardGranted: false; readonly evidence: PlatformEvidenceEnvelope }): Promise<GameServicesRewardedAdResult>;
+    recoverRewardResult(
+      idempotencyKey: string,
+      reward: { readonly status: 'pending'; readonly rewardGranted: false; readonly evidence: PlatformEvidenceEnvelope },
+    ): Promise<GameServicesRewardedAdResult>;
   };
   /** Application-owned settlement observation, never a view-scoped SDK grant callback. */
-  readonly onResult?: (request: AdShowInput, result: GameServicesRewardedAdResult) => void | Promise<void>;
+  readonly onResult?: (
+    request: AdShowInput,
+    result: GameServicesRewardedAdResult,
+  ) => void | Promise<void>;
 }): (observation: AdClaimEvidenceObservation) => Promise<void> {
   const recover = input.recovery.recoverRewardResult.bind(input.recovery);
   return async (observation) => {
     const request = assertAdShowInput(observation.input);
-    if (request.format !== 'rewarded' || (observation.eligibility !== 'eligible' && observation.eligibility !== 'unknown')) {
+    if (
+      request.format !== 'rewarded' ||
+      (observation.eligibility !== 'eligible' &&
+      observation.eligibility !== 'unknown')
+    ) {
       throw new TypeError('Late claim observation must belong to a rewarded invocation.');
     }
     const result = assertAdShowResult({
@@ -108,7 +118,9 @@ export function createCoordinatedAdProvider(input: {
   /** Application-owned claim/journal observer, never a grant callback. Survives view disposal. */
   readonly onClaimEvidence?: (observation: AdClaimEvidenceObservation) => void | Promise<void>;
   /** Application-owned provider settlement after a caller deadline; never a UI callback. */
-  readonly onLateResult?: (observation: { readonly input: AdShowInput; readonly result: AdShowResult }) => void | Promise<void>;
+  readonly onLateResult?: (
+    observation: { readonly input: AdShowInput; readonly result: AdShowResult },
+  ) => void | Promise<void>;
 }): CoordinatedAdProvider {
   const provider = input.provider;
   // Validate protocol metadata before installing any external observer.
@@ -133,7 +145,10 @@ export function createCoordinatedAdProvider(input: {
   let disposed = false;
   let detached = false;
 
-  function emit(flight: Flight, event: Omit<AdPresentationEvent, 'providerId' | 'invocationId' | 'sequence'>): void {
+  function emit(
+    flight: Flight,
+    event: Omit<AdPresentationEvent, 'providerId' | 'invocationId' | 'sequence'>,
+  ): void {
     const sequence = (outputSequences.get(flight.input.invocationId) ?? 0) + 1;
     outputSequences.set(flight.input.invocationId, sequence);
     const published = assertAdPresentationEvent({
@@ -146,7 +161,11 @@ export function createCoordinatedAdProvider(input: {
       observe(() => listener(published), input.onObserverError);
     }
   }
-  function evidence(flight: Flight, candidate: PlatformEvidenceEnvelope, eligibility: 'eligible' | 'unknown'): void {
+  function evidence(
+    flight: Flight,
+    candidate: PlatformEvidenceEnvelope,
+    eligibility: 'eligible' | 'unknown',
+  ): void {
     if (!flight.delivered) {
       return;
     }
@@ -168,7 +187,11 @@ export function createCoordinatedAdProvider(input: {
     );
   }
   function lateResult(flight: Flight, result: AdShowResult): void {
-    if (!flight.delivered || flight.hasObservedCandidate && (result.eligibility === 'not-earned' || result.presentation === 'not-started')) {
+    if (
+      !flight.delivered ||
+      flight.hasObservedCandidate && (result.eligibility === 'not-earned' ||
+      result.presentation === 'not-started')
+    ) {
       return;
     }
     const fingerprint = JSON.stringify(result);
@@ -193,7 +216,10 @@ export function createCoordinatedAdProvider(input: {
     }
   }
   function updateLease(flight: Flight): void {
-    if (flight.session.presentation === 'closed' || flight.session.terminal && flight.session.presentation === 'not-started') {
+    if (
+      flight.session.presentation === 'closed' ||
+      flight.session.terminal && flight.session.presentation === 'not-started'
+    ) {
       flight.lease?.confirmClosed();
     } else if (flight.session.presentation === 'unknown') {
       flight.lease?.markUnknown();
@@ -221,15 +247,21 @@ export function createCoordinatedAdProvider(input: {
         lateResult(flight, assertAdShowResult({ providerId: id, invocationId: flight.input.invocationId, format: flight.input.format,
           outcome: 'failed', presentation: 'not-started', eligibility: flight.input.format === 'rewarded' ? 'not-earned' : 'not-applicable', reason: event.reason }));
       }
-      if (!previous.terminal || event.type === 'reward-earned' && next.evidence !== previous.evidence) {
+      if (
+        !previous.terminal || event.type === 'reward-earned' && next.evidence !== previous.evidence
+      ) {
         if (event.type !== 'reward-earned' || next.evidence !== previous.evidence) {
           emit(flight, event);
         }
       }
-      if (event.type === 'reward-earned' && next.evidence !== previous.evidence && next.evidence !== undefined) {
+      if (
+        event.type === 'reward-earned' && next.evidence !== previous.evidence && next.evidence !== undefined
+      ) {
         evidence(flight, flight.claimEvidence ?? next.evidence, 'eligible');
       }
-      if (event.type === 'requested' && next.claimEvidence !== undefined && next.claimEvidence !== previous.claimEvidence) {
+      if (
+        event.type === 'requested' && next.claimEvidence !== undefined && next.claimEvidence !== previous.claimEvidence
+      ) {
         evidence(
           flight,
           next.claimEvidence,
@@ -329,7 +361,8 @@ export function createCoordinatedAdProvider(input: {
   }
   function unknown(flight: Flight): void {
     if (!flight.session.terminal && flight.session.presentation !== 'closed') {
-      flight.session = Object.freeze({ ...flight.session, presentation: 'unknown', reason: 'outcome-unknown' });
+      flight.session =
+        Object.freeze({ ...flight.session, presentation: 'unknown', reason: 'outcome-unknown' });
       updateLease(flight);
       emit(flight, { type: 'unknown' });
     }
@@ -337,15 +370,28 @@ export function createCoordinatedAdProvider(input: {
   }
   function finish(flight: Flight, supplied: AdShowResult): void {
     const result = assertAdShowResult(supplied);
-    if (result.providerId !== id || result.invocationId !== flight.input.invocationId || result.format !== flight.input.format) {
+    if (
+      result.providerId !== id ||
+      result.invocationId !== flight.input.invocationId ||
+      result.format !== flight.input.format
+    ) {
       throw new TypeError('Advertising result belongs to another invocation.');
     }
-    if (result.presentation === 'not-started' && (flight.session.started || flight.session.eligibility === 'eligible')) {
+    if (
+      result.presentation === 'not-started' &&
+      (flight.session.started ||
+      flight.session.eligibility === 'eligible')
+    ) {
       throw new TypeError('Advertising result contradicts native presentation observations.');
     }
     const previous = flight.session;
-    flight.hasObservedCandidate ||= previous.evidence !== undefined || previous.claimEvidence !== undefined || result.evidence !== undefined || result.claimEvidence !== undefined;
-    if (previous.terminal && previous.presentation === 'not-started' && result.presentation !== 'not-started') {
+    flight.hasObservedCandidate ||=
+      previous.evidence !== undefined || previous.claimEvidence !== undefined || result.evidence !== undefined || result.claimEvidence !== undefined;
+    if (
+      previous.terminal &&
+      previous.presentation === 'not-started' &&
+      result.presentation !== 'not-started'
+    ) {
       // A less specific Promise cannot reopen a definitively failed native request.
       const terminal = observation(flight);
       lateResult(flight, terminal);
@@ -367,7 +413,10 @@ export function createCoordinatedAdProvider(input: {
     void previousEvidence;
     void previousReason;
     void previousClaimEvidence;
-    if (eligibility !== 'eligible' && eligibility !== 'unknown' || result.presentation === 'not-started') {
+    if (
+      eligibility !== 'eligible' && eligibility !== 'unknown' ||
+      result.presentation === 'not-started'
+    ) {
       flight.claimEvidence = undefined;
     } else if (result.claimEvidence !== undefined) {
       flight.claimEvidence ??= result.claimEvidence;

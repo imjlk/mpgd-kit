@@ -46,7 +46,8 @@ export const packageBuildToolchainFiles = [
 export function isPackageBuildOutputDirectory(parent: string, entry: string): boolean {
   return entry === '.build'
     || (entry === 'build'
-      && (existsSync(join(parent, 'build.gradle')) || existsSync(join(parent, 'build.gradle.kts'))));
+      && (existsSync(join(parent, 'build.gradle')) ||
+        existsSync(join(parent, 'build.gradle.kts'))));
 }
 
 export interface InputFingerprintOptions {

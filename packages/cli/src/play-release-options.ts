@@ -144,7 +144,9 @@ export function isWellKnownPlayTrack(track: string): boolean {
 }
 
 /** Production releases and every staged rollout need an explicit confirmation flag. */
-export function playReleaseNeedsConfirmation(request: Pick<PlayReleaseRequest, 'track' | 'status'>): boolean {
+export function playReleaseNeedsConfirmation(
+  request: Pick<PlayReleaseRequest, 'track' | 'status'>,
+): boolean {
   return isProductionTrack(request.track) || request.status === 'inProgress';
 }
 

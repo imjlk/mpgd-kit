@@ -62,7 +62,10 @@ const fixture: AdConformanceFixture = {
       sdkShows += 1;
       return new Promise<AdResult>((resolve) => { requests.set(input.requestId ?? '', resolve); });
     };
-    const client: Verse8AdsClient = { showRewarded: show, showInterstitial: async (input) => { const result = await show(input); if (result.status === 'rewarded') { throw new Error('Interstitial cannot earn a reward.'); } return result; } };
+    const client: Verse8AdsClient = { showRewarded: show, showInterstitial: async (input) => { const result = await show(input); if (
+      result.status === 'rewarded'
+    ) { throw new Error('Interstitial cannot earn a reward.'); }
+        return result; } };
     const original = createVerse8PlatformGateway({ adsClient: client,
       ...(profile.configured === true ? { resolveAdPlacementId: () => 'native-placement' } : {}),
       adPresentation: { subscribe(listener) { nativeListeners.add(listener); return () => { nativeListeners.delete(listener); }; } },
@@ -107,12 +110,21 @@ const fixture: AdConformanceFixture = {
     return {
       async step(step) {
         if (step.actor === 'game') {
-          if (step.action === 'prepare') { preparation = (await ads.preload({ placementId: String(step.placementId), format: 'rewarded' })).status; } else if (step.action === 'start') {
+          if (step.action === 'prepare') { preparation = (await ads.preload({ placementId: String(step.placementId), format: 'rewarded' })).status; } else if (
+            step.action === 'start'
+          ) {
             const id = String(step.invocationId);
             last = id;
             if (step.format === 'purchase') {
               if (gateway.commerce === undefined) { throw new Error('Coordinated Verse8 commerce provider missing.'); }
-              void gateway.commerce.requestPurchase({ logicalId: String(step.placementId), source: 'shop', idempotencyKey: id }).then((result) => { if (result.outcome === 'failed' && result.error.storeCode?.startsWith('PRESENTATION_') === true) { outcomes.set(id, 'unavailable'); reasons.set(id, result.error.storeCode === 'PRESENTATION_BUSY' ? 'busy' : result.error.storeCode.slice('PRESENTATION_'.length).toLowerCase()); return; } throw new Error('Purchase reached SDK during another presentation.'); }, (error: unknown) => {
+              void gateway.commerce.requestPurchase({ logicalId: String(step.placementId), source: 'shop', idempotencyKey: id }).then((
+                result,
+              ) => { if (
+                result.outcome === 'failed' && result.error.storeCode?.startsWith('PRESENTATION_') === true
+              ) { outcomes.set(id, 'unavailable'); reasons.set(id, result.error.storeCode === 'PRESENTATION_BUSY' ? 'busy' : result.error.storeCode.slice('PRESENTATION_'.length).toLowerCase()); return; }
+                throw new Error('Purchase reached SDK during another presentation.'); }, (
+                error: unknown,
+              ) => {
                 if (!(error instanceof Error) || !('code' in error)) { throw error; }
                 outcomes.set(id, 'unavailable');
                 reasons.set(id, String(error.code));
@@ -120,16 +132,26 @@ const fixture: AdConformanceFixture = {
             } else {
               const format = step.format === 'interstitial' ? 'interstitial' : 'rewarded';
               sessions.set(id, createAdSession({ providerId: ads.id, invocationId: id, format, rewardSignal: ads.rewardSignal }));
-              void ads.show({ placementId: String(step.placementId), invocationId: id, idempotencyKey: id, format }).then((result) => { outcomes.set(id, result.outcome); if (result.reason !== undefined) { reasons.set(id, result.reason); } });
+              void ads.show({ placementId: String(step.placementId), invocationId: id, idempotencyKey: id, format }).then((
+                result,
+              ) => { outcomes.set(id, result.outcome); if (
+                result.reason !== undefined
+              ) { reasons.set(id, result.reason); } });
             }
           } else { throw new Error('Disposal recovery requires a ledger fixture.'); }
         } else if (step.actor === 'sdk') {
           const id = String(step.invocationId);
           if (!requests.has(id)) { throw new Error('SDK event without original request.'); }
-          if (step.action === 'started') { emit(id, 'open'); } else if (step.action === 'closed') { emit(id, 'closed'); } else if (step.action === 'rewardEarned') { requests.get(id)?.({ status: 'rewarded', requestId: id }); } else { emit(id, 'not-started'); }
-        } else if (step.actor === 'clock') { await vi.advanceTimersByTimeAsync(Number(step.milliseconds)); } else if (step.actor === 'runtime') {
+          if (step.action === 'started') { emit(id, 'open'); } else if (step.action === 'closed') { emit(id, 'closed'); } else if (
+            step.action === 'rewardEarned'
+          ) { requests.get(id)?.({ status: 'rewarded', requestId: id }); } else { emit(id, 'not-started'); }
+        } else if (step.actor === 'clock') { await vi.advanceTimersByTimeAsync(Number(step.milliseconds)); } else if (
+          step.actor === 'runtime'
+        ) {
           const owner = String(step.owner);
-          if (step.action === 'block') { blocks.set(owner, execution.acquireBlock({ reason: owner, channels: ['simulation', 'gameplay-input', 'audio'] })); } else if (step.action === 'release') { blocks.get(owner)?.release(); blocks.delete(owner); } else { throw new Error('Journal recovery requires a ledger fixture.'); }
+          if (step.action === 'block') { blocks.set(owner, execution.acquireBlock({ reason: owner, channels: ['simulation', 'gameplay-input', 'audio'] })); } else if (
+            step.action === 'release'
+          ) { blocks.get(owner)?.release(); blocks.delete(owner); } else { throw new Error('Journal recovery requires a ledger fixture.'); }
         } else { throw new Error('This fixture cannot verify or grant rewards.'); }
         await flush();
       },

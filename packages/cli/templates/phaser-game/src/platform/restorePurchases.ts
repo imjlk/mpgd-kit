@@ -83,7 +83,9 @@ export function createStarterRestorePurchases(input: {
   const recoveryNow = (): RestoreRecovery | undefined =>
     typeof source === 'function' ? source() : source;
   // Shown while the run can still sign in, so the player has a retry, never a dead control.
-  const available = commerce !== undefined && (recoveryNow() !== undefined || input.ensureSession !== undefined);
+  const available = commerce !== undefined &&
+    (recoveryNow() !== undefined ||
+    input.ensureSession !== undefined);
   let running: Promise<StarterRestoreOutcome> | undefined;
   const run = async (): Promise<StarterRestoreOutcome> => {
     if (commerce === undefined) {

@@ -330,7 +330,9 @@ export type RecordNotificationNoticeInput = NotificationNoticeIdentity | Notific
  */
 export interface NotificationRuntime {
   getPermission(input: NotificationTopicsInput): Promise<NotificationRuntimePermissionSnapshot>;
-  requestPermission(input: NotificationRuntimeRequestPermissionInput): Promise<NotificationPermissionResult>;
+  requestPermission(
+    input: NotificationRuntimeRequestPermissionInput,
+  ): Promise<NotificationPermissionResult>;
   /** Game-rendered consent only (`permission.prompt` is 'game'). */
   revokePermission(input: NotificationTopicsInput): Promise<NotificationPermissionResult>;
   register(): Promise<void>;
@@ -1131,7 +1133,8 @@ export function toNotificationSubscriptionAdapter(
 function notificationFailureCode(error: unknown): NotificationErrorCode | undefined {
   let code: unknown;
   try {
-    code = typeof error === 'object' && error !== null ? (error as { readonly code?: unknown }).code : undefined;
+    code =
+      typeof error === 'object' && error !== null ? (error as { readonly code?: unknown }).code : undefined;
   } catch {
     // A getter or Proxy trap that throws: no code.
     return undefined;

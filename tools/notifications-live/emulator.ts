@@ -75,7 +75,10 @@ export function listsAndroidPackage(listOutput: string, name: string): boolean {
  * permission that only ends with it does not match; the first user's
  * section (user 0) comes first.
  */
-export function dumpsysPermissionGranted(dumpsysOutput: string, permission: string): boolean | undefined {
+export function dumpsysPermissionGranted(
+  dumpsysOutput: string,
+  permission: string,
+): boolean | undefined {
   const escaped = permission.replaceAll('.', '\\.');
   const match = new RegExp(`^\\s*${escaped}: granted=(true|false)`, 'mu').exec(dumpsysOutput);
   return match === null ? undefined : match[1] === 'true';
@@ -112,7 +115,10 @@ function permissionDetail(granted: boolean | undefined): string {
 /** An adb call that failed: the device went away, or adb could not run. */
 class AdbCallFailed extends Error {}
 
-export function checkLiveEmulator(options: EmulatorCheckOptions, adb: AdbRunner): EmulatorCheckReport {
+export function checkLiveEmulator(
+  options: EmulatorCheckOptions,
+  adb: AdbRunner,
+): EmulatorCheckReport {
   if (!appIdPattern.test(options.appId)) {
     throw new LiveDriverUsageError(
       `--app-id ${JSON.stringify(options.appId)} is not an Android package name.`,

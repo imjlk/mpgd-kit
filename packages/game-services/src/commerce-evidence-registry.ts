@@ -155,7 +155,9 @@ export interface CommerceEvidenceRegistry {
   /** The store a request names: `store`, or the v1 mapping of its `target`. */
   resolveStore(request: Pick<VerifyPurchaseRequest, 'target' | 'store'>): StoreId;
   /** Where a request's evidence is routed, without running a verifier. */
-  route(request: Pick<VerifyPurchaseRequest, 'target' | 'store' | 'evidence'>): CommerceEvidenceRoute;
+  route(
+    request: Pick<VerifyPurchaseRequest, 'target' | 'store' | 'evidence'>,
+  ): CommerceEvidenceRoute;
   /** Routes the request and runs the entry's verifier; a `GameServicesEvidenceVerifier.verifyPurchase`. */
   verifyPurchase(input: VerifyPurchaseEvidenceInput): Promise<EvidenceVerificationDecision>;
   /** Routes a grant to the entry's finalizer; a `GameServicesPurchaseGrantFinalizer`. */
@@ -503,7 +505,9 @@ export function createCommerceEvidenceRegistry(
     allowedTargets,
     resolveStore,
     route,
-    async verifyPurchase(input: VerifyPurchaseEvidenceInput): Promise<EvidenceVerificationDecision> {
+    async verifyPurchase(
+      input: VerifyPurchaseEvidenceInput,
+    ): Promise<EvidenceVerificationDecision> {
       const routed = route(input.request);
       if (routed.status === 'rejected') {
         return { status: 'rejected', reason: routed.reason };
@@ -585,12 +589,18 @@ function assertRegistryEntry(entry: CommerceEvidenceRegistryEntry): void {
       `Commerce evidence registry entry ${entry.schema} declares an unknown credit scope.`,
     );
   }
-  if (entry.acceptsMissingEvidence !== undefined && typeof entry.acceptsMissingEvidence !== 'boolean') {
+  if (
+    entry.acceptsMissingEvidence !== undefined &&
+    typeof entry.acceptsMissingEvidence !== 'boolean'
+  ) {
     throw new TypeError(
       `Commerce evidence registry entry ${entry.schema}: acceptsMissingEvidence must be a boolean.`,
     );
   }
-  if (entry.acceptsUnclaimedSchemas !== undefined && typeof entry.acceptsUnclaimedSchemas !== 'boolean') {
+  if (
+    entry.acceptsUnclaimedSchemas !== undefined &&
+    typeof entry.acceptsUnclaimedSchemas !== 'boolean'
+  ) {
     throw new TypeError(
       `Commerce evidence registry entry ${entry.schema}: acceptsUnclaimedSchemas must be a boolean.`,
     );
@@ -1155,7 +1165,10 @@ export function compareCommerceServiceCapabilities(input: {
   readonly service: CommerceServiceCapabilities;
 }): CommerceServiceAlignment {
   const { store } = input;
-  if (majorVersionOf(input.service.commerceProtocolVersion) !== majorVersionOf(commerceProtocolVersion)) {
+  if (
+    majorVersionOf(input.service.commerceProtocolVersion) !==
+    majorVersionOf(commerceProtocolVersion)
+  ) {
     return {
       status: 'configuration-required',
       store,

@@ -41,7 +41,10 @@ export function createAitAdProvider(input: {
     if (!input.isSupported()) {
       return { state: 'unsupported', reason: 'unsupported' };
     }
-    if (input.types.has(request.placementId) && input.types.get(request.placementId) !== request.format) {
+    if (
+      input.types.has(request.placementId) &&
+      input.types.get(request.placementId) !== request.format
+    ) {
       return {
         state: 'unsupported',
         reason: 'unsupported',
@@ -142,7 +145,12 @@ export function createAitAdProvider(input: {
       }
     };
     const clean = () => {
-      if (cleaned || cleanup === undefined || !closed || request.format === 'rewarded' && earned === undefined) {
+      if (
+        cleaned ||
+        cleanup === undefined ||
+        !closed ||
+        request.format === 'rewarded' && earned === undefined
+      ) {
         return;
       }
       cleaned = true;

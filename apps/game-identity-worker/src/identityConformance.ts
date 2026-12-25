@@ -22,7 +22,9 @@ const day = 24 * 60 * minute;
  * grace, revocation, the per-installation limit, the account bindings, the
  * purge, and account deletion (confirmations and `deletePlayer`). `createStore` returns an empty store each call.
  */
-export async function runGuestIdentityConformance(createStore: () => Promise<IdentityStore>): Promise<void> {
+export async function runGuestIdentityConformance(
+  createStore: () => Promise<IdentityStore>,
+): Promise<void> {
   const start = Date.parse('2030-01-01T00:00:00.000Z');
 
   async function setup() {
@@ -489,7 +491,11 @@ export async function runGuestIdentityConformance(createStore: () => Promise<Ide
   // At most five guests per installation in a rolling day.
   {
     const { service, advance } = await setup();
-    for (let index = 0; index < defaultIdentityServiceConfig.maxGuestsPerInstallationPerDay; index += 1) {
+    for (
+      let index = 0;
+      index < defaultIdentityServiceConfig.maxGuestsPerInstallationPerDay;
+      index += 1
+    ) {
       value(await service.issueGuest({ installationId: 'install-limit-1' }));
     }
     assert.deepEqual(await service.issueGuest({ installationId: 'install-limit-1' }), {
@@ -826,7 +832,9 @@ function grant<T>(result: IdentityResult<T>): T {
   return result.value;
 }
 
-function value(result: IdentityResult<ServerGuestSessionCredentials>): ServerGuestSessionCredentials {
+function value(
+  result: IdentityResult<ServerGuestSessionCredentials>,
+): ServerGuestSessionCredentials {
   if (!result.ok) {
     throw new Error(`Expected credentials, got ${result.error}.`);
   }

@@ -20,7 +20,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DOMParser, type Document, type Element } from '@xmldom/xmldom';
-import { minVersion, satisfies, valid, validRange } from 'semver';
+import { major, minVersion, satisfies, valid, validRange } from 'semver';
 
 import {
   capacitorGatewayCalls,
@@ -335,7 +335,9 @@ export interface CapacitorShellStarterPlan {
  * Existing Android/iOS projects, signing files, and custom controllers are
  * never rewritten by this initializer.
  */
-export function planCapacitorShellStarter(input: CapacitorShellStarterInput): CapacitorShellStarterPlan {
+export function planCapacitorShellStarter(
+  input: CapacitorShellStarterInput,
+): CapacitorShellStarterPlan {
   if (!existsSync(input.gameRoot)) {
     throw new Error(`Game root does not exist: ${input.gameRoot}`);
   }
@@ -664,7 +666,10 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     // What the provider leaves behind always includes its messaging plugin.
     // Local notifications alone are a setup of the game's own (reminders
     // without push), which the provider never owned.
-    if (notifications === undefined && existingShellDependencies[notificationsMessagingPlugin] !== undefined) {
+    if (
+      notifications === undefined &&
+      existingShellDependencies[notificationsMessagingPlugin] !== undefined
+    ) {
       for (const name of notificationsShellPlugins) {
         if (existingShellDependencies[name] !== undefined) {
           warnings.push(
@@ -3731,13 +3736,23 @@ function assertCompatibleExistingPackage(
   }
   const devDependencies = requireObject(value.devDependencies, 'existing shell dev dependencies');
   if (versionOf(devDependencies, '@capacitor/cli') !== capacitorVersion
-    || versionOf(devDependencies, 'typescript') !== typescriptVersion) {
+    || !isUsableShellTypescript(versionOf(devDependencies, 'typescript'), typescriptVersion)) {
     throw new Error(
-      `Existing shell must pin @capacitor/cli ${capacitorVersion} and typescript `
-        + `${typescriptVersion}; it has ${shown(devDependencies, '@capacitor/cli')} and `
-        + `${shown(devDependencies, 'typescript')}.`,
+      `Existing shell must pin @capacitor/cli ${capacitorVersion} and an exact typescript `
+        + `${major(typescriptVersion)}.x (a new shell gets ${typescriptVersion}); it has `
+        + `${shown(devDependencies, '@capacitor/cli')} and ${shown(devDependencies, 'typescript')}.`,
     );
   }
+}
+
+/**
+ * Whether an existing shell keeps its own TypeScript. The shell has the package
+ * only because the Capacitor CLI asks for it to read `capacitor.config.ts`, so
+ * any exact version of the major this CLI pins will do. A CLI release that
+ * moves its own pin must not refuse the shells an earlier one generated.
+ */
+function isUsableShellTypescript(version: unknown, pinned: string): boolean {
+  return typeof version === 'string' && valid(version) !== null && major(version) === major(pinned);
 }
 
 function normalizeBackendUrl(value: string): string {
@@ -4193,7 +4208,10 @@ function planProviderGatewayWiring(
     const current = readExisting(safeDestination(gameRoot, plugin.gatewayFile));
     // Wired means the gateway calls the plugin's service-provider factory; a
     // type-only or unused import of the package does not register anything.
-    if (current !== undefined && new RegExp(`\\b${plugin.gatewayFactory}\\s*\\(`, 'u').test(current)) {
+    if (
+      current !== undefined &&
+      new RegExp(`\\b${plugin.gatewayFactory}\\s*\\(`, 'u').test(current)
+    ) {
       continue;
     }
     const register = `register ${plugin.gatewayFactory} from ${plugin.packageName} there so the `
@@ -4764,7 +4782,10 @@ function planNotificationsProvider(input: {
   if (rendererWarning !== undefined) {
     warnings.push(rendererWarning);
   }
-  if (readExisting(safeDestination(gameRoot, `${shellPath}/android/app/google-services.json`)) === undefined) {
+  if (
+    readExisting(safeDestination(gameRoot, `${shellPath}/android/app/google-services.json`)) ===
+    undefined
+  ) {
     warnings.push(
       `Android push needs ${shellPath}/android/app/google-services.json from the Firebase console `
         + '(see the mpgd-kit Firebase guide); without it the push half fails closed.',
@@ -4920,7 +4941,11 @@ function declarationCandidates(base: string): readonly string[] {
  * the adapter's settings opener: an uninstalled or unreadable package, a
  * module it cannot read, or an `export *` from another package.
  */
-function installedPackageLacksExport(gameRoot: string, packageName: string, exportName: string): boolean {
+function installedPackageLacksExport(
+  gameRoot: string,
+  packageName: string,
+  exportName: string,
+): boolean {
   // Only a plain identifier is searched for; anything else is not proof of absence.
   if (!/^[A-Za-z_$][\w$]*$/u.test(exportName)) {
     return false;
@@ -4979,7 +5004,10 @@ function installedPackageLacksExport(gameRoot: string, packageName: string, expo
 }
 
 /** The game's installed `packageName` manifest, or `undefined` when it is missing or unreadable. */
-function readInstalledManifest(gameRoot: string, packageName: string): Record<string, unknown> | undefined {
+function readInstalledManifest(
+  gameRoot: string,
+  packageName: string,
+): Record<string, unknown> | undefined {
   try {
     const source = readExisting(path.join(gameRoot, 'node_modules', packageName, 'package.json'));
     return source === undefined

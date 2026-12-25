@@ -193,8 +193,14 @@ export function createMonetizationFixture(execution: GameExecutionController) {
     render();
   });
   ui.subscribeSnapshot(() => render());
-  function observeOwner(value: ReturnType<typeof purchase.getSnapshot> | ReturnType<typeof ad.getSnapshot>): void {
-    if (value.status !== 'idle' && value.status !== 'running' && value.operationId > lastCompletedOperation) {
+  function observeOwner(
+    value: ReturnType<typeof purchase.getSnapshot> | ReturnType<typeof ad.getSnapshot>,
+  ): void {
+    if (
+      value.status !== 'idle' &&
+      value.status !== 'running' &&
+      value.operationId > lastCompletedOperation
+    ) {
       lastCompletedOperation = value.operationId;
       ownerResults += 1;
     }
@@ -220,7 +226,8 @@ export function createMonetizationFixture(execution: GameExecutionController) {
   }
   function render(): void {
     const value = state();
-    output.textContent = `Screen ${value.ui.screen}: ${value.ui.status} · owner ${value.purchaseOwner.status}/${value.adOwner.status} · calls ${calls.purchase}/${calls.verify} purchase, ${calls.ad}/${calls.claim} ad · ${value.availability}`;
+    output.textContent =
+      `Screen ${value.ui.screen}: ${value.ui.status} · owner ${value.purchaseOwner.status}/${value.adOwner.status} · calls ${calls.purchase}/${calls.verify} purchase, ${calls.ad}/${calls.claim} ad · ${value.availability}`;
   }
   function execute(kind: GameActionKind): void {
     const promise = kind === 'purchase'

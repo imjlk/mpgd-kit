@@ -333,7 +333,7 @@ try {
   assert.ok(readFileSync(path.join(root, 'apps/mobile-capacitor/www/index.html'), 'utf8')
     .includes('Native shell setup'));
   assert.equal(shellPackage.private, true);
-  assert.equal((shellPackage.devDependencies as Record<string, string>).typescript, '7.0.2');
+  assert.equal((shellPackage.devDependencies as Record<string, string>).typescript, '7.1.2');
   assert.equal(
     (shellPackage.dependencies as Record<string, string>)['@mpgd/capacitor-game-services'],
     '0.5.4',

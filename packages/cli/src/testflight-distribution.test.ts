@@ -55,7 +55,9 @@ interface FakeState {
   failSubmit?: boolean;
 }
 
-function fake(overrides: Partial<FakeState> = {}): { state: FakeState; port: TestFlightDistributionPort } {
+function fake(
+  overrides: Partial<FakeState> = {},
+): { state: FakeState; port: TestFlightDistributionPort } {
   const state: FakeState = {
     processingState: 'VALID',
     internalBuildState: 'READY_FOR_BETA_TESTING',
@@ -280,7 +282,8 @@ try {
 
     // Approved: the remaining group is added, still without a second submission.
     state.externalBuildState = 'BETA_APPROVED';
-    state.submissions = state.submissions.map((submission) => ({ ...submission, betaReviewState: 'APPROVED' }));
+    state.submissions =
+      state.submissions.map((submission) => ({ ...submission, betaReviewState: 'APPROVED' }));
     const approved = await applyTestFlightDistribution(port, {
       ...external,
       groups: ['iPad QA', 'iPhone QA'],

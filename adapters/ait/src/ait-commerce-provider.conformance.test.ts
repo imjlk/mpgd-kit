@@ -274,7 +274,9 @@ function createVectorProvider(context: CommerceConformanceContext): CommerceConf
   return { provider: observe(provider), store: actor };
 }
 
-function createBridgedVectorProvider(context: CommerceConformanceContext): CommerceConformanceHarness {
+function createBridgedVectorProvider(
+  context: CommerceConformanceContext,
+): CommerceConformanceHarness {
   const { host, products, actor, observe } = createConformanceHost(context);
   const bridge = createAitHostBridge({
     iapProducts: products,

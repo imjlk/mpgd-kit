@@ -210,7 +210,8 @@ const provider = toAdAdapter({
 });
 assert.ok(provider.provider);
 const versionedGateway = { ...gateway, ads: { ...gateway.ads, provider: provider.provider } };
-reward = { status: 'completed', rewardGranted: true, evidence: { schema: 'unregistered', payload: {} } };
+reward =
+  { status: 'completed', rewardGranted: true, evidence: { schema: 'unregistered', payload: {} } };
 assert.equal(
   (await createGameServicesClient({ gateway: versionedGateway, backend, target: 'android', playerId: 'player' }).claimRewardedAd(operation)).status,
   'rejected',

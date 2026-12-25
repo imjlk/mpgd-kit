@@ -154,7 +154,7 @@ function writeConsumer(packed) {
     },
     devDependencies: {
       ttsc: rootToolchainPins.ttsc,
-      typescript: '7.0.2',
+      typescript: rootToolchainPins.typescript,
       vite: '8.4.5',
     },
   }, null, 2)}\n`);

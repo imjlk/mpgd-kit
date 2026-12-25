@@ -216,7 +216,8 @@ const theme = await issuer.issue({
   productId: 'THEME',
   idempotencyKey: 'theme',
 });
-state = { ...state, developerPayload: theme.developerPayload, consumptionState: 0, acknowledgeState: 0, purchaseId: 'purchase-theme' };
+state =
+  { ...state, developerPayload: theme.developerPayload, consumptionState: 0, acknowledgeState: 0, purchaseId: 'purchase-theme' };
 const themeRequest = {
   ...request,
   productId: 'THEME',
@@ -334,7 +335,8 @@ const orphan = await issuer.issue({
   productId: 'THEME',
   idempotencyKey: 'orphan',
 });
-state = { ...state, purchaseState: 0, consumptionState: 0, acknowledgeState: 0, purchaseId: 'orphan-purchase', developerPayload: orphan.developerPayload };
+state =
+  { ...state, purchaseState: 0, consumptionState: 0, acknowledgeState: 0, purchaseId: 'orphan-purchase', developerPayload: orphan.developerPayload };
 assert.equal(
   (await pns.receive(notification({ purchaseId: 'orphan-purchase', developerPayload: orphan.developerPayload, purchaseToken: 'orphan-token' }))).status,
   'processed',

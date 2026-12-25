@@ -1336,7 +1336,12 @@ async function listPlayerTables(db: D1Database): Promise<Map<string, string>> {
   return found;
 }
 
-async function countRows(db: D1Database, table: string, column: string, value: string): Promise<number> {
+async function countRows(
+  db: D1Database,
+  table: string,
+  column: string,
+  value: string,
+): Promise<number> {
   return (await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column} = ?`)
     .bind(value)
     .first<{ n: number }>())?.n ?? 0;

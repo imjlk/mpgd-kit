@@ -29,7 +29,9 @@ export interface CanvasSurface {
   readonly size: StageSize;
 }
 
-export function createCanvasRenderer(options: { readonly maxDpr?: number } = {}): LiteRenderer<CanvasSurface> {
+export function createCanvasRenderer(
+  options: { readonly maxDpr?: number } = {},
+): LiteRenderer<CanvasSurface> {
   const maxDpr = options.maxDpr ?? 3;
   if (!Number.isFinite(maxDpr) || maxDpr <= 0) {
     throw new RangeError('Canvas maxDpr must be a positive finite number.');

@@ -622,7 +622,9 @@ describe('in-memory credit wallet', () => {
       { subscriptionId: 's-2', periodIndex: 5, expiresAt: '2026-08-28T00:00:00Z' },
     ]);
     expect(new Set(
-      wallet.debits.filter((debit) => debit.idempotencyKey.startsWith('membership:s-2:')).map((debit) => debit.idempotencyKey),
+      wallet.debits.filter((debit) => debit.idempotencyKey.startsWith('membership:s-2:')).map((
+        debit,
+      ) => debit.idempotencyKey),
     ).size).toBe(6);
   });
 
@@ -758,7 +760,10 @@ function createClientFixture(input: {
     ...(input.subscribe === false
       ? {}
       : {
-          subscribe(listener: (event: CommerceEvent) => void, request?: { readonly titleId?: string }) {
+          subscribe(
+            listener: (event: CommerceEvent) => void,
+            request?: { readonly titleId?: string },
+          ) {
             listeners.add(listener);
             const stop = wallet.subscribe(listener, request);
             return () => {
@@ -1200,7 +1205,10 @@ describe('createCreditCommerceProvider', () => {
     await expect(provider.finishTransaction!({ transactionId: 'e-1', ledgerEntryId: 'le-1', isConsumable: true }))
       .rejects.toMatchObject({ code: 'UNKNOWN', message: 'wallet offline' });
 
-    const withOffers = (offers: readonly unknown[], spend: CreditWalletClient['spend']): CreditWalletClient => ({
+    const withOffers = (
+      offers: readonly unknown[],
+      spend: CreditWalletClient['spend'],
+    ): CreditWalletClient => ({
       ...failing,
       async listOffers() {
         return offers as readonly CreditOffer[];

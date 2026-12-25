@@ -176,7 +176,9 @@ export function createOnePlayAdProvider(input: {
           try {
             if (rewardRequests === undefined) { throw new TypeError('ONE play reward issuer is missing.'); }
             const issued = await rewardRequests.issueRequest({ placementId: request.placementId, platformPlacementId: placement.platformId, idempotencyKey: request.idempotencyKey });
-            if (typeof issued.requestId !== 'string' || issued.requestId.trim() !== issued.requestId || !issued.requestId || issued.requestId.length > 256) { throw new TypeError('Invalid ONE play server request ID.'); }
+            if (
+              typeof issued.requestId !== 'string' || issued.requestId.trim() !== issued.requestId || !issued.requestId || issued.requestId.length > 256
+            ) { throw new TypeError('Invalid ONE play server request ID.'); }
             requestId = issued.requestId;
             claimEvidence = evidence('outcome-unknown');
           } catch {
@@ -203,7 +205,9 @@ export function createOnePlayAdProvider(input: {
         });
         let showTimer: ReturnType<typeof setTimeout> | undefined;
         let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
-        let resolveRace: ((value: { readonly kind: 'value'; readonly value: OnePlayAdResult } | { readonly kind: 'rejected' } | { readonly kind: 'timeout' } | { readonly kind: 'dropped' }) => void) | undefined;
+        let resolveRace: ((
+          value: { readonly kind: 'value'; readonly value: OnePlayAdResult } | { readonly kind: 'rejected' } | { readonly kind: 'timeout' } | { readonly kind: 'dropped' },
+        ) => void) | undefined;
         const clearTimers = () => {
           if (showTimer !== undefined) { clearTimeout(showTimer); showTimer = undefined; }
           if (recoveryTimer !== undefined) { clearTimeout(recoveryTimer); recoveryTimer = undefined; }
@@ -265,7 +269,9 @@ export function createOnePlayAdProvider(input: {
           armRecovery();
           const late = sdkCall;
           if (late !== undefined) {
-            const emitTerminal = (event: { type: 'closed' } | { type: 'failed'; reason: AdReason }) => {
+            const emitTerminal = (
+              event: { type: 'closed' } | { type: 'failed'; reason: AdReason },
+            ) => {
               if (dropped) { return; }
               clearTimers();
               release();

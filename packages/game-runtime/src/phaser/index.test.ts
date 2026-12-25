@@ -7,7 +7,9 @@ import { createFullScreenPresentationScope } from '../presentation/index.js';
 import { createGameExecutionController } from '../index.js';
 import { bindPhaserGameScene, type GameplayScene } from './index.js';
 
-function fakeScene(initial: 'creating' | 'running' | 'paused' | 'sleeping' | 'stopped' = 'running') {
+function fakeScene(
+  initial: 'creating' | 'running' | 'paused' | 'sleeping' | 'stopped' = 'running',
+) {
   let state = initial;
   let visible = initial !== 'sleeping';
   const events = new EventEmitter();

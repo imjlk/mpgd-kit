@@ -274,7 +274,9 @@ describe('createDevvitRedisNotificationStore', () => {
     const redis = createFakeNotificationRedis();
     const store = createDevvitRedisNotificationStore(redis);
     const zset = async (key: string) =>
-      (await redis.zRange(`mpgd:notifications:${key}`, '-inf', '+inf', { by: 'score' })).map((entry) => [entry.member, entry.score]);
+      (await redis.zRange(`mpgd:notifications:${key}`, '-inf', '+inf', { by: 'score' })).map((
+        entry,
+      ) => [entry.member, entry.score]);
     await store.createSend({ ...send('new', []), changedAt: '2026-12-01T00:00:00Z' });
     await store.createSend(send('odd', []));
     redis.poke('mpgd:notifications:send:odd', JSON.stringify({ version: 'v', send: { ...send('odd', []), changedAt: 'x' } }));
@@ -386,7 +388,10 @@ describe('createDevvitRedisNotificationStore', () => {
       await store.putEndpoint(endpoint(`other-${String(index)}`, `t2_other${String(index)}`, `tok-${String(index)}`));
     }
     const touched: string[] = [];
-    const record = <Args extends unknown[], Value>(name: keyof typeof redis, call: (...args: Args) => Value) =>
+    const record = <Args extends unknown[], Value>(
+      name: keyof typeof redis,
+      call: (...args: Args) => Value,
+    ) =>
       (...args: Args): Value => {
         const [first] = args;
         touched.push(...(Array.isArray(first) ? first.map(String) : [String(first)]));
@@ -458,7 +463,9 @@ describe('createDevvitRedisNotificationStore', () => {
     const redis = createFakeNotificationRedis();
     const store = createDevvitRedisNotificationStore(redis);
     const zset = async (key: string) =>
-      (await redis.zRange(`mpgd:notifications:${key}`, '-inf', '+inf', { by: 'score' })).map((entry) => [entry.member, entry.score]);
+      (await redis.zRange(`mpgd:notifications:${key}`, '-inf', '+inf', { by: 'score' })).map((
+        entry,
+      ) => [entry.member, entry.score]);
     const base = {
       provider: 'fcm',
       player: 't2_me',
@@ -571,7 +578,10 @@ describe('createDevvitRedisNotificationStore', () => {
     const redis = createFakeNotificationRedis();
     const store = createDevvitRedisNotificationStore(redis);
     const at = (seconds: number) => new Date(Date.parse('2026-10-01T00:00:00Z') + seconds * 1_000).toISOString();
-    for (const [sendKey, seconds] of [['a', 0], ['b', 1], ['c', 1], ['d', 1], ['e', 2], ['f', 3], ['g', 3], ['h', 4]] as const) {
+    for (
+      const [sendKey, seconds] of
+      [['a', 0], ['b', 1], ['c', 1], ['d', 1], ['e', 2], ['f', 3], ['g', 3], ['h', 4]] as const
+    ) {
       await store.addHistory({ sendKey, provider: 'devvit', player: `t2_${sendKey}`, topic: 't', at: at(seconds) });
     }
     const zRange = redis.zRange.bind(redis);
@@ -590,7 +600,10 @@ describe('createDevvitRedisNotificationStore', () => {
   it('reads the count again when a purge moves the ranks between the reads', async () => {
     const redis = createFakeNotificationRedis();
     const store = createDevvitRedisNotificationStore(redis);
-    for (const [sendKey, at] of [['old', '2026-09-01T00:00:00Z'], ['a', '2026-10-01T00:00:00Z'], ['b', '2026-10-01T00:00:01Z']] as const) {
+    for (
+      const [sendKey, at] of
+      [['old', '2026-09-01T00:00:00Z'], ['a', '2026-10-01T00:00:00Z'], ['b', '2026-10-01T00:00:01Z']] as const
+    ) {
       await store.addHistory({ sendKey, provider: 'devvit', player: 'p', topic: 't', at });
     }
     const zRank = redis.zRank.bind(redis);
@@ -641,7 +654,10 @@ describe('createDevvitRedisNotificationStore', () => {
       item: { kind: 'reminder' as const, key: id, topic: 't', fireAt: '2026-10-19T03:00:00Z' },
     });
     // A player that is a prefix of another sorts first, though a space sorts before a quote in JSON.
-    for (const [player, id] of [['a b', 'reminder:x'], ['a', 'reminder:y'], ['a.b', 'reminder:.'], ['', 'reminder:']] as const) {
+    for (
+      const [player, id] of
+      [['a b', 'reminder:x'], ['a', 'reminder:y'], ['a.b', 'reminder:.'], ['', 'reminder:']] as const
+    ) {
       await store.createScheduleEntry(reminder(player, id));
     }
     expect(await store.listDueScheduleEntries({ at: '2026-10-19T03:00:00Z', limit: 10 })).toEqual([

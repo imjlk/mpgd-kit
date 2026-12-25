@@ -13,6 +13,11 @@ const tsgoBinary = resolveTsgoBinary(repoRoot);
 const ttscPackageJson = rootRequire.resolve('ttsc/package.json');
 const ttscLauncher = join(dirname(ttscPackageJson), 'lib', 'launcher', 'ttsc.js');
 const ttsxLauncher = join(dirname(ttscPackageJson), 'lib', 'launcher', 'ttsx.js');
+// ttsc 0.39.4 and later (pinned: 0.41.2) emit with --noCheck once lint has
+// checked the program. @ttsc/paths then rewrites aliases the checker has not
+// resolved, and typia writes validators that accept everything for the types
+// behind them. An explicit value wins; see docs/TTSC_TOOLCHAIN.md.
+const checkedEmitArgs = ['--noCheck', 'false'];
 const userArgs = process.argv.slice(2);
 const { project, passthroughArgs, cliArgv, compileOnce } = parseRunnerArgs(userArgs);
 const entry = passthroughArgs[0];
@@ -28,12 +33,11 @@ if (!existsSync(tsgoBinary)) {
   throw new Error(`TypeScript-Go binary not found: ${tsgoBinary}`);
 }
 const startedAt = process.hrtime.bigint();
-const inheritedEmitRoot = readInheritedEmitRoot(compileOnce);
-const inheritedEntry = emittedEntryIn(inheritedEmitRoot);
-const useInheritedEmit = !forceTtsx && toolsEntry && inheritedEntry !== undefined && existsSync(inheritedEntry);
+const runsCompiled = toolsEntry && !forceTtsx;
+const useInheritedEmit = runsCompiled && hasEmittedEntry(readInheritedEmitRoot(compileOnce));
 
 // Require the entry in its check project so ordinary checks also cover it.
-// ttsx 0.32.1 and later (pinned: 0.39.3) fix the old same-name emit substitution, but this repository
+// ttsx 0.32.1 and later (pinned: 0.41.2) fix the old same-name emit substitution, but this repository
 // deliberately keeps the narrower inclusion policy (tools/ttsx-project-entry.mjs).
 // The compiled lane already selects the entry's exact mirrored output.
 if (!useInheritedEmit && sourceEntry !== undefined && /\.[cm]?tsx?$/i.test(sourceEntry)) {
@@ -46,23 +50,19 @@ if (!useInheritedEmit && sourceEntry !== undefined && /\.[cm]?tsx?$/i.test(sourc
   }
 }
 
-// --compile-once type-checks and emits the tools program a single time for a
-// command tree (for example build:target and the validators it spawns) instead
-// of once per ttsx process. Nested runners inherit the emit through the env.
-const ownedEmitRoot = compileOnce && toolsEntry && !forceTtsx && inheritedEmitRoot === undefined
-  ? emitToolsProgram()
-  : undefined;
-const emittedEntry = emittedEntryIn(ownedEmitRoot ?? inheritedEmitRoot);
-const useCompiled = !forceTtsx
-  && toolsEntry
-  && emittedEntry !== undefined
-  && existsSync(emittedEntry);
+// The default project runs from one compile of the tools program, which points
+// every @mpgd/* import at its source. ttsx 0.40 and later builds each other
+// workspace package on its own and leaves that package's imports to Node, which
+// finds built packages: none in a fresh checkout, and old ones after an edit.
+// Nested runners inherit the emit through the env, so a command tree (for
+// example build:target and the validators it spawns) compiles a single time.
+const ownedEmitRoot = runsCompiled && !useInheritedEmit ? emitToolsProgram() : undefined;
 
 // ttsx owns its emitted files under its execution cache. Authored .js/.d.ts
 // siblings are valid inputs and must not be deleted by a repository-wide scan.
-const result = spawnSync(process.execPath, useCompiled
+const result = spawnSync(process.execPath, runsCompiled
   ? [join(toolsDir, 'ci', 'run-compiled.mjs'), sourceEntry, ...passthroughArgs.slice(1)]
-  : [ttsxLauncher, '--cwd', process.cwd(), '--project', project, ...passthroughArgs], {
+  : [ttsxLauncher, '--cwd', process.cwd(), '--project', project, ...checkedEmitArgs, ...passthroughArgs], {
   stdio: 'inherit',
   env: {
     ...process.env,
@@ -75,18 +75,16 @@ const result = spawnSync(process.execPath, useCompiled
 });
 
 const exitCode = result.status ?? 1;
-recordTiming(useCompiled ? 'compiled' : 'ttsx', passthroughArgs[0] ?? '<none>', startedAt, exitCode);
+recordTiming(runsCompiled ? 'compiled' : 'ttsx', passthroughArgs[0] ?? '<none>', startedAt, exitCode);
 if (result.error !== undefined) {
   throw result.error;
 }
 
 process.exit(exitCode);
 
-// The entry's mirrored JavaScript inside an emit root, or undefined without one.
-function emittedEntryIn(emitRoot) {
-  return emitRoot !== undefined && relativeEntry !== undefined
-    ? join(emitRoot, relativeEntry.replace(/\.ts$/, '.js'))
-    : undefined;
+// An emit mirrors the repository, so an entry keeps its path inside it.
+function hasEmittedEntry(emitRoot) {
+  return emitRoot !== undefined && existsSync(join(emitRoot, relativeEntry.replace(/\.ts$/, '.js')));
 }
 
 function readInheritedEmitRoot(requireSourceRoot) {
@@ -115,7 +113,7 @@ function readInheritedEmitRoot(requireSourceRoot) {
 
 // Command-scoped emits live under this checkout's cache, named by the owning
 // runner's pid. Normal exits remove their own; a runner killed by a signal
-// leaves one behind, which the next --compile-once command prunes.
+// leaves one behind, which the next run prunes.
 function createEmitDirectory() {
   const parent = join(repoRoot, 'node_modules', '.cache', 'mpgd-tools-emit');
   mkdirSync(parent, { recursive: true });
@@ -142,29 +140,33 @@ function isProcessAlive(pid) {
 function emitToolsProgram() {
   const emitStartedAt = process.hrtime.bigint();
   const outDir = createEmitDirectory();
-  // Same program and plugins as CI's ci:emit-tools:prepared; diagnostics are
-  // reproduced by the ttsx fallback below, so keep the successful emit quiet.
+  // Same program and plugins as CI's ci:emit-tools:prepared. The maps let stack
+  // traces name the authored files: this directory is gone when they are read.
   const emit = spawnSync(process.execPath, [
     ttscLauncher,
     '-p',
     join(repoRoot, 'tsconfig.ci-tools.json'),
     '--outDir',
     outDir,
+    '--inlineSourceMap',
+    ...checkedEmitArgs,
   ], {
     cwd: repoRoot,
-    stdio: 'ignore',
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, TTSC_TSGO_BINARY: tsgoBinary },
   });
   const exitCode = emit.status ?? 1;
   recordTiming('emit', 'tsconfig.ci-tools.json', emitStartedAt, exitCode);
-
-  if (emit.error === undefined && exitCode === 0) {
-    return outDir;
+  if (emit.error !== undefined) {
+    throw emit.error;
   }
-
-  rmSync(outDir, { recursive: true, force: true });
-  console.warn('Could not compile the tools program once; falling back to ttsx for this command.');
-  return undefined;
+  if (exitCode !== 0) {
+    // Warnings of a successful compile stay quiet; a failed one ends the run.
+    process.stderr.write(`${emit.stdout}${emit.stderr}`);
+    process.exit(exitCode);
+  }
+  return outDir;
 }
 
 function sameRealPath(left, right) {

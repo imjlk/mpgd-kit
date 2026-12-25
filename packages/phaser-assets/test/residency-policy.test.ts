@@ -5,7 +5,12 @@ import { createResidencyPolicy, type ResidencyPolicy } from '../src/residency-po
 const MiB = 1024 * 1024;
 const TEXTURE_2048 = 2048 * 2048 * 4; // 16 MiB decoded RGBA
 
-function loadAll(policy: ResidencyPolicy, owner: string, ids: readonly string[], bytes = TEXTURE_2048): readonly string[] {
+function loadAll(
+  policy: ResidencyPolicy,
+  owner: string,
+  ids: readonly string[],
+  bytes = TEXTURE_2048,
+): readonly string[] {
   const plan = policy.claim(owner, ids);
   const evicted = [...plan.evict];
   for (const id of plan.load) {

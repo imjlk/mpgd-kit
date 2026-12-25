@@ -685,7 +685,10 @@ describe('bridge notifications client', () => {
     };
     const revocable = Proxy.revocable({}, {});
     revocable.revoke();
-    for (const thrown of [new Proxy({}, { get: hostile, getPrototypeOf: hostile }), revocable.proxy]) {
+    for (
+      const thrown of
+      [new Proxy({}, { get: hostile, getPrototypeOf: hostile }), revocable.proxy]
+    ) {
       const failure = await failing(thrown).getPermission({ topics: [] }).catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(NotificationError);
       expect(failure).toMatchObject({ code: 'NOTIFICATIONS_TEMPORARILY_UNAVAILABLE', retryable: true });

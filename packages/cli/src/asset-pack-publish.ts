@@ -135,7 +135,9 @@ function httpStatus(error: unknown): number | undefined {
 
 /** The deployment tool owns all storage credentials; no ambient AWS profile or
  * credentials provider chain is consulted, and SDK errors never reach logs. */
-export async function publishAssetPacks(options: AssetPackPublicationOptions): Promise<AssetPackPublicationReport> {
+export async function publishAssetPacks(
+  options: AssetPackPublicationOptions,
+): Promise<AssetPackPublicationReport> {
   let endpoint: URL;
   try {
     endpoint = new URL(options.endpoint);
@@ -143,7 +145,10 @@ export async function publishAssetPacks(options: AssetPackPublicationOptions): P
     return fail('config', 'Publication endpoint must be an HTTPS root URL');
   }
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
-  if ((endpoint.protocol !== 'https:' && !(options.allowHttpLoopback === true && endpoint.protocol === 'http:' && loopback))
+  if ((endpoint.protocol !== 'https:' &&
+    !(options.allowHttpLoopback === true &&
+    endpoint.protocol === 'http:' &&
+    loopback))
     || endpoint.pathname !== '/' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     fail(
       'config',
@@ -337,7 +342,10 @@ export async function publishAssetPacks(options: AssetPackPublicationOptions): P
           throw error;
         }
       };
-      const verifyHead = (object: typeof objects[number], result: HeadObjectCommandOutput | undefined): void => {
+      const verifyHead = (
+        object: typeof objects[number],
+        result: HeadObjectCommandOutput | undefined,
+      ): void => {
         if (!result || result.ContentLength !== object.bytes || result.Metadata?.['mpgd-sha256'] !== object.sha256
           || result.ChecksumSHA256 !== Buffer.from(object.sha256, 'hex').toString('base64')
           || result.ContentType !== object.mediaType || result.CacheControl !== immutableCacheControl) {

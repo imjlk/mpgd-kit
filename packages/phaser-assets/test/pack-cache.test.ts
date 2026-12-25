@@ -155,7 +155,9 @@ describe('persistent pack cache boundary', () => {
     expect(storage.puts).toBe(1);
   });
 
-  it.each(['cache read', 'origin read', 'before commit'])('pins deferred cache options when mutated during %s', async (stage) => {
+  it.each(['cache read', 'origin read', 'before commit'])('pins deferred cache options when mutated during %s', async (
+    stage,
+  ) => {
     for (const failPut of [false, true]) {
       const storage = memoryCache();
       const replacement = memoryCache();
@@ -262,7 +264,9 @@ describe('persistent pack cache boundary', () => {
     })).rejects.toThrow('Artifact integrity requires');
   });
 
-  it.each([false, true])('snapshots compatibility integrity before origin callbacks (cache=%s)', async (withCache) => {
+  it.each([false, true])('snapshots compatibility integrity before origin callbacks (cache=%s)', async (
+    withCache,
+  ) => {
     for (const returnOriginal of [false, true]) {
       const originalIntegrity = { ...integrity };
       const wrong = new Uint8Array([9, 8, 7, 6]);
@@ -290,7 +294,9 @@ describe('persistent pack cache boundary', () => {
     }
   });
 
-  it.each(['store callback', 'failure observer'])('honors a separate commit signal aborted by the %s', async (source) => {
+  it.each(['store callback', 'failure observer'])('honors a separate commit signal aborted by the %s', async (
+    source,
+  ) => {
     const controller = new AbortController();
     const reason = new Error('commit cancelled');
     const storage = memoryCache();

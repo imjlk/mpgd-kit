@@ -12,7 +12,10 @@ export interface InlineReference {
 }
 
 /** Parse executable syntax so tutorial strings and comments cannot create edges. */
-export function scriptReferences(content: string, sourceType: 'script' | 'module' = 'module'): readonly InlineReference[] {
+export function scriptReferences(
+  content: string,
+  sourceType: 'script' | 'module' = 'module',
+): readonly InlineReference[] {
   const references: InlineReference[] = [];
   const pending: unknown[] = [
     parseJavaScript(content, { ecmaVersion: 'latest', sourceType, allowHashBang: true }),
@@ -55,7 +58,9 @@ export function styleReferences(content: string): readonly InlineReference[] {
       references.push({ url: first.value, dynamic: false });
     }
     parsed.walk((node) => {
-      if (node.type === 'function' && ['image-set', '-webkit-image-set'].includes(node.value.toLowerCase())) {
+      if (
+        node.type === 'function' && ['image-set', '-webkit-image-set'].includes(node.value.toLowerCase())
+      ) {
         for (const candidate of node.nodes) {
           if (candidate.type === 'string') {
             references.push({ url: candidate.value, dynamic: false });
@@ -202,7 +207,11 @@ export function dataReferences(url: string, scriptKind?: 'script' | 'module'): {
   }
   const header = url.slice(5, comma).toLowerCase();
   const mime = header.split(';')[0] ?? '';
-  if (scriptKind === undefined && !javascriptMimeTypes.has(mime) && !['text/css', 'text/html'].includes(mime)) {
+  if (
+    scriptKind === undefined &&
+    !javascriptMimeTypes.has(mime) &&
+    !['text/css', 'text/html'].includes(mime)
+  ) {
     return undefined;
   }
   const encoded = Buffer.from(url.slice(comma + 1).split('#')[0] ?? '');
@@ -241,7 +250,11 @@ function srcsetReferences(input: string): readonly string[] {
   const whitespace = /[\t\n\f\r ]/u;
   let position = 0;
   while (position < input.length) {
-    while (position < input.length && (whitespace.test(input.charAt(position)) || input[position] === ',')) {
+    while (
+      position < input.length &&
+      (whitespace.test(input.charAt(position)) ||
+      input[position] === ',')
+    ) {
       position += 1;
     }
     const start = position;

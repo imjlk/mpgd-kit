@@ -268,7 +268,9 @@ function readSavedPlan(file: string): StorePresencePlanFile {
   const raw = readStorePlanFile(file, 'store presence plan');
   const plan = raw.plan as Record<string, unknown> | undefined;
   const storeFields = typeof plan === 'object' && plan !== null && (
-    (plan.store === 'google-play' && typeof plan.packageName === 'string' && Array.isArray(plan.languages))
+    (plan.store === 'google-play' &&
+      typeof plan.packageName === 'string' &&
+      Array.isArray(plan.languages))
     || (plan.store === 'app-store' && typeof plan.appId === 'string' && typeof plan.bundleId === 'string'
       && Array.isArray(plan.locales))
   );

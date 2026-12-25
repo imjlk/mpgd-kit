@@ -177,7 +177,9 @@ export function createFakePlayBillingPlugin(
     },
     async addListener(
       eventName: 'purchaseUpdated' | 'purchasePresentation',
-      listener: ((event: PlayPurchaseOutcome) => void) | ((event: PlayPurchasePresentationEvent) => void),
+      listener: ((event: PlayPurchaseOutcome) => void) | ((
+        event: PlayPurchasePresentationEvent,
+      ) => void),
     ): Promise<PluginListenerHandle> {
       const set = (eventName === 'purchasePresentation' ? presentationListeners : listeners) as Set<
         typeof listener

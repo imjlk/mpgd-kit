@@ -590,7 +590,12 @@ export function notificationConformanceAppliesToReason(
 }
 
 function stepIssue(step: NotificationConformanceStep): string | undefined {
-  if ('returns' in step && step.returns !== undefined && 'throws' in step && step.throws !== undefined) {
+  if (
+    'returns' in step &&
+    step.returns !== undefined &&
+    'throws' in step &&
+    step.throws !== undefined
+  ) {
     return 'expects both an answer and an error';
   }
   if (step.actor === 'backend' && step.action === 'queueProviderResult') {

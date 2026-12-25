@@ -13,7 +13,10 @@ import { createArchiveWorkerDispatch } from './archive-worker-impl.js';
 type WorkerPost = (message: unknown, transfer?: readonly Transferable[]) => void;
 const scope = self as unknown as {
   postMessage: WorkerPost;
-  addEventListener: (type: 'message', listener: (event: MessageEvent<ArchiveWorkerRequest>) => void) => void;
+  addEventListener: (
+    type: 'message',
+    listener: (event: MessageEvent<ArchiveWorkerRequest>) => void,
+  ) => void;
 };
 const dispatch = createArchiveWorkerDispatch({
   post: (message: ArchiveWorkerResponse, transfer): void => {

@@ -266,7 +266,9 @@ export interface AitPromotionGrantObservation {
    */
   readonly receiptKey?: string;
 }
-export type AitPromotionGrantObserver = (observation: AitPromotionGrantObservation) => Promise<void>;
+export type AitPromotionGrantObserver = (
+  observation: AitPromotionGrantObservation,
+) => Promise<void>;
 
 export interface AitBannerAppearance {
   readonly theme?: 'auto' | 'light' | 'dark';
@@ -355,9 +357,12 @@ const defaultDependencies: AitHostDependencies = {
   haptics: Device,
 };
 
-export function installAitHostBridge(options: InstallAitHostBridgeOptions = {}): GamePlatformBridge {
+export function installAitHostBridge(
+  options: InstallAitHostBridgeOptions = {},
+): GamePlatformBridge {
   const bridge = createAitHostBridge(options);
-  (globalThis as { __GAME_PLATFORM_BRIDGE__?: GamePlatformBridge }).__GAME_PLATFORM_BRIDGE__ = bridge;
+  (globalThis as { __GAME_PLATFORM_BRIDGE__?: GamePlatformBridge }).__GAME_PLATFORM_BRIDGE__ =
+    bridge;
   return bridge;
 }
 
@@ -1647,7 +1652,11 @@ async function persistPromotionDiagnostic(
   }
   try {
     const loaded = await loadPromotionGrantRecord(storage, campaignId, idempotencyKey);
-    if (loaded.campaignMismatch || (loaded.serialized !== null && isGrantedPromotionRecord(loaded.serialized))) {
+    if (
+      loaded.campaignMismatch ||
+      (loaded.serialized !== null &&
+      isGrantedPromotionRecord(loaded.serialized))
+    ) {
       return;
     }
   } catch {
@@ -1686,13 +1695,20 @@ function isExplicitPromotionFailure(value: unknown): boolean {
 }
 
 function promotionFailureCode(value: unknown): string {
-  if (isRecord(value) && typeof value.errorCode === 'string' && /^[A-Za-z0-9_-]{1,80}$/u.test(value.errorCode)) {
+  if (
+    isRecord(value) &&
+    typeof value.errorCode === 'string' &&
+    /^[A-Za-z0-9_-]{1,80}$/u.test(value.errorCode)
+  ) {
     return value.errorCode;
   }
   return 'ERROR';
 }
 /** An unavailable diagnostic sink must neither turn success into failure nor hold the bridge indefinitely. */
-async function observePromotion(observer: AitPromotionGrantObserver | undefined, observation: AitPromotionGrantObservation): Promise<void> {
+async function observePromotion(
+  observer: AitPromotionGrantObserver | undefined,
+  observation: AitPromotionGrantObservation,
+): Promise<void> {
   if (!observer) {
     return;
   }
@@ -1748,7 +1764,8 @@ async function resolvePersistedPromotionGrant(
   }
   if (
     input.ownFenceReleased === true
-    && (loaded.serialized === null || isOwnDispatchFenceSerialized(loaded.serialized, input.campaignId))
+    && (loaded.serialized === null ||
+      isOwnDispatchFenceSerialized(loaded.serialized, input.campaignId))
   ) {
     return { ownFenceReleased: true };
   }
@@ -2235,7 +2252,11 @@ async function writePromotionGrantRecord(
   } catch {
     scopedUnread = true;
   }
-  if (!scopedUnread && scoped !== null && isCampaignConflict(readStoredCampaignBinding(scoped), campaignId)) {
+  if (
+    !scopedUnread &&
+    scoped !== null &&
+    isCampaignConflict(readStoredCampaignBinding(scoped), campaignId)
+  ) {
     throw new PromotionCampaignConflictError();
   }
   let legacy: string | null = null;
@@ -2281,7 +2302,11 @@ async function writePromotionGrantRecord(
       }
       throw new Error('AIT promotion marker could not be cached.');
     }
-    if (binding.kind === 'absent' || (scoped === null && !isOwnDispatchFenceRecord(parsed, campaignId))) {
+    if (
+      binding.kind === 'absent' ||
+      (scoped === null &&
+      !isOwnDispatchFenceRecord(parsed, campaignId))
+    ) {
       return;
     }
     await storage.setItem(scopedKey, JSON.stringify({ ...record, campaignId }));
@@ -2540,7 +2565,9 @@ const maximumNestedQueryParamCount = 32;
  * launch intent and the notifications provider read the same URL, so they
  * agree on whether a launch is a notification open.
  */
-function readAitLaunchUrl(dependencies: Pick<AitHostDependencies, 'readInitialUrl'>): string | undefined {
+function readAitLaunchUrl(
+  dependencies: Pick<AitHostDependencies, 'readInitialUrl'>,
+): string | undefined {
   try {
     const initialUrl = dependencies.readInitialUrl?.();
     if (typeof initialUrl === 'string' && initialUrl.length > 0) {

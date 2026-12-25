@@ -261,7 +261,8 @@ export function definePhaserAssetPacks<const T extends readonly PhaserAssetPack[
           : ['texture'];
       for (const name of Object.keys(asset.integrity ?? {})) {
         if (!['texture', 'atlas', 'audio'].includes(name)
-          || (!applicableIntegrity.includes(name) && (asset.integrity as Record<string, unknown>)[name] !== undefined)) {
+          || (!applicableIntegrity.includes(name) &&
+            (asset.integrity as Record<string, unknown>)[name] !== undefined)) {
           throw new Error(`Unknown or inapplicable integrity entry '${name}': ${asset.key}`);
         }
       }
@@ -270,7 +271,9 @@ export function definePhaserAssetPacks<const T extends readonly PhaserAssetPack[
         if (value === undefined) {
           continue;
         }
-        if (!value || typeof value !== 'object' || !('bytes' in value) || typeof value.bytes !== 'number' || !('sha256' in value) || !Number.isSafeInteger(
+        if (!value || typeof value !== 'object' || !('bytes' in
+          value) || typeof value.bytes !== 'number' || !('sha256' in
+          value) || !Number.isSafeInteger(
           value.bytes,
         ) || value.bytes <= 0 || typeof value.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(
           value.sha256,
@@ -310,7 +313,11 @@ export function definePhaserAssetPacks<const T extends readonly PhaserAssetPack[
  * Uses an independent fetch/decode pipeline, so cancellation never resets scene.load.
  * Acquire in scene.create; share one loader between consumers that should share assets.
  */
-export function createPhaserAssetPackLoader(scene: Phaser.Scene, catalog: readonly PhaserAssetPack[], options: PhaserAssetPackOptions = {}): PhaserAssetPackLoader {
+export function createPhaserAssetPackLoader(
+  scene: Phaser.Scene,
+  catalog: readonly PhaserAssetPack[],
+  options: PhaserAssetPackOptions = {},
+): PhaserAssetPackLoader {
   const packs = new Map(
     definePhaserAssetPacks(structuredClone(catalog)).map((pack) => [pack.id, pack]),
   );
@@ -512,7 +519,10 @@ export function createPhaserAssetPackLoader(scene: Phaser.Scene, catalog: readon
       openedFiles.push(opened);
       return opened;
     };
-    const readFileBody = async (file: PlannedFile, opened: PhaserPackOpenedFile): Promise<PhaserPackFileBody> => {
+    const readFileBody = async (
+      file: PlannedFile,
+      opened: PhaserPackOpenedFile,
+    ): Promise<PhaserPackFileBody> => {
       const body = await opened.read();
       bodies.push(body);
       signal.throwIfAborted();
@@ -612,7 +622,15 @@ export function createPhaserAssetPackLoader(scene: Phaser.Scene, catalog: readon
         if (pixels > maxDecodedPixels) {
           throw new Error(`Decoded image exceeds pixel limit: ${asset.key}`);
         }
-        if (asset.kind === 'atlas' && (!atlas || typeof atlas !== 'object' || !('frames' in atlas) || !atlas.frames || typeof atlas.frames !== 'object')) {
+        if (
+          asset.kind === 'atlas' &&
+          (!atlas ||
+          typeof atlas !== 'object' ||
+          !('frames' in
+          atlas) ||
+          !atlas.frames ||
+          typeof atlas.frames !== 'object')
+        ) {
           throw new Error(`Invalid JSON atlas: ${asset.key}`);
         }
         do {

@@ -175,7 +175,8 @@ try {
   writeFileSync(deployFile, `${JSON.stringify(config)}\n`);
   assert.throws(() => initializeNativeDeployWorkflow(reservedInput), /distinct environment names/u);
   config.profiles.beta.targets.android.signingCredential.env = 'MPGD_ANDROID_UPLOAD_KEYSTORE';
-  config.profiles.beta.targets.android.submissionCredential.env = 'MPGD_GOOGLE_PLAY_SERVICE_ACCOUNT';
+  config.profiles.beta.targets.android.submissionCredential.env =
+    'MPGD_GOOGLE_PLAY_SERVICE_ACCOUNT';
   config.profiles.beta.targets.ios.signingCredential.env = 'PATH';
   writeFileSync(deployFile, `${JSON.stringify(config)}\n`);
   assert.throws(() => initializeNativeDeployWorkflow(reservedInput), /unreserved MPGD_ prefix/u);

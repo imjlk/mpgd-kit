@@ -164,7 +164,9 @@ export function createAitPlatformGateway(input: {
         show: async (supplied) => {
           const request = assertAdShowInput(supplied);
           const result = assertAdShowResult(await requestAdvertising('ads.show', request));
-          if (result.providerId !== advertising.id || result.invocationId !== request.invocationId || result.format !== request.format) {
+          if (
+            result.providerId !== advertising.id || result.invocationId !== request.invocationId || result.format !== request.format
+          ) {
             throw new TypeError('Advertising result belongs to another invocation.');
           }
           return result;

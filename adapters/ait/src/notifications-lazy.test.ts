@@ -212,7 +212,10 @@ describe('createLazyAitBridgeNotificationProvider', () => {
     const hostile = (): never => {
       throw new Error('hostile read');
     };
-    for (const thrown of [new Proxy({}, { get: hostile, getPrototypeOf: hostile }), { toString: hostile }]) {
+    for (
+      const thrown of
+      [new Proxy({}, { get: hostile, getPrototypeOf: hostile }), { toString: hostile }]
+    ) {
       const provider = createLazyAitBridgeNotificationProvider(
         {
           provider: 'apps-in-toss',

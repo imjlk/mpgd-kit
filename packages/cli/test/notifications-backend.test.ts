@@ -107,7 +107,9 @@ function worker(providers: (() => unknown) | undefined) {
   };
 }
 
-function input(overrides: Partial<StarterWorkerNotificationInput> & { readonly logged?: unknown[] } = {}): StarterWorkerNotificationInput {
+function input(
+  overrides: Partial<StarterWorkerNotificationInput> & { readonly logged?: unknown[] } = {},
+): StarterWorkerNotificationInput {
   const logged = overrides.logged ?? [];
   return {
     baseUrl: 'https://services.example',

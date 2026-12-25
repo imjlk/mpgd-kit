@@ -33,7 +33,9 @@ let restartingForAnotherPlayer = false;
 await bootstrap();
 
 /** Install target services, analytics, and viewport state before starting the game. */
-async function bootstrap(options: { readonly monetization?: StarterMonetizationPorts } = {}): Promise<void> {
+async function bootstrap(
+  options: { readonly monetization?: StarterMonetizationPorts } = {},
+): Promise<void> {
   let gameRuntime: GamePlatformRuntime | undefined;
   let locale: Locale = 'en';
   let disposeMicrosoftStorePwa: (() => void) | undefined;

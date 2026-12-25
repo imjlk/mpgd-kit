@@ -610,7 +610,9 @@ export function isRetainedPlayerId(playerId: string): boolean {
 }
 
 /** Refuses an erasure input whose ids could re-erase another deletion's kept records. */
-export function assertPlayerDataErasureInput(input: PlayerDataErasureInput): PlayerDataErasureInput {
+export function assertPlayerDataErasureInput(
+  input: PlayerDataErasureInput,
+): PlayerDataErasureInput {
   if (
     typeof input.playerId !== 'string'
     || input.playerId.length === 0

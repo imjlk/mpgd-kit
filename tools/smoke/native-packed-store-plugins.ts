@@ -71,7 +71,11 @@ function pack(name: string): PackedPlugin {
   return { entries, read, root: join(destination, 'package') };
 }
 
-function requireEntries(entries: ReadonlySet<string>, paths: readonly string[], label: string): void {
+function requireEntries(
+  entries: ReadonlySet<string>,
+  paths: readonly string[],
+  label: string,
+): void {
   for (const path of paths) {
     assert.ok(entries.has(`package/${path}`), `${label} is missing ${path}`);
   }
@@ -82,7 +86,11 @@ function forbidEntries(entries: ReadonlySet<string>, pattern: RegExp, label: str
   assert.deepEqual(found, [], `${label} must not ship ${pattern}`);
 }
 
-function checkManifest(read: PackedPlugin['read'], name: string, platform: 'ios' | 'android'): void {
+function checkManifest(
+  read: PackedPlugin['read'],
+  name: string,
+  platform: 'ios' | 'android',
+): void {
   const manifest = JSON.parse(read('package.json')) as {
     readonly name?: string;
     readonly exports?: { readonly '.'?: { readonly types?: string; readonly default?: string } };

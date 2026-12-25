@@ -333,7 +333,9 @@ function unboundSessionOf(value: unknown): NotificationRuntimeState['unboundSess
     : undefined;
 }
 
-function persistedRegistrationOf(value: unknown): NotificationRuntimePersistedRegistration | undefined {
+function persistedRegistrationOf(
+  value: unknown,
+): NotificationRuntimePersistedRegistration | undefined {
   // A plain copy: the state keeps no getter or Proxy of the stored value.
   let record: unknown;
   try {
@@ -785,7 +787,9 @@ export function createNotificationRuntime(
             .map((pending) => pending.record),
         ];
   /** The session player's records, with that player's records still waiting; `undefined` without a session. */
-  const readRecords = async (reuse?: ConsentRead): Promise<NotificationConsentRecord[] | undefined> =>
+  const readRecords = async (
+    reuse?: ConsentRead,
+  ): Promise<NotificationConsentRecord[] | undefined> =>
     withWaiting(await readConsent(reuse));
   const addWaiting = (next: PendingRecord): void => {
     if (next.player === undefined && next.mode !== 'each') {
@@ -957,7 +961,11 @@ export function createNotificationRuntime(
       }
       const topic = topicOf(observation.topic);
       // Host policy, not the player, granted a topic that needs no agreement.
-      if (capabilities.permission.scope === 'topic' && topic !== undefined && !notificationTopicNeedsNoAgreement(topic)) {
+      if (
+        capabilities.permission.scope === 'topic' &&
+        topic !== undefined &&
+        !notificationTopicNeedsNoAgreement(topic)
+      ) {
         pending.push({
           mode,
           player,
@@ -990,13 +998,18 @@ export function createNotificationRuntime(
     const scope = capabilities.permission.scope;
     const kind = notificationPermissionConsentKind(scope);
     const decided = decidedNow
-      || (records !== undefined && latestNotificationConsent(records, 'delivery-permission') !== undefined);
+      || (records !== undefined &&
+        latestNotificationConsent(records, 'delivery-permission') !== undefined);
     const resolve = (
       host: NotificationPermissionState,
       topic: string | undefined,
     ): { readonly state: NotificationPermissionState; readonly source: 'host' | 'record' } => {
       const declared = topic === undefined ? undefined : topicOf(topic);
-      if (scope === 'topic' && declared !== undefined && notificationTopicNeedsNoAgreement(declared)) {
+      if (
+        scope === 'topic' &&
+        declared !== undefined &&
+        notificationTopicNeedsNoAgreement(declared)
+      ) {
         return { state: 'granted', source: 'host' };
       }
       const state = capabilities.permission.prompt === 'game' && host === 'prompt' && decided
@@ -1060,7 +1073,8 @@ export function createNotificationRuntime(
     if (registryEntryLoad !== undefined) {
       forceRegistration ||= always;
       // The permission the runtime decided for the device, which the flush keeps.
-      heldPermission = registration.address.kind === 'platform-user' ? undefined : registration.address.permission;
+      heldPermission =
+        registration.address.kind === 'platform-user' ? undefined : registration.address.permission;
       return;
     }
     if (configurationIssue !== undefined) {
@@ -1276,7 +1290,9 @@ export function createNotificationRuntime(
     ) {
       return;
     }
-    const address = (latestRegistration ?? (kept ?? await loadState()).registration?.registration)?.address;
+    const address = (latestRegistration ??
+      (kept ??
+      await loadState()).registration?.registration)?.address;
     if (address !== undefined && address.kind !== 'platform-user' && address.permission === state) {
       return;
     }
@@ -1805,7 +1821,9 @@ export function createNotificationRuntime(
         });
       }
       const capabilities = await capabilitiesOf();
-      const every = (outcome: NotificationPermissionOutcome): Record<string, NotificationPermissionOutcome> =>
+      const every = (
+        outcome: NotificationPermissionOutcome,
+      ): Record<string, NotificationPermissionOutcome> =>
         Object.fromEntries(request.topics.map((topic) => [topic, outcome]));
       if (capabilities.availability === 'unsupported') {
         // Unsupported is an answer: no prompt is reached.
@@ -2032,7 +2050,10 @@ export function createNotificationRuntime(
         // Only the unbind's own error is thrown, so a caller can tell a
         // logout that did not reach the backend; the storage's failures reach
         // onError and runUntilIdle.
-        for (const error of [...(loadFailure === undefined ? [] : [loadFailure.error]), ...saveFailures]) {
+        for (
+          const error of
+          [...(loadFailure === undefined ? [] : [loadFailure.error]), ...saveFailures]
+        ) {
           fail(error);
         }
         if (unbindFailure !== undefined) {
@@ -2156,7 +2177,9 @@ export function createNotificationRuntime(
         if (route === 'none') {
           return { route, status: 'unavailable' };
         }
-        if (route === 'remote' && capabilities.remote.content === 'host-template' && request.templateData !== undefined) {
+        if (
+          route === 'remote' && capabilities.remote.content === 'host-template' && request.templateData !== undefined
+        ) {
           // Template context stays on the server, as in v1.
           throw new NotificationError('NOTIFICATIONS_INVALID_INPUT', {
             message: 'A host-template provider takes no templateData in a reminder.',

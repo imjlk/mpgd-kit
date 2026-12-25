@@ -55,7 +55,12 @@ const TexturerImage = require(
     ),
   ),
 ) as {
-  prototype: { run(this: RenderProbe, context: object, image: { frame: BaseFrame; isCropped: false }): void };
+  prototype: { run(
+    this: RenderProbe,
+    context: object,
+    image: { frame: BaseFrame; isCropped: false },
+  ): void
+  };
 };
 
 it.each([[1, 1, 1.5], [48, 72, 1.28], [5, 3, 1.9], [2, 4, .2]])(

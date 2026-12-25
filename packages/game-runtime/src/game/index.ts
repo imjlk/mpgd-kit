@@ -35,7 +35,10 @@ import { observe, type ObserverErrorHandler } from '../observers.js';
 export interface GameServicePorts {
   readonly client?: GameServicesOperationClient;
   readonly monetizationRecovery?: {
-    recoverRewardResult(idempotencyKey: string, platform: RewardedAdResult): Promise<GameServicesRewardedAdResult>;
+    recoverRewardResult(
+      idempotencyKey: string,
+      platform: RewardedAdResult,
+    ): Promise<GameServicesRewardedAdResult>;
     reconcile(): Promise<unknown>;
   };
 }
@@ -70,7 +73,10 @@ export function createGamePlatformRuntime<T extends PlatformGateway, S extends G
   readonly canShow?: (placement: AdPlacementInput) => boolean;
   readonly deadline?: AdWaitDeadline;
   readonly reconciliation?: GameActionReconciliationPort;
-  readonly purchasePresentation?: { subscribe(listener: (event: PurchasePresentationEvent) => void): () => void };
+  readonly purchasePresentation?: { subscribe(
+    listener: (event: PurchasePresentationEvent) => void,
+  ): () => void
+  };
   readonly onObserverError?: ObserverErrorHandler;
   /** Must complete synchronously; asynchronous uploads belong at earlier checkpoints. */
   readonly onExit?: () => void;
@@ -109,7 +115,9 @@ export function createGamePlatformRuntime<T extends PlatformGateway, S extends G
     onLateResult: async ({ input: request, result }) => {
       if (request.format !== 'rewarded' || result.eligibility === 'eligible' || result.presentation !== 'not-started'
         || result.evidence !== undefined || result.claimEvidence !== undefined || services?.monetizationRecovery === undefined) { return; }
-      if (result.outcome !== 'failed' && result.outcome !== 'unavailable' && result.outcome !== 'skipped') { return; }
+      if (
+        result.outcome !== 'failed' && result.outcome !== 'unavailable' && result.outcome !== 'skipped'
+      ) { return; }
       const recovered = await services.monetizationRecovery.recoverRewardResult(request.idempotencyKey, { status: result.outcome, rewardGranted: false });
       if (!disposed) { actions?.confirmRecoveredRewardResult(request.idempotencyKey, recovered); }
     },
@@ -272,7 +280,10 @@ export function createGamePlatformRuntime<T extends PlatformGateway, S extends G
     services = input.createServices(gateway);
     const recovery = services.monetizationRecovery;
     if (recovery !== undefined) {
-      lateEvidence = createAdClaimEvidenceRecoveryObserver({ recovery, onResult: async (request, result) => {
+      lateEvidence = createAdClaimEvidenceRecoveryObserver({ recovery, onResult: async (
+        request,
+        result,
+      ) => {
           if (!disposed && result.status === 'rejected') { actions?.confirmRecoveredRewardResult(request.idempotencyKey, result); }
           if (!disposed && input.reconciliation !== undefined) { await actions?.reconcile(); } } });
     }
@@ -292,7 +303,8 @@ export function createGamePlatformRuntime<T extends PlatformGateway, S extends G
       reason: lifecycleReason,
       ...(input.onObserverError === undefined ? {} : { onError: input.onObserverError }),
     });
-    unsubscribeResume = gateway.lifecycle.onResume(() => { observe(reconcile, input.onObserverError); });
+    unsubscribeResume =
+      gateway.lifecycle.onResume(() => { observe(reconcile, input.onObserverError); });
     unsubscribeExit = gateway.lifecycle.onExit?.(() => {
       observe(() => input.onExit?.(), input.onObserverError);
       dispose();
@@ -308,7 +320,8 @@ export function createGamePlatformRuntime<T extends PlatformGateway, S extends G
           return;
         }
         if (muted && hostAudio === undefined) {
-          hostAudio = execution.acquireBlock({ reason: 'game-runtime:host-audio', channels: ['audio'] });
+          hostAudio =
+            execution.acquireBlock({ reason: 'game-runtime:host-audio', channels: ['audio'] });
         } else if (!muted && hostAudio !== undefined) {
           const owned = hostAudio;
           hostAudio = undefined;

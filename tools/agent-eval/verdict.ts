@@ -55,7 +55,11 @@ function mean(values: readonly number[]): number {
     : values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-export function compare(scores: readonly ReplicateScore[], withText: ConditionId, without: ConditionId): Comparison {
+export function compare(
+  scores: readonly ReplicateScore[],
+  withText: ConditionId,
+  without: ConditionId,
+): Comparison {
   const of = (condition: ConditionId) => scores.filter((score) => score.condition === condition);
   const passWith = of(withText).filter((score) => score.compliant).length;
   const passWithout = of(without).filter((score) => score.compliant).length;
@@ -105,7 +109,10 @@ export function conditionContains(unit: TextUnit, condition: ConditionId): boole
   return condition === 'A' || (condition === 'B' && unit.group === 'G2');
 }
 
-export function unitVerdicts(units: readonly TextUnit[], scores: readonly ReplicateScore[]): UnitVerdict[] {
+export function unitVerdicts(
+  units: readonly TextUnit[],
+  scores: readonly ReplicateScore[],
+): UnitVerdict[] {
   return units.map((unit) => {
     const exposedIn = scores.filter(
       (score) =>

@@ -346,7 +346,11 @@ async function resolveRequest(
     }
     const recordedVersion = record.platformVersion.marketingVersion;
     const recordedBuild = record.platformVersion.buildNumber;
-    if (typeof recordedVersion !== 'string' || (typeof recordedBuild !== 'string' && typeof recordedBuild !== 'number')) {
+    if (
+      typeof recordedVersion !== 'string' ||
+      (typeof recordedBuild !== 'string' &&
+      typeof recordedBuild !== 'number')
+    ) {
       throw new Error(
         `Release ${options.release} recorded no iOS marketing version and build number.`,
       );

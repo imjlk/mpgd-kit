@@ -26,7 +26,10 @@ const productCatalog = productCatalogJson as ProductCatalog;
 export interface StarterMonetizationPorts {
   readonly operationStore: MonetizationOperationStore;
   readonly reconciliation?: GameActionReconciliationPort;
-  readonly purchasePresentation?: { subscribe(listener: (event: PurchasePresentationEvent) => void): () => void };
+  readonly purchasePresentation?: { subscribe(
+    listener: (event: PurchasePresentationEvent) => void,
+  ): () => void
+  };
 }
 
 export type StarterBackendMode = GameServicesRuntimeMode;

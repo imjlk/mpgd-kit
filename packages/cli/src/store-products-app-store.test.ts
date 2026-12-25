@@ -82,7 +82,10 @@ interface FakeAsc {
  * READY_TO_SUBMIT once it has a localization, a price, availability and a
  * review screenshot. A new version copies the latest version's localizations.
  */
-function fakeAsc(initial: Partial<FakeState> = {}, options: { provisionVersion?: boolean } = {}): FakeAsc {
+function fakeAsc(
+  initial: Partial<FakeState> = {},
+  options: { provisionVersion?: boolean } = {},
+): FakeAsc {
   const state: FakeState = {
     iaps: structuredClone(initial.iaps ?? []),
     versions: new Map(initial.versions ?? []),
@@ -735,7 +738,8 @@ try {
       { id: 'iap-live-v2', version: 2, state: 'PREPARE_FOR_SUBMISSION' },
       { id: 'iap-live-v1', version: 1, state: 'REPLACED_WITH_NEW_VERSION' },
     ]]]);
-    drafted.localizations = new Map([['iap-live-v2', approvedRemoveAds().localizations?.get('iap-live-v1') ?? []]]);
+    drafted.localizations =
+      new Map([['iap-live-v2', approvedRemoveAds().localizations?.get('iap-live-v1') ?? []]]);
     const draftedPlan = await planAppStoreProducts(
       { ...planInput, listings: cheaper },
       fakeAsc(drafted).port,
@@ -745,7 +749,8 @@ try {
 
     // A scheduled future price is never dropped by a new schedule.
     const scheduled = approvedRemoveAds();
-    scheduled.schedules = new Map([['iap-live', { baseTerritory: 'USA', manual: new Map([['USA', '2.99']]), scheduled: 1 }]]);
+    scheduled.schedules =
+      new Map([['iap-live', { baseTerritory: 'USA', manual: new Map([['USA', '2.99']]), scheduled: 1 }]]);
     const scheduledPlan = await planAppStoreProducts(
       { ...planInput, listings: cheaper },
       fakeAsc(scheduled).port,
@@ -758,7 +763,8 @@ try {
 
     // A manual territory price the file does not name reverts to the equalized price.
     const extra = approvedRemoveAds();
-    extra.schedules = new Map([['iap-live', { baseTerritory: 'USA', manual: new Map([['USA', '2.99'], ['KOR', '4400']]) }]]);
+    extra.schedules =
+      new Map([['iap-live', { baseTerritory: 'USA', manual: new Map([['USA', '2.99'], ['KOR', '4400']]) }]]);
     const extraPlan = await planAppStoreProducts(planInput, fakeAsc(extra).port);
     assert.deepEqual(find(extraPlan, 'dev.mpgd.store.remove_ads').priceChanges, [
       { territory: 'KOR', from: '4400', to: 'equalized' },
@@ -832,7 +838,8 @@ try {
 
     // A failed screenshot delivery with the same checksum is replaced.
     const failed = approvedRemoveAds();
-    failed.screenshots = new Map([['iap-live', { id: 'shot-failed', checksum: md5(shot), deliveryState: 'FAILED' }]]);
+    failed.screenshots =
+      new Map([['iap-live', { id: 'shot-failed', checksum: md5(shot), deliveryState: 'FAILED' }]]);
     const failedPlan = await planAppStoreProducts(planInput, fakeAsc(failed).port);
     assert.deepEqual(find(failedPlan, 'dev.mpgd.store.remove_ads').changes, ['review-screenshot']);
     assert.equal(
@@ -846,7 +853,8 @@ try {
       { id: 'iap-live-v2', version: 2, state: 'WAITING_FOR_REVIEW' },
       { id: 'iap-live-v1', version: 1, state: 'APPROVED' },
     ]]]);
-    inReview.localizations = new Map([['iap-live-v2', approvedRemoveAds().localizations?.get('iap-live-v1') ?? []]]);
+    inReview.localizations =
+      new Map([['iap-live-v2', approvedRemoveAds().localizations?.get('iap-live-v1') ?? []]]);
     const changedText = assertStoreListingCatalog(
       {
         version: 'test',

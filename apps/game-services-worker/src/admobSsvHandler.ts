@@ -1,9 +1,9 @@
 import type { AdPlacements } from '@mpgd/catalog';
 import {
+  admobSsvMaximumBindingFieldLength,
   createAdMobSsvEvidenceVerifier,
   decodeAdMobSsvCustomData,
   importAdMobSsvPublicKey,
-  admobSsvMaximumBindingFieldLength,
   type GameServicesEvidenceVerifier,
 } from '@mpgd/game-services';
 
@@ -103,9 +103,19 @@ export function createAdMobSsvCallbackFetchHandler(
       return new Response('AdMob public key invalid', { status: 503 });
     }
     const verifier = createAdMobSsvEvidenceVerifier({
-      callbackSource: { async findCallback() { return request.url; } },
-      publicKeySource: { async getPublicKey() { return publicKey; } },
-      resolveAdUnit() { return adUnit; },
+      callbackSource: {
+        async findCallback() {
+          return request.url;
+        },
+      },
+      publicKeySource: {
+        async getPublicKey() {
+          return publicKey;
+        },
+      },
+      resolveAdUnit() {
+        return adUnit;
+      },
       ...(now === undefined ? {} : { now: () => now().getTime() }),
     });
     const decision = await verifier.verifyAdReward({
@@ -187,7 +197,7 @@ export function createD1AdMobSsvEvidenceVerifier(
         },
         resolveAdUnit({ request }) {
           return request.target === 'android' || request.target === 'ios'
-            ? callback?.acceptedAdUnit ?? config.adUnits[request.target] ?? ''
+            ? (callback?.acceptedAdUnit ?? config.adUnits[request.target] ?? '')
             : '';
         },
         ...(now === undefined ? {} : { now: () => now().getTime() }),

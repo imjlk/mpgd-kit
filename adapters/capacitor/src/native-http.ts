@@ -255,7 +255,9 @@ function normalizeNativePath(path: string): string {
   });
 }
 
-function normalizeHeaders(input: Readonly<Record<string, string>> | undefined): Record<string, string> {
+function normalizeHeaders(
+  input: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const [rawName, value] of Object.entries(input ?? {})) {
     const name = rawName.toLowerCase();

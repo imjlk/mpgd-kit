@@ -1568,7 +1568,11 @@ function freezeJsonValue(input: DevvitJsonValue): DevvitJsonValue {
   return input;
 }
 
-function normalizeJsonValue(input: unknown, label: string, ancestors: Set<object>): DevvitJsonValue {
+function normalizeJsonValue(
+  input: unknown,
+  label: string,
+  ancestors: Set<object>,
+): DevvitJsonValue {
   if (input === null || typeof input === 'boolean' || typeof input === 'string') {
     return input;
   }

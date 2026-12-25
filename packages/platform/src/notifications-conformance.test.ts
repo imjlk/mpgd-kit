@@ -393,7 +393,11 @@ describe('notifications conformance runner', () => {
   });
 
   it('runs a provider under its own id and evidence schema through createProvider', async () => {
-    const renamed = (harness: NotificationConformanceHarness, provider: string, schema?: string) => {
+    const renamed = (
+      harness: NotificationConformanceHarness,
+      provider: string,
+      schema?: string,
+    ) => {
       const inner = harness.provider;
       const wrapped: NotificationProvider = {
         ...inner,
@@ -480,7 +484,10 @@ describe('notifications conformance runner', () => {
     const inputs: unknown[] = [];
     const contexts: unknown[] = [];
     const omitted: boolean[] = [];
-    for (const name of ['endpoint-unbind-on-session-end', 'endpoint-fan-out', 'advertising-needs-consent']) {
+    for (
+      const name of
+      ['endpoint-unbind-on-session-end', 'endpoint-fan-out', 'advertising-needs-consent']
+    ) {
       const vector = vectorNamed(name);
       const result = await runNotificationConformanceVector(vector, {
         createBackend: async (input, context) => {
@@ -994,7 +1001,10 @@ describe('notifications fake backend: sends and the ledger', () => {
     const { backend } = await devicePlayer();
     const send = { topic: 'rival-challenge', idempotencyKey: 'k-1', data: { challengeId: 'c-1' } } as const;
     expect((await backend.deliver(send)).status).toBe('delivered');
-    for (const reuse of [{ ...send, data: { challengeId: 'c-2' } }, { ...send, locale: 'en' }, { ...send, link: 't3_x' }]) {
+    for (
+      const reuse of
+      [{ ...send, data: { challengeId: 'c-2' } }, { ...send, locale: 'en' }, { ...send, link: 't3_x' }]
+    ) {
       await expect(backend.deliver(reuse)).rejects.toMatchObject({ code: 'NOTIFICATIONS_IDEMPOTENCY_CONFLICT' });
     }
     for (const invalid of [
@@ -2566,7 +2576,10 @@ describe('notifications reference runtime and fakes: routes, registrations, and 
     // The rules hold under any advertising rules: the copy is the catalog's.
     expect(create({ en: ko }, { advertisingRules: 'none' })).toThrow(/must include the default locale ko/u);
     // A JavaScript caller gets a clear error for a block without its topic.
-    for (const malformed of [null, 'consent-notice', { copy: noticeCopy }, { topic: '', copy: noticeCopy }]) {
+    for (
+      const malformed of
+      [null, 'consent-notice', { copy: noticeCopy }, { topic: '', copy: noticeCopy }]
+    ) {
       expect(() => createNotificationConformanceBackend({
         entry,
         catalog: [weekend, noticeTopic],

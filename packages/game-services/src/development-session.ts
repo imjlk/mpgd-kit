@@ -60,7 +60,10 @@ export function formatDevelopmentNotificationSessionAuthorization(
 export function parseDevelopmentNotificationSessionAuthorization(
   authorization: unknown,
 ): DevelopmentNotificationSession | undefined {
-  if (typeof authorization !== 'string' || !authorization.startsWith(developmentNotificationSessionPrefix)) {
+  if (
+    typeof authorization !== 'string' ||
+    !authorization.startsWith(developmentNotificationSessionPrefix)
+  ) {
     return undefined;
   }
   const parts = authorization.slice(developmentNotificationSessionPrefix.length).split('.');

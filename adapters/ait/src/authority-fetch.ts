@@ -97,7 +97,9 @@ type AitAuthorityResourceCandidate =
  * native fetch stringifies any non-Request object through `toString` rather
  * than reading `url`, so a duck-typed `{ url }` cannot be trusted.
  */
-function readAitAuthorityResourceCandidate(resource: unknown): AitAuthorityResourceCandidate | undefined {
+function readAitAuthorityResourceCandidate(
+  resource: unknown,
+): AitAuthorityResourceCandidate | undefined {
   if (typeof resource === 'string') {
     return { kind: 'href', href: resource };
   }

@@ -277,7 +277,9 @@ export function createNotificationConformanceHost(
 
   const needsNoAgreement = (topic: string): boolean => {
     const declared = topics.get(topic);
-    return scope === 'topic' && declared !== undefined && notificationTopicNeedsNoAgreement(declared);
+    return scope === 'topic' &&
+      declared !== undefined &&
+      notificationTopicNeedsNoAgreement(declared);
   };
   const keyOf = (topic: string): string => (scope === 'app' ? appKey : topic);
   /** The state the host holds, whether or not the game can read it. */
@@ -310,7 +312,8 @@ export function createNotificationConformanceHost(
     requested: readonly string[],
     decided: ReadonlyMap<string, NotificationPermissionState> = new Map(),
   ): NotificationPermissionSnapshot => {
-    const stateOf = (key: string): NotificationPermissionState => decided.get(key) ?? readState(key);
+    const stateOf = (key: string): NotificationPermissionState => decided.get(key) ??
+      readState(key);
     return {
       ...(scope === 'app' ? { app: stateOf(appKey) } : {}),
       topics: Object.fromEntries(
@@ -785,7 +788,9 @@ export interface NotificationConformanceBackend extends NotificationConformanceB
    * server (the Devvit backend client reads it over the bridge) may finish
    * asynchronously; the runner awaits it before the next step.
    */
-  authenticate(player: string): NotificationConformanceSession | Promise<NotificationConformanceSession>;
+  authenticate(
+    player: string,
+  ): NotificationConformanceSession | Promise<NotificationConformanceSession>;
   /**
    * Ends the current session; the endpoints it registered are unbound. A
    * backend under test may finish asynchronously; the runner awaits it.
@@ -1700,7 +1705,11 @@ export function createNotificationConformanceBackend(
   const dropReminderSends = (player: string, key: string): boolean => {
     let dropped = false;
     for (const [sendKey, held] of [...ledger]) {
-      if (held.origin.kind === 'reminder' && held.origin.key === key && held.request.player === player) {
+      if (
+        held.origin.kind === 'reminder' &&
+        held.origin.key === key &&
+        held.request.player === player
+      ) {
         keepAttempt(sendKey, held);
         dropped = dropRows(sendKey, held, (row) => row.state.status !== 'delivered') || dropped;
       }
@@ -2111,7 +2120,9 @@ export function createNotificationConformanceBackend(
         }
         const expired = held.rows.filter((row) =>
           row.state.status === 'in-flight' && row.state.leaseUntil <= now() && row.installationId === undefined);
-        if (held.outcome.status === 'in-flight' && !held.scheduled && !claims.has(key) && expired.length > 0) {
+        if (
+          held.outcome.status === 'in-flight' && !held.scheduled && !claims.has(key) && expired.length > 0
+        ) {
           // The claim's lease expired: this caller is the next claimer and replays it.
           const outcome = (await asInvalidInput(() =>
             replay(key, held, expired, () => ledger.get(key) === held))) ?? { status: 'in-flight' };
@@ -2210,7 +2221,10 @@ export function createNotificationConformanceBackend(
   };
 }
 
-function sendRequestOf(request: NotificationConformanceDeliverInput, defaultPlayer: string): SendRequest {
+function sendRequestOf(
+  request: NotificationConformanceDeliverInput,
+  defaultPlayer: string,
+): SendRequest {
   const issue = sendInputIssue(request);
   if (issue !== undefined) {
     throw new NotificationError('NOTIFICATIONS_INVALID_INPUT', {
@@ -2347,7 +2361,10 @@ function bestOutcome<Outcome extends NotificationDeliveryOutcome>(
   return best;
 }
 
-function sameOutcome(left: NotificationDeliveryOutcome, right: NotificationDeliveryOutcome): boolean {
+function sameOutcome(
+  left: NotificationDeliveryOutcome,
+  right: NotificationDeliveryOutcome,
+): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
@@ -2771,7 +2788,11 @@ async function runStep(
 type GameStep = Extract<NotificationConformanceStep, { readonly actor: 'game' }>;
 type BackendStep = Extract<NotificationConformanceStep, { readonly actor: 'backend' }>;
 
-async function runBackendStep(step: BackendStep, path: string, execution: Execution): Promise<void> {
+async function runBackendStep(
+  step: BackendStep,
+  path: string,
+  execution: Execution,
+): Promise<void> {
   const { backend } = execution;
   switch (step.action) {
     case 'authenticate':
@@ -2850,7 +2871,11 @@ async function runGameStep(step: GameStep, path: string, execution: Execution): 
       const answered = await expectAnswer(step, path, execution, () =>
         runtime.reminders.set(step.input),
       );
-      if (answered && step.returns?.status === 'permission-required' && step.returns.route !== 'remote') {
+      if (
+        answered &&
+        step.returns?.status === 'permission-required' &&
+        step.returns.route !== 'remote'
+      ) {
         await probeLocalPermission(step, path, execution);
       }
       return;
@@ -2982,7 +3007,9 @@ function adaptVector(
     if ('returns' in adapted && adapted.returns !== undefined) {
       adapted = { ...adapted, returns: substitute(adapted.returns) } as NotificationConformanceStep;
     }
-    if (adapted.actor === 'backend' && adapted.action === 'deliver' && adapted.input.provider !== undefined) {
+    if (
+      adapted.actor === 'backend' && adapted.action === 'deliver' && adapted.input.provider !== undefined
+    ) {
       adapted = { ...adapted, input: { ...adapted.input, provider: providerId } };
     }
     return adapted;

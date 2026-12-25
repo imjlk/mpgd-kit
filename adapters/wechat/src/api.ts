@@ -99,7 +99,10 @@ export function resolveWechatMiniGameApi(scope: WechatMiniGameGlobalScope): Wech
 
   assertMethod(scope.wx, 'createCanvas');
   assertMethod(scope.wx, 'createImage');
-  if (typeof scope.wx.getWindowInfo !== 'function' && typeof scope.wx.getSystemInfoSync !== 'function') {
+  if (
+    typeof scope.wx.getWindowInfo !== 'function' &&
+    typeof scope.wx.getSystemInfoSync !== 'function'
+  ) {
     throw createWechatConfigurationError(
       'WECHAT_WINDOW_INFO_UNAVAILABLE',
       'WeChat Mini Game requires wx.getWindowInfo() or wx.getSystemInfoSync().',

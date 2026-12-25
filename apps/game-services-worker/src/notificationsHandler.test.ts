@@ -69,7 +69,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url === 'https://oauth2.googleapis.com/token') {
     return Response.json({ access_token: 'worker-access-token', expires_in: 3600 });
   }
-  if (url === 'https://fcm.googleapis.com/v1/projects/mpgd-worker-test/messages:send' && unauthorizedSendsLeft > 0) {
+  if (
+    url === 'https://fcm.googleapis.com/v1/projects/mpgd-worker-test/messages:send' &&
+    unauthorizedSendsLeft > 0
+  ) {
     unauthorizedSendsLeft -= 1;
     return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } });
   }
@@ -122,7 +125,10 @@ const env = {
 } satisfies GameServicesWorkerEnv;
 const base = 'https://game-services-worker.test/game-services/notifications';
 const fetchWorker = createWorkerFetchHandler(env);
-const call = async (path: string, init: { method?: string; authorization?: string; body?: unknown } = {}) => {
+const call = async (
+  path: string,
+  init: { method?: string; authorization?: string; body?: unknown } = {},
+) => {
   const response = await fetchWorker(
     new Request(`${base}${path}`, {
       method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
@@ -1240,7 +1246,8 @@ try {
           const response = await createWorkerFetchHandler(
             { ...perRequestEnv(), MPGD_DEV_REQUEST_TEST: marker } as GameServicesWorkerEnv,
           )(new Request('http://localhost:8787/game-services/notifications/consent', { headers: header }));
-          return ((await response.json()) as { readonly records: readonly unknown[] }).records.length === 0;
+          return ((await response.json()) as { readonly records: readonly unknown[] }).records.length ===
+            0;
         };
         const recordOn = async (marker: unknown) => {
           const response = await createWorkerFetchHandler(
@@ -1482,7 +1489,9 @@ try {
       },
     },
     GAME_SERVICES_NOTIFICATIONS_IDENTITY: {
-      async resolveNotificationRecipient({ provider, playerId }: { readonly provider: string; readonly playerId: string }) {
+      async resolveNotificationRecipient(
+        { provider, playerId }: { readonly provider: string; readonly playerId: string },
+      ) {
         return provider === 'apps-in-toss' && playerId === 'p-ait' ? 'toss-user-1' : null;
       },
     },
@@ -1619,7 +1628,9 @@ try {
   const copyEnv = {
     ...env,
     GAME_SERVICES_NOTIFICATIONS_COPY: {
-      async resolveNotificationCopy(input: { readonly topic: { readonly id: string }; readonly locale?: string; readonly provider: string }) {
+      async resolveNotificationCopy(
+        input: { readonly topic: { readonly id: string }; readonly locale?: string; readonly provider: string },
+      ) {
         copyAsks.push({
           topic: input.topic.id,
           ...(input.locale === undefined ? {} : { locale: input.locale }),
@@ -1826,7 +1837,9 @@ try {
       },
     },
     GAME_SERVICES_NOTIFICATIONS_IDENTITY: {
-      async resolveNotificationRecipient({ playerId }: { readonly provider: string; readonly playerId: string }) {
+      async resolveNotificationRecipient(
+        { playerId }: { readonly provider: string; readonly playerId: string },
+      ) {
         return playerId.startsWith('p-bulk-')
           ? String(1_000 + Number(playerId.slice('p-bulk-'.length)))
           : null;

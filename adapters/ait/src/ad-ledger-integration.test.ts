@@ -31,7 +31,9 @@ function testJournal() {
     },
     async replace(expected, record) {
       const previous = records.get(record.key);
-      if (previous === undefined || previous.revision !== expected || record.revision !== expected + 1 || previous.playerId !== record.playerId || previous.kind !== record.kind || previous.target !== record.target || previous.deploymentTarget !== record.deploymentTarget || JSON.stringify(previous.input) !== JSON.stringify(record.input)) {
+      if (
+        previous === undefined || previous.revision !== expected || record.revision !== expected + 1 || previous.playerId !== record.playerId || previous.kind !== record.kind || previous.target !== record.target || previous.deploymentTarget !== record.deploymentTarget || JSON.stringify(previous.input) !== JSON.stringify(record.input)
+      ) {
         throw new Error('Invalid journal CAS or identity change.');
       }
       records.set(record.key, structuredClone(record));

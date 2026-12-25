@@ -333,7 +333,9 @@ function createVectorProvider(context: CommerceConformanceContext): CommerceConf
  * payments plugin, exactly as the Devvit server bridge does with its
  * `commerce` dependency.
  */
-function createBridgedVectorProvider(context: CommerceConformanceContext): CommerceConformanceHarness {
+function createBridgedVectorProvider(
+  context: CommerceConformanceContext,
+): CommerceConformanceHarness {
   const reddit = createConformanceReddit(context);
   const store = storeOf(context);
   const handler = createDevvitCommerceV2BridgeHandler({

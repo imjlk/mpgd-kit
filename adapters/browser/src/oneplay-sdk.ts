@@ -42,13 +42,19 @@ export interface OnePlaySdk {
     loadRewarded(input: { readonly placementId: string }): void;
     loadInterstitial(input: { readonly placementId: string }): void;
     isReadyAsync(type: 'rewarded' | 'interstitial', placementId: string): Promise<boolean>;
-    showRewardedAsync(input: { readonly placementId: string; readonly requestId: string }): Promise<OnePlayAdResult>;
+    showRewardedAsync(
+      input: { readonly placementId: string; readonly requestId: string },
+    ): Promise<OnePlayAdResult>;
     showInterstitialAsync(input: { readonly placementId: string }): Promise<OnePlayAdResult>;
   };
   readonly iap?: {
     isSupported(feature?: 'purchase' | 'getProductDetails'): boolean;
-    purchase(input: { readonly productId: string; readonly developerPayload: string }): Promise<OnePlayPurchase>;
-    getProductDetailsAsync(productIds: readonly string[]): Promise<readonly OnePlayProductDetails[]>;
+    purchase(
+      input: { readonly productId: string; readonly developerPayload: string },
+    ): Promise<OnePlayPurchase>;
+    getProductDetailsAsync(
+      productIds: readonly string[],
+    ): Promise<readonly OnePlayProductDetails[]>;
   };
 }
 let loading: Promise<OnePlaySdk> | undefined;

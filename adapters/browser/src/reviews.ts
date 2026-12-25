@@ -14,7 +14,12 @@ export interface ReviewPageInput {
 }
 export function createReviewPageProvider(input: ReviewPageInput): ReviewProvider {
   const url = new URL(input.url);
-  if (url.protocol !== 'https:' || url.username || url.password || !input.allowedOrigins.includes(url.origin)) {
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    !input.allowedOrigins.includes(url.origin)
+  ) {
     throw new TypeError('Unapproved review page');
   }
   return createReviewProvider({
@@ -37,13 +42,17 @@ export function createMicrosoftReviewProvider(input: {
   });
 }
 /** No published ONE store H5 review prompt API: explicit approved listing navigation only. */
-export function createOneStoreReviewProvider(input?: Omit<ReviewPageInput, 'providerId'>): ReviewProvider {
+export function createOneStoreReviewProvider(
+  input?: Omit<ReviewPageInput, 'providerId'>,
+): ReviewProvider {
   return input
     ? createReviewPageProvider({ ...input, providerId: 'onestore' })
     : createUnsupportedReviewProvider('onestore');
 }
 /** Do not send players to a review of the Verse8 host app instead of their actual game. */
-export function createVerse8ReviewProvider(input?: Omit<ReviewPageInput, 'providerId'>): ReviewProvider {
+export function createVerse8ReviewProvider(
+  input?: Omit<ReviewPageInput, 'providerId'>,
+): ReviewProvider {
   return input
     ? createReviewPageProvider({ ...input, providerId: 'verse8' })
     : createUnsupportedReviewProvider('verse8');

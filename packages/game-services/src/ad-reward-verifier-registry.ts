@@ -67,7 +67,9 @@ export function createAdRewardEvidenceVerifierRegistry(
     }
   }
   return Object.freeze({
-    async verifyAdReward(input: VerifyAdRewardEvidenceInput): Promise<EvidenceVerificationDecision> {
+    async verifyAdReward(
+      input: VerifyAdRewardEvidenceInput,
+    ): Promise<EvidenceVerificationDecision> {
       const request = input.request;
       const schema = request.evidence === undefined ? null : request.evidence?.schema;
       const selected = schema === undefined || schema === '' ? undefined : registered.get(bindingKey(

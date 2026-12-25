@@ -21,7 +21,9 @@ export interface FullScreenPresentationLease {
 }
 export interface FullScreenPresentationScope {
   readonly execution: GameExecutionController;
-  acquire(input: { readonly kind: FullScreenPresentationKind; readonly invocationId: string; readonly audioStart?: 'requested' | 'started' }): FullScreenPresentationLease;
+  acquire(
+    input: { readonly kind: FullScreenPresentationKind; readonly invocationId: string; readonly audioStart?: 'requested' | 'started' },
+  ): FullScreenPresentationLease;
   getSnapshot(): FullScreenPresentationSnapshot;
   subscribe(listener: UiListener<FullScreenPresentationSnapshot>): () => void;
   /** Stop new presentations and detach projections; retain any live native ownership. */
@@ -29,7 +31,9 @@ export interface FullScreenPresentationScope {
 }
 
 export class PresentationExecutionError extends Error {
-  constructor(readonly code: 'busy' | 'disposed' | 'key-conflict' | 'history-full' | 'already-completed' | 'presentation-unavailable') {
+  constructor(
+    readonly code: 'busy' | 'disposed' | 'key-conflict' | 'history-full' | 'already-completed' | 'presentation-unavailable',
+  ) {
     super(`Presentation cannot start: ${code}`);
     this.name = 'PresentationExecutionError';
   }
@@ -69,7 +73,9 @@ export function createFullScreenPresentationScope(input: {
   }
   return Object.freeze({
     execution: input.execution,
-    acquire(request: Parameters<FullScreenPresentationScope['acquire']>[0]): FullScreenPresentationLease {
+    acquire(
+      request: Parameters<FullScreenPresentationScope['acquire']>[0],
+    ): FullScreenPresentationLease {
       if (isDisposed()) { throw new PresentationExecutionError('disposed'); }
       if (owner !== undefined) { throw new PresentationExecutionError('busy'); }
       const kind = request.kind;
@@ -97,7 +103,9 @@ export function createFullScreenPresentationScope(input: {
       }
       let acquiringAudio = false;
       const ensureAudio = () => {
-        if (audioStart !== 'started' || acquiringAudio || owned.audioBlock !== undefined || input.execution.getSnapshot().status === 'destroyed') { return; }
+        if (
+          audioStart !== 'started' || acquiringAudio || owned.audioBlock !== undefined || input.execution.getSnapshot().status === 'destroyed'
+        ) { return; }
         acquiringAudio = true;
         try {
           const block = input.execution.acquireBlock({ reason: `presentation:${kind}:audio`, channels: ['audio'] });

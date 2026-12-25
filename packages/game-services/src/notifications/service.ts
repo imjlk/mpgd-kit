@@ -353,7 +353,10 @@ export interface NotificationService {
     input: { readonly registration: unknown; readonly target?: string },
   ): Promise<void>;
   /** Unbinds the session's installation from the session's player (one provider, or all). */
-  unregisterEndpoint(session: NotificationSession, input?: { readonly provider?: string }): Promise<void>;
+  unregisterEndpoint(
+    session: NotificationSession,
+    input?: { readonly provider?: string },
+  ): Promise<void>;
   /** The session ended (logout, revocation): every endpoint it registered is unbound. */
   endSession(input: { readonly sessionId: string }): Promise<void>;
   /**
@@ -387,7 +390,10 @@ export interface NotificationService {
    * answered from the ledger is no attempt, though its key is still read:
    * resend only the `not-attempted` recipients to keep a retry small.
    */
-  deliverBulk(input: unknown, options?: NotificationBulkDeliverOptions): Promise<NotificationBulkDeliveryResult>;
+  deliverBulk(
+    input: unknown,
+    options?: NotificationBulkDeliverOptions,
+  ): Promise<NotificationBulkDeliveryResult>;
   /** Runs one queued dispatch job; a job that is no longer due does nothing. */
   dispatch(job: NotificationDispatchJob): Promise<void>;
   /**
@@ -419,7 +425,10 @@ export interface NotificationService {
    * Removes the session player's reminder with this key and stops a send of
    * it that still waits; answers whether either existed.
    */
-  cancelReminder(session: NotificationSession, input: unknown): Promise<{ readonly cancelled: boolean }>;
+  cancelReminder(
+    session: NotificationSession,
+    input: unknown,
+  ): Promise<{ readonly cancelled: boolean }>;
   /**
    * One scheduler run, in rounds: each takes up to `limit` due schedule
    * entries (server reminders become `reminder:` sends; each player's notice
@@ -540,7 +549,9 @@ type RowChange =
 
 type RunMode = 'job' | 'retry' | 'due';
 
-export function createNotificationService(input: CreateNotificationServiceInput): NotificationService {
+export function createNotificationService(
+  input: CreateNotificationServiceInput,
+): NotificationService {
   const { store, registry, catalog } = input;
   const deployment = input.deployment === undefined
     ? undefined
@@ -772,7 +783,10 @@ export function createNotificationService(input: CreateNotificationServiceInput)
     }
     const origin: NotificationSendOrigin = { kind: 'send' };
     const topic = topicFor(provider, undefined, request.topic, origin);
-    if (topic === undefined || notificationContentSource(topic, provider.entry.content) !== 'catalog') {
+    if (
+      topic === undefined ||
+      notificationContentSource(topic, provider.entry.content) !== 'catalog'
+    ) {
       return;
     }
     const id = provider.entry.provider;
@@ -940,7 +954,9 @@ export function createNotificationService(input: CreateNotificationServiceInput)
       scope = scope.filter((provider) => notificationProviderCarriesNotices(provider.entry));
     }
     // Providers are independent: resolve them together, then keep the order.
-    const perProvider = await Promise.all(scope.map(async (provider): Promise<readonly Recipient[]> => {
+    const perProvider = await Promise.all(scope.map(async (
+      provider,
+    ): Promise<readonly Recipient[]> => {
       if (provider.entry.addressing !== 'device') {
         return [await platformRecipient(provider, request)];
       }
@@ -1486,7 +1502,8 @@ export function createNotificationService(input: CreateNotificationServiceInput)
         decision = early?.decision ?? evaluate(permission).decision;
         if (decision.status === 'allowed' && decision.content.source === 'catalog') {
           resolvingCopy = true;
-          decision = evaluate(permission, await copyFor(recipient, request, origin, copies)).decision;
+          decision =
+            evaluate(permission, await copyFor(recipient, request, origin, copies)).decision;
         }
         checked += 1;
       } catch (error) {
@@ -1718,7 +1735,8 @@ export function createNotificationService(input: CreateNotificationServiceInput)
         changedAt: formatNotificationInstant(at),
       };
       if (await store.updateSend({ key: sendKey, version: held.version, send: next })) {
-        claimed = { send: next, before: row, changedBefore: held.send.changedAt, row: claimedRow, token, at };
+        claimed =
+          { send: next, before: row, changedBefore: held.send.changedAt, row: claimedRow, token, at };
       }
     }
     if (claimed === undefined) {
@@ -2018,7 +2036,10 @@ export function createNotificationService(input: CreateNotificationServiceInput)
         // A configuration rejection fails every send the same way: tell the
         // operator. A recipient or agreement refusal is the player's, and a
         // message that would arrive too late is routine; neither is an alert.
-        if (answer.reason === 'configuration' && answer.providerCode !== notificationExpiredProviderCode) {
+        if (
+          answer.reason === 'configuration' &&
+          answer.providerCode !== notificationExpiredProviderCode
+        ) {
           report(
             new Error(
               `The provider rejected the delivery (configuration${
@@ -2578,14 +2599,19 @@ export function createNotificationService(input: CreateNotificationServiceInput)
   ): Promise<boolean> => {
     let key: string;
     try {
-      key = createNotificationReminderIdempotencyKey({ player, key: reminder.key, fireAt: reminder.fireAt });
+      key =
+        createNotificationReminderIdempotencyKey({ player, key: reminder.key, fireAt: reminder.fireAt });
     } catch {
       return false;
     }
     for (let attempt = 0; attempt < maxLedgerAttempts; attempt += 1) {
       const at = nowMs();
       const held = await store.getSend(key);
-      if (held === undefined || held.send.origin.kind !== 'reminder' || held.send.fingerprint !== fingerprint) {
+      if (
+        held === undefined ||
+        held.send.origin.kind !== 'reminder' ||
+        held.send.fingerprint !== fingerprint
+      ) {
         return false;
       }
       const { send } = held;
@@ -2634,7 +2660,10 @@ export function createNotificationService(input: CreateNotificationServiceInput)
   };
 
   /** Moves an entry's due time later after a failure, so a broken item does not fill every run. */
-  const deferEntry = async (held: NotificationVersionedScheduleEntry, at: number): Promise<void> => {
+  const deferEntry = async (
+    held: NotificationVersionedScheduleEntry,
+    at: number,
+  ): Promise<void> => {
     try {
       await store.updateScheduleEntry({
         player: held.entry.player,
@@ -2675,7 +2704,8 @@ export function createNotificationService(input: CreateNotificationServiceInput)
     const at = nowMs();
     let key: string;
     try {
-      key = createNotificationReminderIdempotencyKey({ player, key: reminder.key, fireAt: reminder.fireAt });
+      key =
+        createNotificationReminderIdempotencyKey({ player, key: reminder.key, fireAt: reminder.fireAt });
     } catch (error) {
       // A reminder whose send cannot be keyed fails once.
       await removeEntry(held);
@@ -2749,7 +2779,8 @@ export function createNotificationService(input: CreateNotificationServiceInput)
       // The rows are due when the entry was: a past fireAt counts from its
       // set time. A pending reminder always has a due time (runScheduler
       // takes only entries with one); fireAt only satisfies the type.
-      result = await storeItemRows(made.created, at, Date.parse(held.entry.dueAt ?? reminder.fireAt), copies);
+      result =
+        await storeItemRows(made.created, at, Date.parse(held.entry.dueAt ?? reminder.fireAt), copies);
     } catch (error) {
       if (error instanceof NotificationError && error.code === 'NOTIFICATIONS_INVALID_INPUT') {
         // A send that cannot be made as asked fails once.
@@ -2811,7 +2842,8 @@ export function createNotificationService(input: CreateNotificationServiceInput)
     }
     // A read that fails throws, so the entry waits a minute rather than going while its send may wait.
     const waiting = key !== undefined
-      && ((await store.getSend(key))?.send.rows.some((row) => row.state.status !== 'delivered') ?? false);
+      && ((await store.getSend(key))?.send.rows.some((row) => row.state.status !== 'delivered') ??
+        false);
     if (!waiting) {
       await removeEntry(held);
       return;
@@ -3017,7 +3049,11 @@ export function createNotificationService(input: CreateNotificationServiceInput)
    * that is backing off after a refused push (a new registration may let
    * the push through).
    */
-  const markNoticesDue = async (player: string, at: number, onlyBackedOff = false): Promise<void> => {
+  const markNoticesDue = async (
+    player: string,
+    at: number,
+    onlyBackedOff = false,
+  ): Promise<void> => {
     if (!carriesNotices()) {
       return;
     }
@@ -3231,7 +3267,11 @@ export function createNotificationService(input: CreateNotificationServiceInput)
         report(error, 'scheduler', `${encodeURIComponent(player)}:${id}`);
         // A failure that may pass waits a minute; one that already moved or
         // removed the entry (its version changed) is left as it is.
-        if (held !== undefined && !(error instanceof NotificationError && error.code === 'NOTIFICATIONS_INVALID_INPUT')) {
+        if (
+          held !== undefined &&
+          !(error instanceof NotificationError &&
+          error.code === 'NOTIFICATIONS_INVALID_INPUT')
+        ) {
           await deferEntry(held, nowMs());
         }
       }
@@ -3730,7 +3770,15 @@ export function createNotificationService(input: CreateNotificationServiceInput)
           }
         };
         try {
-          const { refusal } = await runRow(entry.key, row.provider, row.key, entry.mode, copies, async (recipient, request, topic, decision, at, claimedUntil, regate) => {
+          const { refusal } = await runRow(entry.key, row.provider, row.key, entry.mode, copies, async (
+            recipient,
+            request,
+            topic,
+            decision,
+            at,
+            claimedUntil,
+            regate,
+          ) => {
             arrived = true;
             if (!gathers && callLimiter === undefined) {
               calls.single += 1;
@@ -4051,7 +4099,9 @@ export function createNotificationService(input: CreateNotificationServiceInput)
       const latest = checked.kind === 'advertising' || checked.kind === 'night'
         ? undefined
         : latestNotificationConsent(history, checked.kind, checked.topic);
-      if (latest !== undefined && latest.state === checked.state && latest.source === checked.source) {
+      if (
+        latest !== undefined && latest.state === checked.state && latest.source === checked.source
+      ) {
         return latest;
       }
       const windowStart = Date.parse(at) - dayMs;
@@ -4397,7 +4447,9 @@ export function createNotificationService(input: CreateNotificationServiceInput)
           serverPermission = await permission;
           evaluated = true;
         } catch (error) {
-          if (error instanceof NotificationError && error.code === 'NOTIFICATIONS_TEMPORARILY_UNAVAILABLE') {
+          if (
+            error instanceof NotificationError && error.code === 'NOTIFICATIONS_TEMPORARILY_UNAVAILABLE'
+          ) {
             hostFailure ??= error;
             continue;
           }
@@ -4482,7 +4534,9 @@ export function createNotificationService(input: CreateNotificationServiceInput)
 
     async cancelReminder(session, raw) {
       const { player } = await authenticated(session);
-      if (!isPlainObject(raw) || Object.keys(raw).some((name) => name !== 'key') || typeof raw.key !== 'string') {
+      if (
+        !isPlainObject(raw) || Object.keys(raw).some((name) => name !== 'key') || typeof raw.key !== 'string'
+      ) {
         throw invalidInput('A reminder cancel names only its key.');
       }
       const issue = notificationKeyIssue(raw.key);
@@ -4669,7 +4723,9 @@ function notificationKeptAttemptKey(send: string, attemptedAt: number): string {
  * kept attempt into a send in the ledger only when its digest matches that
  * send.
  */
-function keptAttemptOf(recorded: string): { readonly sendKey: string; readonly send: string } | undefined {
+function keptAttemptOf(
+  recorded: string,
+): { readonly sendKey: string; readonly send: string } | undefined {
   const match = /^(((?:reminder|notice):[^#]+)#attempt:[0-9a-z]+)\.[0-9a-z]+$/su.exec(recorded);
   return match?.[1] === undefined || match[2] === undefined
     ? undefined
@@ -4805,7 +4861,11 @@ function reminderOf(raw: unknown): NotificationStoredReminder {
     issue = `key: ${keyIssue}`;
   } else if (!isBoundedText(raw.topic)) {
     issue = 'topic: expected a non-empty string';
-  } else if (typeof raw.fireAt !== 'string' || raw.fireAt.length > 64 || !isNotificationTimestamp(raw.fireAt)) {
+  } else if (
+    typeof raw.fireAt !== 'string' ||
+    raw.fireAt.length > 64 ||
+    !isNotificationTimestamp(raw.fireAt)
+  ) {
     issue = 'fireAt: expected RFC 3339 with an explicit offset';
   } else if (dataIssue !== undefined) {
     issue = `templateData: ${dataIssue}`;
@@ -5060,7 +5120,10 @@ const copyStandIn: NotificationResolvedCopy = Object.freeze({
 const maxSideWriteAttempts = 3;
 
 /** Runs `write` up to `maxSideWriteAttempts` times with a short pause; reports only the last failure and never throws. */
-async function withRetries(write: () => Promise<void>, onFailure: (error: unknown) => void): Promise<void> {
+async function withRetries(
+  write: () => Promise<void>,
+  onFailure: (error: unknown) => void,
+): Promise<void> {
   for (let attempt = 0; attempt < maxSideWriteAttempts; attempt += 1) {
     try {
       await write();
@@ -5100,7 +5163,11 @@ function deliveryAnswerOf(answer: unknown): NotificationRemoteDeliveryAnswer | u
         ? { status: 'rate-limited', retryAfterSeconds: answer.retryAfterSeconds }
         : { status: 'rate-limited' };
     case 'rejected':
-      if (answer.reason !== 'configuration' && answer.reason !== 'recipient' && answer.reason !== 'agreement') {
+      if (
+        answer.reason !== 'configuration' &&
+        answer.reason !== 'recipient' &&
+        answer.reason !== 'agreement'
+      ) {
         return undefined;
       }
       return typeof answer.providerCode === 'string'

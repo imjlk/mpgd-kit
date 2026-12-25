@@ -222,7 +222,12 @@ const listingsInput = {
 } as const;
 const listings: StoreListingCatalog = assertStoreListingCatalog(listingsInput, catalog);
 
-function convertedOption(id: string, amount: string, state: string, legacy = true): PlayPurchaseOption {
+function convertedOption(
+  id: string,
+  amount: string,
+  state: string,
+  legacy = true,
+): PlayPurchaseOption {
   const converted = conversion({ currencyCode: 'USD', ...decimalToUnitsAndNanos(amount) });
   return {
     purchaseOptionId: id,
@@ -564,7 +569,10 @@ function find(plan: PlayProductPlan, productId: string) {
 
 // --- file errors the planner catches before any write ----------------------
 {
-  const bad = (googlePlay: unknown, localizations: unknown = listingsInput.products.COINS_100.localizations) =>
+  const bad = (
+    googlePlay: unknown,
+    localizations: unknown = listingsInput.products.COINS_100.localizations,
+  ) =>
     assertStoreListingCatalog(
       {
         version: 'test',

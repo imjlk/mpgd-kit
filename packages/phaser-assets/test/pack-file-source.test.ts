@@ -95,7 +95,10 @@ function serveRead(source: ReturnType<typeof memorySource>, index: number): void
 /** Serve reads as the loader admits them, until `count` files were read.
  * With default limits only two maxFileBytes reservations fit at once, so later
  * reads appear only after earlier assets returned their bytes. */
-async function serveAdmitted(source: ReturnType<typeof memorySource>, count: number): Promise<void> {
+async function serveAdmitted(
+  source: ReturnType<typeof memorySource>,
+  count: number,
+): Promise<void> {
   for (let served = 0; served < count;) {
     await vi.waitFor(() => expect(source.reads.length).toBeGreaterThan(served));
     while (served < source.reads.length) {
@@ -259,7 +262,9 @@ describe('injected file sources', () => {
     loader.dispose();
   });
 
-  it.each(['download', 'decode'])('rejects shutdown during %s and discards late bytes', async (stage) => {
+  it.each(['download', 'decode'])('rejects shutdown during %s and discards late bytes', async (
+    stage,
+  ) => {
     const f = fixture();
     const source = memorySource();
     let resolveGate: () => void = () => {
@@ -477,7 +482,10 @@ describe('injected file sources', () => {
       }]), { fileSource: invalid })).toThrow('Invalid asset pack file source');
     }
     // Unused HTTP settings must not reject an injected source...
-    for (const unusedTransport of [{ retries: 4 }, { requestTimeoutMs: 0 }, { requestCache: 'only-if-cached' as 'default' }]) {
+    for (
+      const unusedTransport of
+      [{ retries: 4 }, { requestTimeoutMs: 0 }, { requestCache: 'only-if-cached' as 'default' }]
+    ) {
       const tolerant = createPhaserAssetPackLoader(f.scene, imageCatalog([{
         kind: 'image', key: 'pilot', url: '/pilot.png',
       }]), { fileSource: memorySource(), ...unusedTransport });
@@ -552,7 +560,9 @@ describe('default URL source ownership', () => {
     opened.close();
   });
 
-  it.each([false, true])('resolves signed URLs after admission and returns the permit (resolver throws=%s)', async (throws) => {
+  it.each([false, true])('resolves signed URLs after admission and returns the permit (resolver throws=%s)', async (
+    throws,
+  ) => {
     const release = vi.fn();
     let admit!: (release: () => void) => void;
     const admission = new Promise<() => void>((resolve) => {

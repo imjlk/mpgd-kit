@@ -26,7 +26,15 @@ const legacyCommands = {
   format: 'ttsc format',
   fix: 'ttsc fix',
 };
-function fixture(): { root: string; game: string; read: (file: string) => string; write: (file: string, text: string) => void; cleanup: () => void } {
+/** The manifest of a game that is already on the versions the template ships. */
+function alignedTools(manifest: string): string {
+  return manifest.replaceAll('0.30.4', '0.41.2').replace('7.0.2', '7.1.2');
+}
+function fixture(): { root: string; game: string; read: (file: string) => string; write: (
+  file: string,
+  text: string,
+) => void; cleanup: () => void
+} {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'mpgd-tooling-migration-')));
   const game = path.join(root, 'game with spaces');
   mkdirSync(path.join(game, 'tools'), { recursive: true });
@@ -70,8 +78,10 @@ await test('preview is read-only; application preserves kit paths, aligns tools 
     assert.match(f.read('tools/run-game-acceptance.ts'), /\.\.\/\.\.\/kit with spaces/);
     const manifest = JSON.parse(f.read('package.json'));
     assert.equal(manifest.scripts.custom, 'keep me');
-    assert.equal(manifest.devDependencies.ttsc, '0.39.3');
-    assert.equal(manifest.devDependencies['@ttsc/unplugin'], '0.39.3');
+    assert.equal(manifest.devDependencies.ttsc, '0.41.2');
+    assert.equal(manifest.devDependencies['@ttsc/unplugin'], '0.41.2');
+    // This ttsc needs TypeScript 7.1, so the two move together.
+    assert.equal(manifest.devDependencies.typescript, '7.1.2');
     assert.equal(JSON.parse(f.read('tsconfig.tools.json')).compilerOptions.strict, true);
     const again = planToolingMigration(f.game, template);
     assert.deepEqual(again.edits, []);
@@ -80,6 +90,26 @@ await test('preview is read-only; application preserves kit paths, aligns tools 
       applyToolingMigration(again, () => assert.fail('No second lockfile update')),
       [],
     );
+  } finally {
+    f.cleanup();
+  }
+});
+
+await test('a game that combines lint, paths and typia is told to keep the type check', () => {
+  const f = fixture();
+  try {
+    const manifest = JSON.parse(f.read('package.json'));
+    manifest.devDependencies['@ttsc/lint'] = '0.30.4';
+    manifest.devDependencies['@ttsc/paths'] = '0.30.4';
+    const warned = (): boolean => {
+      f.write('package.json', JSON.stringify(manifest));
+      return planToolingMigration(f.game, template).notes.some((note) =>
+        note.includes('--noCheck false'),
+      );
+    };
+    assert.equal(warned(), false);
+    manifest.dependencies = { typia: '15.7.0' };
+    assert.equal(warned(), true);
   } finally {
     f.cleanup();
   }
@@ -159,7 +189,7 @@ await test('preserves another install lockfile when a managed-file write fails b
     const rename = fs.renameSync;
     try {
       if (!needsUpgrade) {
-        f.write('package.json', f.read('package.json').replaceAll('0.30.4', '0.39.3'));
+        f.write('package.json', alignedTools(f.read('package.json')));
       }
       const manifest = f.read('package.json');
       const runner = f.read('tools/run-game-acceptance.mjs');
@@ -246,7 +276,7 @@ await test('blocks parent-workspace games even when local pins are already align
   const f = fixture();
   try {
     writeFileSync(path.join(f.root, 'pnpm-workspace.yaml'), 'packages: ["*"]\n');
-    f.write('package.json', f.read('package.json').replaceAll('0.30.4', '0.39.3'));
+    f.write('package.json', alignedTools(f.read('package.json')));
     const plan = planToolingMigration(f.game, template);
     assert.match(plan.blockers.join('\n'), /parent pnpm workspace/);
     assert.equal(plan.updateLockfile, false);
@@ -340,7 +370,7 @@ await test('blocks mismatched child toolchains and applies after child pins are 
     assert.equal(f.read('pnpm-lock.yaml'), '# original lock\n');
     for (const target of ['target-ait', 'target-devvit']) {
       const file = `apps/${target}/package.json`;
-      f.write(file, f.read(file).replaceAll('0.30.4', '0.39.3'));
+      f.write(file, f.read(file).replaceAll('0.30.4', '0.41.2'));
     }
     const ready = planToolingMigration(f.game, template);
     assert.deepEqual(ready.blockers, []);
@@ -356,7 +386,7 @@ await test('detects child-package and workspace changes after preview', () => {
     try {
       mkdirSync(path.join(f.game, 'custom/nested'), { recursive: true });
       if (change === 'modified') {
-        f.write('custom/nested/package.json', '{"devDependencies":{"ttsc":"0.39.3"}}');
+        f.write('custom/nested/package.json', '{"devDependencies":{"ttsc":"0.41.2"}}');
       }
       const plan = planToolingMigration(f.game, template);
       const before = f.read('package.json');

@@ -85,7 +85,9 @@ function memoryStorage(entries: Readonly<Record<string, string>> = {}): UsageSta
   };
 }
 
-function production(input: Partial<UsageStatisticsOptions> & Pick<UsageStatisticsOptions, 'sinks'>) {
+function production(
+  input: Partial<UsageStatisticsOptions> & Pick<UsageStatisticsOptions, 'sinks'>,
+) {
   return createUsageStatistics({ store: memoryStore(), mode: 'production', ...input });
 }
 
@@ -156,7 +158,10 @@ describe('createUsageStatisticsChoiceStore', () => {
 describe('isUsageStatisticsProductionMode', () => {
   it('accepts only the production mode', () => {
     expect(isUsageStatisticsProductionMode('production')).toBe(true);
-    for (const mode of ['development', 'staging', 'prod', 'release', 'Production', ' production', '', undefined]) {
+    for (
+      const mode of
+      ['development', 'staging', 'prod', 'release', 'Production', ' production', '', undefined]
+    ) {
       expect(isUsageStatisticsProductionMode(mode), String(mode)).toBe(false);
     }
   });
@@ -395,7 +400,10 @@ describe('createUsageStatistics', () => {
     let settleGrant: (fails: boolean) => void = () => {};
     const sink = switchableSink();
     const setCollectionEnabled = sink.setCollectionEnabled.getMockImplementation();
-    sink.setCollectionEnabled.mockImplementationOnce((next) => new Promise<void>((resolve, reject) => {
+    sink.setCollectionEnabled.mockImplementationOnce((next) => new Promise<void>((
+      resolve,
+      reject,
+    ) => {
       settleGrant = (fails) => {
         if (fails) {
           reject(new Error('bridge'));
@@ -423,7 +431,10 @@ describe('createUsageStatistics', () => {
     expect(sink.setCollectionEnabled.mock.calls).toEqual([[true], [false]]);
 
     // A grant that lands lets the held log through.
-    sink.setCollectionEnabled.mockImplementationOnce((next) => new Promise<void>((resolve, reject) => {
+    sink.setCollectionEnabled.mockImplementationOnce((next) => new Promise<void>((
+      resolve,
+      reject,
+    ) => {
       settleGrant = (fails) => {
         if (fails) {
           reject(new Error('bridge'));

@@ -185,10 +185,14 @@ export class NotificationSettingsScene extends Phaser.Scene {
 
   private scrollTo(scrollY: number): void {
     const height = this.content.getBounds().height;
-    this.listCamera.scrollY = Phaser.Math.Clamp(scrollY, 0, Math.max(0, height - this.listCamera.height));
+    this.listCamera.scrollY =
+      Phaser.Math.Clamp(scrollY, 0, Math.max(0, height - this.listCamera.height));
   }
 
-  private async apply(visit: number, action: () => Promise<StarterNotificationSettingsView>): Promise<void> {
+  private async apply(
+    visit: number,
+    action: () => Promise<StarterNotificationSettingsView>,
+  ): Promise<void> {
     if (this.busy) {
       return;
     }

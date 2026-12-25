@@ -1044,7 +1044,11 @@ function resolveRemoteUrl(repositoryRoot: string, remoteUrl: string): string {
   return remoteUrl;
 }
 
-async function commitState(session: StateSession, state: ReleaseState, subject: string): Promise<string> {
+async function commitState(
+  session: StateSession,
+  state: ReleaseState,
+  subject: string,
+): Promise<string> {
   const statePath = path.join(session.directory, stateFileName);
   writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
   await git(session, ['add', '--', stateFileName]);

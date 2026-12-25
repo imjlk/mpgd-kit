@@ -60,7 +60,9 @@ export const analyticsNativeSteps: Readonly<Record<'android' | 'ios', string>> =
  * activity or any other component does not count, and neither does a
  * commented-out one. `unknown` when the manifest cannot be read.
  */
-export function inspectAndroidManifestAnalyticsCollection(manifest: string): NativeConfigReading<string> {
+export function inspectAndroidManifestAnalyticsCollection(
+  manifest: string,
+): NativeConfigReading<string> {
   return readAndroidApplicationMetaData(manifest, androidAnalyticsCollectionMetaData);
 }
 
@@ -120,7 +122,9 @@ export function applyAndroidManifestAnalyticsCollectionOff(manifest: string): st
  * same name inside a nested value does not count. `unknown` when the file is
  * not a property list this tool can read.
  */
-export function inspectIosInfoPlistAnalyticsCollectionOff(plist: string): NativeConfigReading<boolean> {
+export function inspectIosInfoPlistAnalyticsCollectionOff(
+  plist: string,
+): NativeConfigReading<boolean> {
   const entry = readPlistRootEntry(plist, iosAnalyticsCollectionKey);
   return entry.state === 'set'
     ? { state: 'set', value: entry.value.name === 'false' && entry.value.selfClosing }
@@ -416,7 +420,10 @@ export function inspectAnalyticsShell(input: {
     }
     return issues;
   }
-  if (input.iosProject !== undefined && !iosAppBundlesResource(input.iosProject, 'GoogleService-Info.plist')) {
+  if (
+    input.iosProject !== undefined &&
+    !iosAppBundlesResource(input.iosProject, 'GoogleService-Info.plist')
+  ) {
     issues.push({
       level: 'error',
       message: `The shell installs ${analyticsPlugin}, but the iOS App target does not bundle `

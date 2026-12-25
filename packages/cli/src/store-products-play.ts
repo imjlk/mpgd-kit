@@ -134,7 +134,10 @@ export async function planPlayProducts(
     }
   }
   const conversions = new Map<string, Promise<PlayConvertedPrices>>();
-  const convert = (money: StoreListingMoney, taxCategory: string | undefined): Promise<PlayConvertedPrices> => {
+  const convert = (
+    money: StoreListingMoney,
+    taxCategory: string | undefined,
+  ): Promise<PlayConvertedPrices> => {
     const key = stableJson({ money, taxCategory });
     let pending = conversions.get(key);
     if (pending === undefined) {
@@ -214,10 +217,15 @@ interface PlanOneInput {
   readonly googlePlay: GooglePlayListing;
   readonly remote: PlayOneTimeProduct | undefined;
   readonly keepLivePrices: boolean;
-  readonly convert: (money: StoreListingMoney, taxCategory: string | undefined) => Promise<PlayConvertedPrices>;
+  readonly convert: (
+    money: StoreListingMoney,
+    taxCategory: string | undefined,
+  ) => Promise<PlayConvertedPrices>;
 }
 
-async function planOne(input: PlanOneInput): Promise<PlannedPlayProduct | { readonly skip: string }> {
+async function planOne(
+  input: PlanOneInput,
+): Promise<PlannedPlayProduct | { readonly skip: string }> {
   const { productId, remote, googlePlay } = input;
   const label = `Google Play product ${productId} (${input.logicalId})`;
   const notes: string[] = [];
@@ -448,7 +456,10 @@ async function planOne(input: PlanOneInput): Promise<PlannedPlayProduct | { read
     );
   }
   const taxCategory = googlePlay.productTaxCategoryCode;
-  if (taxCategory !== undefined && remote?.taxAndComplianceSettings?.productTaxCategoryCode !== taxCategory) {
+  if (
+    taxCategory !== undefined &&
+    remote?.taxAndComplianceSettings?.productTaxCategoryCode !== taxCategory
+  ) {
     changes.push('tax-category');
   }
   let livePriceChange = live && changes.includes('prices');
@@ -529,7 +540,12 @@ async function planOne(input: PlanOneInput): Promise<PlannedPlayProduct | { read
     && (mask.has('purchaseOptions') || remote === undefined)
     ? pricing.regionsVersion
     : (remote?.regionsVersion?.version ?? pricing?.regionsVersion);
-  if (mask.size > 0 && (regionsVersion === undefined || regionsVersion === null || regionsVersion === '')) {
+  if (
+    mask.size > 0 &&
+    (regionsVersion === undefined ||
+    regionsVersion === null ||
+    regionsVersion === '')
+  ) {
     throw new Error(`${label}: no regions version is known for the update; give googlePlay.price.`);
   }
   const write: PlayProductWrite = {
@@ -749,7 +765,9 @@ function sameMoney(left: PlayMoney | undefined, right: PlayMoney | undefined): b
 }
 
 function samePricing(remote: PlayPurchaseOption, desired: PlayPurchaseOption): boolean {
-  const index = (configs: readonly PlayRegionalPricingConfig[] | undefined): Map<string, PlayRegionalPricingConfig> =>
+  const index = (
+    configs: readonly PlayRegionalPricingConfig[] | undefined,
+  ): Map<string, PlayRegionalPricingConfig> =>
     new Map((configs ?? []).map((config) => [String(config.regionCode), config]));
   const left = index(remote.regionalPricingAndAvailabilityConfigs);
   const right = index(desired.regionalPricingAndAvailabilityConfigs);

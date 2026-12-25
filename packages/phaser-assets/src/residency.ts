@@ -79,12 +79,20 @@ export interface PhaserResidency {
    * are resident. Rejects if a group fails to load or the signal aborts. A signal that is already aborted, or a
    * disposed residency, rejects without changing anything.
    */
-  claim(owner: string, groupIds: readonly string[], options?: PhaserResidencyClaimOptions): Promise<void>;
+  claim(
+    owner: string,
+    groupIds: readonly string[],
+    options?: PhaserResidencyClaimOptions,
+  ): Promise<void>;
   /**
    * `claim` with the scene as owner. The claim is released when the scene shuts down or is destroyed. After
    * `dispose()` it rejects and registers no scene hooks.
    */
-  claimForScene(scene: Phaser.Scene, groupIds: readonly string[], options?: PhaserResidencyClaimOptions): Promise<void>;
+  claimForScene(
+    scene: Phaser.Scene,
+    groupIds: readonly string[],
+    options?: PhaserResidencyClaimOptions,
+  ): Promise<void>;
   /** Drop an owner's claim. Groups stay cached until room is needed. */
   release(owner: string): void;
   /**
@@ -117,7 +125,9 @@ export interface PhaserResidency {
 const DEFAULT_HOST_KEY = '__mpgdResidency';
 
 /** Validate a group catalog: unique ids, unique asset keys across groups, known and acyclic dependencies. */
-export function definePhaserResidencyGroups<const T extends readonly PhaserResidencyGroup[]>(groups: T): T {
+export function definePhaserResidencyGroups<const T extends readonly PhaserResidencyGroup[]>(
+  groups: T,
+): T {
   const ids = new Set<string>();
   const keys = new Map<string, string>();
   for (const group of groups) {
@@ -125,7 +135,11 @@ export function definePhaserResidencyGroups<const T extends readonly PhaserResid
       throw new Error(`Duplicate or empty residency group id: ${group.id}`);
     }
     ids.add(group.id);
-    if (group.estimateBytes !== undefined && (!Number.isSafeInteger(group.estimateBytes) || group.estimateBytes < 0)) {
+    if (
+      group.estimateBytes !== undefined &&
+      (!Number.isSafeInteger(group.estimateBytes) ||
+      group.estimateBytes < 0)
+    ) {
       throw new RangeError(`Invalid estimateBytes for residency group ${group.id}`);
     }
     for (const asset of group.assets) {
@@ -375,7 +389,8 @@ export function createPhaserResidency(
   const evicting = new Set<string>();
 
   /** Every asset of the group is usable now (and not about to be removed by a running eviction). */
-  const groupPresent = (group: PhaserResidencyGroup): boolean => !evicting.has(group.id) && group.assets.every(present);
+  const groupPresent = (group: PhaserResidencyGroup): boolean => !evicting.has(group.id) &&
+    group.assets.every(present);
 
   /**
    * Mark a batch of victims before any eviction callback runs: a callback may claim another victim of the batch,
@@ -434,7 +449,10 @@ export function createPhaserResidency(
   /** Forget resident groups whose engine assets were removed by someone else, so the next claim reloads them. */
   const isStale = (id: string): boolean => {
     const group = groups.get(id);
-    return group !== undefined && policy.state(id) === 'resident' && !evicting.has(id) && !group.assets.every(present);
+    return group !== undefined &&
+      policy.state(id) === 'resident' &&
+      !evicting.has(id) &&
+      !group.assets.every(present);
   };
 
   const healMissing = (ids: readonly string[]): void => {
@@ -662,7 +680,11 @@ export function createPhaserResidency(
     }
   };
 
-  const abortable = (promise: Promise<void>, signal: AbortSignal | undefined, onAbort: () => void): Promise<void> => {
+  const abortable = (
+    promise: Promise<void>,
+    signal: AbortSignal | undefined,
+    onAbort: () => void,
+  ): Promise<void> => {
     if (!signal) {
       return promise;
     }

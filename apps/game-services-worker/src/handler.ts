@@ -146,7 +146,9 @@ export interface GameServicesWorkerEnv
   readonly MPGD_AD_REWARD_VERIFIERS?: readonly AdRewardVerifierDescriptor[];
   readonly MPGD_DEPLOYMENT_TARGET_BINDINGS?: GameServicesDeploymentTargetBindings;
   readonly GAME_SERVICES_AD_REWARD_EVIDENCE_VERIFIER?: {
-    verifyAdReward(input: Omit<VerifyAdRewardEvidenceInput, 'signal'> & { readonly providerId: string }): Promise<EvidenceVerificationDecision>;
+    verifyAdReward(
+      input: Omit<VerifyAdRewardEvidenceInput, 'signal'> & { readonly providerId: string },
+    ): Promise<EvidenceVerificationDecision>;
   };
   readonly GAME_SERVICES_ANDROID_EVIDENCE_VERIFIER?: GameServicesEvidenceVerifierBinding;
   readonly GAME_SERVICES_IOS_EVIDENCE_VERIFIER?: GameServicesEvidenceVerifierBinding;
@@ -385,7 +387,9 @@ const fallbackPendingAccountErasures = createInMemoryPendingAccountErasureStore(
 // isolate, which is the intended same-process dedupe: a second request for a
 // purchase whose acknowledge or consume is still running waits for that
 // call instead of issuing another.
-const fetchHandlersByEnv = new WeakMap<GameServicesWorkerEnv, (request: Request) => Promise<Response>>();
+const fetchHandlersByEnv = new WeakMap<GameServicesWorkerEnv, (
+  request: Request,
+) => Promise<Response>>();
 const servicesByEnv = new WeakMap<GameServicesWorkerEnv, GameServicesWorkerService>();
 const backendsByEnv = new WeakMap<GameServicesWorkerEnv, GameServicesBackendApi>();
 const storesByEnv = new WeakMap<GameServicesWorkerEnv, GameServicesStore>();
@@ -803,7 +807,11 @@ export function createWorkerAccountDeletionService(
   const db = resolveD1Database(env);
   // Without tombstones a late write could recreate the player's rows after
   // the final pass: a D1 deployment needs the key before it deletes accounts.
-  if (db !== undefined && resolveAccountDeletionTombstones(env) === undefined && !principal.development) {
+  if (
+    db !== undefined &&
+    resolveAccountDeletionTombstones(env) === undefined &&
+    !principal.development
+  ) {
     console.error(
       'Account deletion needs GAME_SERVICES_ACCOUNT_DELETION_TOMBSTONE_KEY (a secret) on a D1 deployment.',
     );
@@ -1674,7 +1682,9 @@ function createWorkerEvidenceVerifier(
 
 function createWorkerAdRewardRegistry(
   env: GameServicesWorkerEnv,
-  resolveBinding: (target: ClaimAdRewardRequest['target']) => GameServicesEvidenceVerifierBinding | undefined,
+  resolveBinding: (
+    target: ClaimAdRewardRequest['target'],
+  ) => GameServicesEvidenceVerifierBinding | undefined,
   verse8Verifier: GameServicesEvidenceVerifier | undefined,
   admobVerifier: GameServicesEvidenceVerifier | undefined,
   admobAdUnits: AdMobSsvWorkerConfig['adUnits'] | undefined,
@@ -1710,7 +1720,8 @@ function createWorkerAdRewardRegistry(
   ] as const;
   for (const entry of builtins) {
     const binding = resolveBinding(entry.target);
-    const verifier = entry.native ?? (binding === undefined && entry.target === 'verse8' ? verse8Verifier : undefined);
+    const verifier = entry.native ??
+      (binding === undefined && entry.target === 'verse8' ? verse8Verifier : undefined);
     if (verifier === undefined && binding === undefined) {
       continue;
     }

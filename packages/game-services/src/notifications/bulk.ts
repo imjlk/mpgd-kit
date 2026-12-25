@@ -201,12 +201,18 @@ export function parseNotificationBulkRequest(raw: unknown): ParsedNotificationBu
   }
   if (
     raw.batchSize !== undefined
-    && !(typeof raw.batchSize === 'number' && Number.isSafeInteger(raw.batchSize) && raw.batchSize >= 1)
+    && !(typeof raw.batchSize === 'number' &&
+      Number.isSafeInteger(raw.batchSize) &&
+      raw.batchSize >= 1)
   ) {
     throw invalid('Invalid bulk send: batchSize: expected a positive integer.');
   }
   const recipients = raw.recipients;
-  if (!Array.isArray(recipients) || recipients.length === 0 || recipients.length > maxNotificationBulkRecipients) {
+  if (
+    !Array.isArray(recipients) ||
+    recipients.length === 0 ||
+    recipients.length > maxNotificationBulkRecipients
+  ) {
     throw invalid(
       `Invalid bulk send: recipients: expected 1 to ${maxNotificationBulkRecipients} recipients.`,
     );
@@ -351,7 +357,10 @@ export function createNotificationBatchBarrier<Item, Answer>(
   participants: number,
   flush: (items: readonly Item[]) => Promise<readonly Answer[]>,
 ): { arrive(item: Item): Promise<Answer>; leave(): void } {
-  const arrived: { readonly item: Item; readonly resolve: (answer: Answer) => void; readonly reject: (error: unknown) => void }[] = [];
+  const arrived: { readonly item: Item; readonly resolve: (answer: Answer) => void; readonly reject: (
+    error: unknown,
+  ) => void
+  }[] = [];
   let left = 0;
   let flushed = false;
   const maybeFlush = (): void => {

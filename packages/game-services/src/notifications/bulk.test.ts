@@ -66,7 +66,9 @@ function clock(start: string) {
   };
 }
 
-type BatchAnswers = (requests: readonly NotificationRemoteDeliveryRequest[]) => readonly unknown[] | Promise<readonly unknown[]>;
+type BatchAnswers = (
+  requests: readonly NotificationRemoteDeliveryRequest[],
+) => readonly unknown[] | Promise<readonly unknown[]>;
 
 function bulkProvider(
   capability: NotificationRemoteBulkCapability | undefined,
@@ -141,7 +143,11 @@ async function grant(store: InMemoryNotificationStore, player: string, at: strin
 const players = (count: number, prefix = 'p'): string[] =>
   Array.from({ length: count }, (_, index) => `${prefix}${index + 1}`);
 
-const bulkInput = (key: string, recipients: readonly string[], extra: Record<string, unknown> = {}) => ({
+const bulkInput = (
+  key: string,
+  recipients: readonly string[],
+  extra: Record<string, unknown> = {},
+) => ({
   idempotencyKey: key,
   provider: 'platform',
   topic: 'live-event',
@@ -693,7 +699,9 @@ const statuses = (result: NotificationBulkDeliveryResult) =>
 // no call was made, so no rate-limit backoff or 24-hour limit applies, and they are sent later.
 {
   let lateCalls = 0;
-  const late = (requests: readonly NotificationRemoteDeliveryRequest[]): readonly NotificationRemoteDeliveryAnswer[] =>
+  const late = (
+    requests: readonly NotificationRemoteDeliveryRequest[],
+  ): readonly NotificationRemoteDeliveryAnswer[] =>
     requests.map((): NotificationRemoteDeliveryAnswer => {
       lateCalls += 1;
       return lateCalls <= 60 ? { status: 'not-sent' } : { status: 'accepted' };

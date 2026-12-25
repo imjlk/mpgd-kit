@@ -818,7 +818,8 @@ function getBridge(): DevvitBridge | undefined {
     __GAME_PLATFORM_BRIDGE__?: DevvitBridge;
   };
 
-  return globalBridgeHost.__DEVVIT_GAME_PLATFORM_BRIDGE__ ?? globalBridgeHost.__GAME_PLATFORM_BRIDGE__;
+  return globalBridgeHost.__DEVVIT_GAME_PLATFORM_BRIDGE__ ??
+    globalBridgeHost.__GAME_PLATFORM_BRIDGE__;
 }
 
 function generateRequestId(): string {

@@ -273,7 +273,9 @@ export function createFakeStoreKitPlugin(input: {
     },
     addListener(
       eventName: 'transactionUpdated' | 'purchasePresentation',
-      listener: ((event: StoreKitTransaction) => void) | ((event: StoreKitPurchasePresentationEvent) => void),
+      listener: ((event: StoreKitTransaction) => void) | ((
+        event: StoreKitPurchasePresentationEvent,
+      ) => void),
     ): Promise<PluginListenerHandle> {
       if (eventName === 'purchasePresentation') {
         const presentationListener = listener as (event: StoreKitPurchasePresentationEvent) => void;

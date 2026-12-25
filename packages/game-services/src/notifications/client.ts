@@ -270,13 +270,16 @@ export function createGameServicesNotificationsClient(
       message: 'The notifications client timeoutMs must be a positive number of milliseconds, at most 2147483647.',
     });
   }
-  if (input.target !== undefined && (typeof input.target !== 'string' || input.target.length === 0)) {
+  if (input.target !== undefined && (typeof input.target !== 'string' ||
+    input.target.length === 0)) {
     throw new NotificationError('NOTIFICATIONS_INVALID_INPUT', {
       message: 'The notifications client target must be a non-empty string.',
     });
   }
 
-  const sessionOf = (session: GameServicesNotificationSession | undefined): NotificationRuntimeSession | undefined =>
+  const sessionOf = (
+    session: GameServicesNotificationSession | undefined,
+  ): NotificationRuntimeSession | undefined =>
     session !== undefined
       && typeof session.playerId === 'string'
       && session.playerId.length > 0
@@ -581,7 +584,11 @@ function parseJson(text: string): Readonly<Record<string, unknown>> | undefined 
 }
 
 /** An answer that breaks the route's contract: the Worker, not the game, is wrong. */
-function contractBroken(route: Route, status: number, issue: string): GameServicesNotificationsRequestError {
+function contractBroken(
+  route: Route,
+  status: number,
+  issue: string,
+): GameServicesNotificationsRequestError {
   return new GameServicesNotificationsRequestError({
     code: 'NOTIFICATIONS_CONFIGURATION_REQUIRED',
     route,
@@ -610,7 +617,8 @@ function errorOf(
   let message: string;
   if (status === 401) {
     code = 'NOTIFICATIONS_TEMPORARILY_UNAVAILABLE';
-    message = `${route}: the game-services session is not authenticated (signed out, expired, or ended).`;
+    message =
+      `${route}: the game-services session is not authenticated (signed out, expired, or ended).`;
   } else if (status === 404 || status === 405) {
     code = 'NOTIFICATIONS_CONFIGURATION_REQUIRED';
     message = route === '/providers'
@@ -618,8 +626,10 @@ function errorOf(
       : `${route}: the game-services Worker serves no notifications for sessions `
         + '(no MPGD_NOTIFICATIONS_CATALOG or no GAME_SERVICES_NOTIFICATIONS_AUTH binding).';
   } else if (status === 400 || status === 413) {
-    code = serverCode !== undefined && isNotificationErrorCode(serverCode) ? serverCode : 'NOTIFICATIONS_INVALID_INPUT';
-    message = `${route}: ${serverMessage ?? 'the game-services Worker refused the request as invalid.'}`;
+    code =
+      serverCode !== undefined && isNotificationErrorCode(serverCode) ? serverCode : 'NOTIFICATIONS_INVALID_INPUT';
+    message =
+      `${route}: ${serverMessage ?? 'the game-services Worker refused the request as invalid.'}`;
   } else if (status === 408 || status === 425 || status === 429 || status === 503) {
     code = 'NOTIFICATIONS_TEMPORARILY_UNAVAILABLE';
     message = `${route}: ${serverMessage ?? 'the game-services Worker is busy; retry later.'}`;
@@ -627,8 +637,10 @@ function errorOf(
     code = serverCode;
     message = `${route}: ${serverMessage ?? `the game-services Worker answered ${serverCode}.`}`;
   } else {
-    code = status >= 500 ? 'NOTIFICATIONS_TEMPORARILY_UNAVAILABLE' : 'NOTIFICATIONS_CONFIGURATION_REQUIRED';
-    message = `${route}: the game-services Worker answered ${status}${serverCode === undefined ? '' : ` ${serverCode}`}.`;
+    code =
+      status >= 500 ? 'NOTIFICATIONS_TEMPORARILY_UNAVAILABLE' : 'NOTIFICATIONS_CONFIGURATION_REQUIRED';
+    message =
+      `${route}: the game-services Worker answered ${status}${serverCode === undefined ? '' : ` ${serverCode}`}.`;
   }
   return new GameServicesNotificationsRequestError({
     code,

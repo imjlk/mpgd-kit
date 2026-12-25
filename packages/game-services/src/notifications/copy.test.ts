@@ -176,7 +176,9 @@ function harness(options: {
 }
 
 /** A resolver that records what it is asked and answers from `answer`. */
-function recording(answer: (input: NotificationCopyResolverInput) => ReturnType<NotificationCopyResolver>) {
+function recording(
+  answer: (input: NotificationCopyResolverInput) => ReturnType<NotificationCopyResolver>,
+) {
   const asked: NotificationCopyResolverInput[] = [];
   const resolver: NotificationCopyResolver = (input) => {
     asked.push(input);

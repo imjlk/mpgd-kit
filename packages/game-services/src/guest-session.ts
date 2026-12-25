@@ -851,7 +851,11 @@ async function withRejection<T>(request: Promise<T>): Promise<T> {
   try {
     return await request;
   } catch (error) {
-    if (error instanceof GuestSessionHttpError && error.status === 401 && error.code === 'GUEST_SESSION_REJECTED') {
+    if (
+      error instanceof GuestSessionHttpError &&
+      error.status === 401 &&
+      error.code === 'GUEST_SESSION_REJECTED'
+    ) {
       throw new GuestSessionRejectedError();
     }
     throw error;

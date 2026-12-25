@@ -33,7 +33,9 @@ export interface OnePlayCheckoutIntent {
 export interface OnePlayCheckoutIntentStore {
   /** Insert or return the row for client/environment/market/deployment/player/idempotency. */
   issue(intent: OnePlayCheckoutIntent): Promise<OnePlayCheckoutIntent>;
-  findByPayload(input: { readonly clientId: string; readonly environment: OnePlayPurchaseEnvironment; readonly marketCode: OnePlayMarketCode; readonly developerPayload: string }): Promise<OnePlayCheckoutIntent | undefined>;
+  findByPayload(
+    input: { readonly clientId: string; readonly environment: OnePlayPurchaseEnvironment; readonly marketCode: OnePlayMarketCode; readonly developerPayload: string },
+  ): Promise<OnePlayCheckoutIntent | undefined>;
 }
 export function createOnePlayCheckoutIntentIssuer(input: {
   readonly client: Pick<OnePlayPurchaseClient, 'clientId' | 'environment' | 'marketCode'>;
@@ -46,10 +48,14 @@ export function createOnePlayCheckoutIntentIssuer(input: {
   const deploymentTarget = onePlayIdentifier(input.deploymentTarget ?? 'oneplay');
   return {
     /** Derive playerId from authenticated server context, never SDK identity or request body. */
-    async issue(request: { readonly playerId: string; readonly productId: string; readonly idempotencyKey: string }): Promise<{ readonly developerPayload: string }> {
+    async issue(
+      request: { readonly playerId: string; readonly productId: string; readonly idempotencyKey: string },
+    ): Promise<{ readonly developerPayload: string }> {
       const product = input.catalog.products.find((candidate) => candidate.id === request.productId);
       const platformProductId = product === undefined ? undefined : resolveProductPlatformId(product, deploymentTarget);
-      if (product === undefined || product.type === 'subscription' || platformProductId === undefined) { throw new TypeError('ONE play managed product is not configured.'); }
+      if (
+        product === undefined || product.type === 'subscription' || platformProductId === undefined
+      ) { throw new TypeError('ONE play managed product is not configured.'); }
       const issuedAt = (input.now ?? Date.now)();
       if (!Number.isSafeInteger(issuedAt) || issuedAt < 0 || issuedAt > 8_639_999_913_600_000) { throw new TypeError('ONE play checkout time is invalid.'); }
       const intent: OnePlayCheckoutIntent = { clientId: onePlayIdentifier(input.client.clientId, 128), environment: input.client.environment, marketCode: input.client.marketCode,
@@ -75,7 +81,9 @@ export interface OnePlayInspectedPurchase {
 export interface OnePlayPurchaseBoundary extends GameServicesPurchaseGrantFinalizer {
   verifyPurchase(input: VerifyPurchaseEvidenceInput): Promise<EvidenceVerificationDecision>;
   /** Independent API lookup for PNS / scheduled reconciliation. No notification can grant by itself. */
-  inspect(input: { readonly productId: string; readonly purchaseToken: string; readonly signal: AbortSignal }): Promise<OnePlayInspectedPurchase | undefined>;
+  inspect(
+    input: { readonly productId: string; readonly purchaseToken: string; readonly signal: AbortSignal },
+  ): Promise<OnePlayInspectedPurchase | undefined>;
 }
 export function createOnePlayPurchaseBoundary(input: {
   readonly client: OnePlayPurchaseClient;
@@ -87,7 +95,9 @@ export function createOnePlayPurchaseBoundary(input: {
   const deploymentTarget = onePlayIdentifier(input.deploymentTarget ?? 'oneplay');
   const now = input.now ?? Date.now;
   // Provider and application clocks may differ within the five-minute verification tolerance.
-  async function inspect(request: { readonly productId: string; readonly purchaseToken: string; readonly signal: AbortSignal }): Promise<OnePlayInspectedPurchase | undefined> {
+  async function inspect(
+    request: { readonly productId: string; readonly purchaseToken: string; readonly signal: AbortSignal },
+  ): Promise<OnePlayInspectedPurchase | undefined> {
     request.signal.throwIfAborted();
     const purchaseToken = onePlayIdentifier(request.purchaseToken, 4096);
     const raw = await client.getPurchaseDetails({ ...request, purchaseToken });
@@ -126,9 +136,13 @@ export function createOnePlayPurchaseBoundary(input: {
       verificationId,
     };
   }
-  async function inspectClaim(request: VerifyPurchaseEvidenceInput | FinalizePurchaseGrantInput, allowCanonicalTransaction = false): Promise<OnePlayInspectedPurchase | undefined> {
+  async function inspectClaim(
+    request: VerifyPurchaseEvidenceInput | FinalizePurchaseGrantInput,
+    allowCanonicalTransaction = false,
+  ): Promise<OnePlayInspectedPurchase | undefined> {
     const envelope = request.request.evidence;
-    if (request.request.target !== 'oneplay' || (request.request.deploymentTarget ?? request.request.target) !== deploymentTarget || request.product.type === 'subscription'
+    if (request.request.target !== 'oneplay' || (request.request.deploymentTarget ??
+      request.request.target) !== deploymentTarget || request.product.type === 'subscription'
       || envelope?.schema !== onePlayManagedPurchaseEvidenceSchema || !onePlayIsIdentifier(envelope.payload.purchaseToken, 4096)) {
       return undefined;
     }
@@ -139,7 +153,8 @@ export function createOnePlayPurchaseBoundary(input: {
     });
     if (purchase === undefined || purchase.intent.playerId !== request.request.playerId || purchase.intent.productId !== request.request.productId
       || purchase.intent.idempotencyKey !== request.request.idempotencyKey || purchase.intent.productType !== request.product.type
-      || purchase.purchaseId !== request.request.platformTransactionId && (!allowCanonicalTransaction || purchase.verificationId !== request.request.platformTransactionId) || envelope.payload.purchaseId !== purchase.purchaseId
+      || purchase.purchaseId !== request.request.platformTransactionId && (!allowCanonicalTransaction ||
+        purchase.verificationId !== request.request.platformTransactionId) || envelope.payload.purchaseId !== purchase.purchaseId
       || envelope.payload.productId !== request.platformProductId || envelope.payload.developerPayload !== purchase.intent.developerPayload) {
       return undefined;
     }
@@ -173,7 +188,9 @@ export function createOnePlayPurchaseBoundary(input: {
           || request.evidencePayload.onePlayPurchaseId !== purchase.purchaseId || request.evidencePayload.onePlayDeveloperPayload !== purchase.intent.developerPayload) {
           return { status: 'pending', action, alreadyCompleted: false, reason: 'ONEPLAY_FINALIZATION_BINDING_INVALID' };
         }
-        if (action === 'consume' && purchase.consumptionState === 1 || action === 'acknowledge' && purchase.acknowledgeState === 1) { return { status: 'completed', action, alreadyCompleted: true }; }
+        if (
+          action === 'consume' && purchase.consumptionState === 1 || action === 'acknowledge' && purchase.acknowledgeState === 1
+        ) { return { status: 'completed', action, alreadyCompleted: true }; }
         const operation = { productId: request.platformProductId, purchaseToken: purchase.purchaseToken, developerPayload: purchase.intent.developerPayload, signal: request.signal };
         if (action === 'consume') { await client.consumePurchase(operation); } else { await client.acknowledgePurchase(operation); }
         request.signal.throwIfAborted();
@@ -193,7 +210,9 @@ function payload(value: unknown): string {
   return text;
 }
 function validIntent(intent: OnePlayCheckoutIntent): boolean {
-  return [intent.clientId, intent.deploymentTarget, intent.playerId, intent.productId, intent.platformProductId, intent.idempotencyKey].every((value) => onePlayIsIdentifier(value))
+  return [intent.clientId, intent.deploymentTarget, intent.playerId, intent.productId, intent.platformProductId, intent.idempotencyKey].every((
+    value,
+  ) => onePlayIsIdentifier(value))
     && onePlayIsIdentifier(intent.developerPayload, 200) && new TextEncoder().encode(intent.developerPayload).length <= 200
     && ['SANDBOX', 'COMMERCIAL'].includes(intent.environment) && ['MKT_ONE', 'MKT_GLB'].includes(intent.marketCode)
     && ['consumable', 'non_consumable'].includes(intent.productType) && Number.isSafeInteger(intent.issuedAt) && Number.isSafeInteger(intent.expiresAt)

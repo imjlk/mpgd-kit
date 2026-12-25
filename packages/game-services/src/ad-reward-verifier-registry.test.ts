@@ -42,7 +42,9 @@ const registration: AdRewardVerifierRegistration = {
     verifications += 1;
     assert.equal(signal.aborted, false);
     const proof = request.evidence?.payload;
-    if (proof?.player !== request.playerId || proof.placement !== request.placementId || proof.invocation !== request.idempotencyKey || proof.provider !== 'game-provider') {
+    if (
+      proof?.player !== request.playerId || proof.placement !== request.placementId || proof.invocation !== request.idempotencyKey || proof.provider !== 'game-provider'
+    ) {
       return { status: 'rejected', reason: 'AUTHORITATIVE_BINDING_MISMATCH' };
     }
     if (!available) {

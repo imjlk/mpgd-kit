@@ -92,7 +92,11 @@ const session = (player: string, installationId = `install-${player}`): Notifica
   installationId,
 });
 
-async function expectCode(promise: Promise<unknown>, code: string, message?: string): Promise<void> {
+async function expectCode(
+  promise: Promise<unknown>,
+  code: string,
+  message?: string,
+): Promise<void> {
   await assert.rejects(promise, (error: unknown) => {
     assert.equal((error as { readonly code?: unknown }).code, code, message);
     return true;
@@ -213,7 +217,11 @@ function harness(options: {
   return { service, store, time, fcm, jobs, errors };
 }
 
-async function register(h: Harness, player: string, permission: 'granted' | 'blocked' = 'granted'): Promise<void> {
+async function register(
+  h: Harness,
+  player: string,
+  permission: 'granted' | 'blocked' = 'granted',
+): Promise<void> {
   await h.service.registerEndpoint(session(player), {
     registration: {
       provider: 'fcm',
@@ -1517,7 +1525,9 @@ for (
       ...inner,
       async updateScheduleEntry(input) {
         const done = await inner.updateScheduleEntry(input);
-        if (done && input.entry?.item.kind === 'reminder' && input.entry.item.firedAt !== undefined && cancelOnFire) {
+        if (
+          done && input.entry?.item.kind === 'reminder' && input.entry.item.firedAt !== undefined && cancelOnFire
+        ) {
           const cancel = cancelOnFire;
           cancelOnFire = undefined;
           await cancel();
@@ -1991,7 +2001,9 @@ for (
     store: (inner) => ({
       ...inner,
       async updateScheduleEntry(input) {
-        if (failMark && input.entry?.item.kind === 'reminder' && input.entry.item.firedAt !== undefined) {
+        if (
+          failMark && input.entry?.item.kind === 'reminder' && input.entry.item.firedAt !== undefined
+        ) {
           failMark = false;
           throw new Error('D1 is unavailable.');
         }
@@ -2265,7 +2277,9 @@ for (
       ...inner,
       async updateSend(input) {
         const done = await inner.updateSend(input);
-        if (done && input.send?.origin.kind === 'reminder' && input.send.rows.length > 0 && nested !== undefined) {
+        if (
+          done && input.send?.origin.kind === 'reminder' && input.send.rows.length > 0 && nested !== undefined
+        ) {
           const run = nested;
           nested = undefined;
           await run();
@@ -2442,7 +2456,9 @@ for (
       async updateScheduleEntry(input) {
         // Between this run storing its rows and marking its reminder: a set of other content,
         // and another run that fires it (its rows replace these at the same key).
-        if (interleave !== undefined && input.entry?.item.kind === 'reminder' && input.entry.item.firedAt !== undefined) {
+        if (
+          interleave !== undefined && input.entry?.item.kind === 'reminder' && input.entry.item.firedAt !== undefined
+        ) {
           const run = interleave;
           interleave = undefined;
           await run();
@@ -2649,7 +2665,9 @@ for (
       ...inner,
       async updateSend(input) {
         const row = input.send?.rows[0];
-        if (input.send?.origin.kind === 'reminder' && row?.state.status === 'in-flight' && !row.state.attempted) {
+        if (
+          input.send?.origin.kind === 'reminder' && row?.state.status === 'in-flight' && !row.state.attempted
+        ) {
           leases.push(row.state.leaseUntil);
         }
         return inner.updateSend(input);

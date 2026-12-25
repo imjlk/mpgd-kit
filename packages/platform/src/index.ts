@@ -319,7 +319,9 @@ export interface LeaderboardSubmitResult {
 
 export interface LeaderboardAdapter {
   submitScore(input: LeaderboardScoreInput): Promise<LeaderboardSubmitResult>;
-  open(input?: { readonly leaderboardId?: string; readonly route?: 'native' | 'remote' }): Promise<void>;
+  open(
+    input?: { readonly leaderboardId?: string; readonly route?: 'native' | 'remote' },
+  ): Promise<void>;
 }
 
 /** Readiness of an installed platform provider, independent of target policy. */

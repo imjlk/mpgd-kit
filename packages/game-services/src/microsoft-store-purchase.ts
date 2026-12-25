@@ -372,7 +372,8 @@ export function createMicrosoftStorePurchaseBoundary(
       || productId === undefined
       || clientEvidence === undefined
       || (ownershipInput.idempotencyKey !== undefined
-        && (generation === undefined || generation.length > gameServicesRequestLimits.maxStringLength))
+        && (generation === undefined ||
+          generation.length > gameServicesRequestLimits.maxStringLength))
     ) {
       return { status: 'denied' };
     }

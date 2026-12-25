@@ -566,7 +566,10 @@ function assertCapabilitiesEqual(
       );
     }
   }
-  if (JSON.stringify(sortedCommerce(actual.commerce)) !== JSON.stringify(sortedCommerce(expected.commerce))) {
+  if (
+    JSON.stringify(sortedCommerce(actual.commerce)) !==
+    JSON.stringify(sortedCommerce(expected.commerce))
+  ) {
     throw new Error(
       `${label} commerce capabilities mismatch. Expected ${JSON.stringify(expected.commerce)}, received ${JSON.stringify(actual.commerce)}.`,
     );

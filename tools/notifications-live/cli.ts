@@ -262,7 +262,11 @@ export function parseRunArguments(
   let sessionLabel: string;
   const name = values['auth-env'];
   if (name !== undefined) {
-    if (values.player !== undefined || values.session !== undefined || values.installation !== undefined) {
+    if (
+      values.player !== undefined ||
+      values.session !== undefined ||
+      values.installation !== undefined
+    ) {
       throw new LiveDriverUsageError(
         '--auth-env is a real session; --player, --session, and --installation are for a development one.',
       );
@@ -366,7 +370,11 @@ function commandDryRun(args: readonly string[]): number {
 async function main(argv: readonly string[]): Promise<number> {
   // `pnpm notifications:live -- run ...` passes the separator through.
   const [command, ...rest] = argv[0] === '--' ? argv.slice(1) : argv;
-  if (command === undefined || command === 'help' || ['--help', '-h'].some((flag) => flag === command || rest.includes(flag))) {
+  if (
+    command === undefined ||
+    command === 'help' ||
+    ['--help', '-h'].some((flag) => flag === command || rest.includes(flag))
+  ) {
     console.info(usage);
     return 0;
   }

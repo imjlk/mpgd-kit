@@ -101,7 +101,10 @@ export function formatLiveEnvValue(
 /** Whether `child` is `parent` or inside it (both absolute). */
 function isWithin(parent: string, child: string): boolean {
   const inside = relative(parent, child);
-  return inside === '' || (inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside));
+  return inside === '' ||
+    (inside !== '..' &&
+    !inside.startsWith(`..${sep}`) &&
+    !isAbsolute(inside));
 }
 
 /** Folds a path the way macOS and Windows compare names: Unicode NFC, and case there. */
@@ -161,7 +164,7 @@ function oneLineJson(path: string, flag: string): string {
 
 /** The nearest directory at or above `directory` that holds a `.git`, if any. */
 function enclosingRepository(directory: string): string | undefined {
-  for (let current = directory; ; current = dirname(current)) {
+  for (let current = directory;; current = dirname(current)) {
     if (existsSync(join(current, '.git'))) {
       return current;
     }

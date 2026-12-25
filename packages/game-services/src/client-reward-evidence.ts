@@ -53,7 +53,9 @@ export function createClientRewardEvidenceRegistry(
           return undefined;
         }
         const impressionId = normalized.platformImpressionId;
-        if (impressionId !== undefined && (typeof impressionId !== 'string' || impressionId.trim() === '' || impressionId.length > 512)) {
+        if (
+          impressionId !== undefined && (typeof impressionId !== 'string' || impressionId.trim() === '' || impressionId.length > 512)
+        ) {
           return undefined;
         }
         return Object.freeze({

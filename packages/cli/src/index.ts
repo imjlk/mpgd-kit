@@ -1566,7 +1566,9 @@ const storeCommand = defineI18n({
           },
           run: async (ctx) => {
             const optional = (key: string): string | undefined => readOptionalString((ctx.values as Record<string, unknown>)[key]);
-            const skipIaps = optional('skip-iap')?.split(',').map((entry) => entry.trim()).filter((entry) => entry !== '');
+            const skipIaps = optional('skip-iap')?.split(',').map((entry) => entry.trim()).filter((
+              entry,
+            ) => entry !== '');
             const presence = optional('presence');
             const version = optional('marketing-version');
             const buildNumber = optional('build-number');
@@ -4400,7 +4402,11 @@ const kitCommand = defineI18n({
           for (const edit of plan.edits) { console.info('  ' + (edit.after === null ? 'Remove ' : 'Write ') + edit.file); }
           for (const note of plan.notes) { console.info('Note: ' + note); }
           for (const blocker of plan.blockers) { console.error('Blocked: ' + blocker); }
-          if (result !== undefined) { console.info('Applied ' + result.length + ' file change(s).'); } else if (!plan.edits.length && !plan.blockers.length) { console.info('TypeScript tooling is already current.'); } else if (!plan.blockers.length) { console.info('Run again with --apply after reviewing the plan.'); }
+          if (result !== undefined) { console.info('Applied ' + result.length + ' file change(s).'); } else if (
+            !plan.edits.length && !plan.blockers.length
+          ) { console.info('TypeScript tooling is already current.'); } else if (
+            !plan.blockers.length
+          ) { console.info('Run again with --apply after reviewing the plan.'); }
         }
         if (plan.blockers.length) { process.exitCode = 1; }
       },
@@ -4810,7 +4816,9 @@ function lstatIfExists(file: string): ReturnType<typeof lstatSync> | undefined {
  * `[REPLACE: ...]`. Building with them is allowed (a new game builds its
  * Pages host at once), but the store listing must not link to them.
  */
-function warnLegalPlaceholders(outputs: readonly { readonly file: string; readonly content: string }[]): void {
+function warnLegalPlaceholders(
+  outputs: readonly { readonly file: string; readonly content: string }[],
+): void {
   const pending = outputs
     .filter((output) => output.content.includes('[REPLACE:'))
     .map((output) => path.relative(process.cwd(), output.file));
@@ -4914,12 +4922,14 @@ function liteTemplatePackageJson(content: string): string {
     description?: string;
     dependencies?: Record<string, string>;
   };
-  value.description = (value.description ?? '').replace('mpgd Phaser game', 'mpgd lite (Canvas2D) game');
+  value.description =
+    (value.description ?? '').replace('mpgd Phaser game', 'mpgd lite (Canvas2D) game');
   const dependencies = { ...value.dependencies };
   delete dependencies.phaser;
   delete dependencies['@mpgd/phaser-assets'];
   dependencies['@mpgd/lite-shell'] = '__MPGD_DEPENDENCY_VERSION_LITE_SHELL__';
-  value.dependencies = Object.fromEntries(Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b)));
+  value.dependencies =
+    Object.fromEntries(Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b)));
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 

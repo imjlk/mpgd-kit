@@ -599,7 +599,10 @@ export function createDevvitRedisNotificationStore(
     return stored;
   }
 
-  async function readSchedule(player: string, id: string): Promise<StoredScheduleValue | undefined> {
+  async function readSchedule(
+    player: string,
+    id: string,
+  ): Promise<StoredScheduleValue | undefined> {
     const key = keys.schedule(player, id);
     const value = await redis.get(key);
     if (isMissing(value)) {
@@ -650,7 +653,9 @@ export function createDevvitRedisNotificationStore(
     const version = newVersion();
     const value = JSON.stringify({ entry, version } satisfies StoredScheduleValue);
     const score = dueAt === undefined ? undefined : instantOf(dueAt);
-    const pending = id.startsWith('reminder:') && entry.item.kind === 'reminder' && entry.item.firedAt === undefined;
+    const pending = id.startsWith('reminder:') &&
+      entry.item.kind === 'reminder' &&
+      entry.item.firedAt === undefined;
     return {
       commands: [
         (transaction) => transaction.set(valueKey, value),
@@ -813,7 +818,9 @@ export function createDevvitRedisNotificationStore(
     async invalidateEndpoint({ provider, installationId, value, at }) {
       await transact([keys.endpoint(provider, installationId)], async () => {
         const endpoint = await readEndpoint(provider, installationId);
-        if (endpoint === undefined || endpoint.address.value !== value || endpoint.status !== 'valid') {
+        if (
+          endpoint === undefined || endpoint.address.value !== value || endpoint.status !== 'valid'
+        ) {
           return { commands: [], result: undefined };
         }
         const invalid: NotificationStoredEndpoint = { ...endpoint, status: 'invalid', invalidatedAt: at };
@@ -833,8 +840,13 @@ export function createDevvitRedisNotificationStore(
     },
     async removeSessionEndpoints({ sessionId }) {
       let removed = 0;
-      for (const [provider, installationId] of await indexedEndpoints(keys.endpointsBySession(sessionId))) {
-        if (await removeEndpointIf(provider, installationId, (endpoint) => endpoint.sessionId === sessionId)) {
+      for (
+        const [provider, installationId] of
+        await indexedEndpoints(keys.endpointsBySession(sessionId))
+      ) {
+        if (
+          await removeEndpointIf(provider, installationId, (endpoint) => endpoint.sessionId === sessionId)
+        ) {
           removed += 1;
         }
       }
@@ -842,7 +854,10 @@ export function createDevvitRedisNotificationStore(
     },
     async extendSessionEndpoints({ sessionId, expiresAt }) {
       let changed = 0;
-      for (const [provider, installationId] of await indexedEndpoints(keys.endpointsBySession(sessionId))) {
+      for (
+        const [provider, installationId] of
+        await indexedEndpoints(keys.endpointsBySession(sessionId))
+      ) {
         const key = keys.endpoint(provider, installationId);
         const moved = await transact([key], async () => {
           const endpoint = await readEndpoint(provider, installationId);
@@ -969,7 +984,9 @@ export function createDevvitRedisNotificationStore(
           continue;
         }
         const { send } = stored;
-        if (send.request.player === player && send.rows.some((row) => row.state.status === 'in-flight')) {
+        if (
+          send.request.player === player && send.rows.some((row) => row.state.status === 'in-flight')
+        ) {
           sends.push(send);
         }
       }
@@ -1046,7 +1063,9 @@ export function createDevvitRedisNotificationStore(
       return to < from ? 0 : countScores(keys.historyByProvider(provider), from, to);
     },
 
-    async getScheduleEntry({ player, id }): Promise<NotificationVersionedScheduleEntry | undefined> {
+    async getScheduleEntry(
+      { player, id },
+    ): Promise<NotificationVersionedScheduleEntry | undefined> {
       const stored = await readSchedule(player, id);
       return stored === undefined ? undefined : { entry: stored.entry, version: stored.version };
     },
@@ -1117,7 +1136,10 @@ export function createDevvitRedisNotificationStore(
       // rows per call, and the next scheduled purge continues.
       let sendCount = 0;
       const sendsBefore = instantOf(cutoffs.sendsChangedBefore);
-      for (const key of await scoreRange(keys.changed, '-inf', `(${String(sendsBefore)}`, purgeLimit)) {
+      for (
+        const key of
+        await scoreRange(keys.changed, '-inf', `(${String(sendsBefore)}`, purgeLimit)
+      ) {
         const valueKey = keys.send(key);
         const deleted = await transact([valueKey], async () => {
           // A Redis failure here fails the purge; only a value that does not
@@ -1177,7 +1199,10 @@ export function createDevvitRedisNotificationStore(
 
       let historyCount = 0;
       const historyBefore = instantOf(cutoffs.historyBefore);
-      for (const member of await scoreRange(keys.historyAll, '-inf', `(${String(historyBefore)}`, purgeLimit)) {
+      for (
+        const member of
+        await scoreRange(keys.historyAll, '-inf', `(${String(historyBefore)}`, purgeLimit)
+      ) {
         const named = tryParse<unknown>(member);
         if (
           !Array.isArray(named)
@@ -1249,8 +1274,12 @@ export function createDevvitRedisNotificationStore(
           cutoffs.invalidEndpointsBefore,
           (endpoint: NotificationStoredEndpoint) => (endpoint.status === 'invalid' ? endpoint.invalidatedAt : undefined),
         ],
-        [keys.endpointsRegistered, cutoffs.staleEndpointsBefore, (endpoint: NotificationStoredEndpoint) => endpoint.lastRegisteredAt],
-        [keys.endpointsSessionEnd, cutoffs.sessionEndpointsBefore, (endpoint: NotificationStoredEndpoint) => endpoint.sessionExpiresAt],
+        [keys.endpointsRegistered, cutoffs.staleEndpointsBefore, (
+          endpoint: NotificationStoredEndpoint,
+        ) => endpoint.lastRegisteredAt],
+        [keys.endpointsSessionEnd, cutoffs.sessionEndpointsBefore, (
+          endpoint: NotificationStoredEndpoint,
+        ) => endpoint.sessionExpiresAt],
       ] as const) {
         const cutoffMs = instantOf(cutoff);
         const members = await scoreRange(index, '-inf', `(${String(cutoffMs)}`, purgeLimit);

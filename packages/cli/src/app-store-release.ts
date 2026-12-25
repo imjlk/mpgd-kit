@@ -578,7 +578,8 @@ async function planWithWrites(
   for (const submission of openSubmissions) {
     items.set(submission.id, await ports.release.listReviewSubmissionItems(submission.id));
   }
-  remote.items = Object.fromEntries([...items.entries()].sort(([left], [right]) => left.localeCompare(right)));
+  remote.items =
+    Object.fromEntries([...items.entries()].sort(([left], [right]) => left.localeCompare(right)));
   const plannedIaps = await planIaps(iaps, request.skipIaps, ports.iap, blockers, notes, remote);
   const submission = planSubmission({
     versionId: version.id,
@@ -993,7 +994,8 @@ function planSubmission(input: {
   const holding = input.openSubmissions.find((submission) =>
     live(submission.id).some((item) => item.appStoreVersionId === input.versionId),
   );
-  const draft = holding ?? input.openSubmissions.find((submission) => submission.state === 'READY_FOR_REVIEW');
+  const draft = holding ??
+    input.openSubmissions.find((submission) => submission.state === 'READY_FOR_REVIEW');
   for (const submission of input.openSubmissions) {
     if (submission.id === draft?.id) {
       continue;
@@ -1075,7 +1077,8 @@ function finish(input: {
   readonly demoAccount: AppStoreReleaseDemoAccount | undefined;
 }): { readonly plan: AppStoreReleasePlan; readonly writes: PlannedWrites } {
   const iaps = input.iaps ?? [];
-  const submission = input.submission ?? { action: 'none' as const, addVersion: false, submit: false };
+  const submission = input.submission ??
+    { action: 'none' as const, addVersion: false, submit: false };
   const reviewDetail = input.reviewDetail ?? { action: 'unchanged' as const, fields: [] };
   const phasedRelease = input.phasedRelease ?? { action: 'unchanged' as const };
   const whatsNew = input.whatsNew ?? [];
@@ -1374,7 +1377,8 @@ export async function applyAppStoreRelease(input: {
     }
     let submissionId = current.submission.id;
     if (current.submission.action === 'create') {
-      submissionId = await step('create review submission', () => ports.release.createReviewSubmission(appId));
+      submissionId =
+        await step('create review submission', () => ports.release.createReviewSubmission(appId));
     }
     if (submissionId === undefined) {
       throw new Error('The plan has no review submission.');
@@ -1452,7 +1456,12 @@ export async function applyAppStoreRelease(input: {
  * failures), 5xx codes, a timeout or an abort leave the result unknown.
  */
 function isDefinitiveAscFailure(error: unknown): boolean {
-  if (!(error instanceof ReleaseProcessError) || error.reason !== 'exit' || error.exitCode === undefined) {
+  if (
+    !(error instanceof
+    ReleaseProcessError) ||
+    error.reason !== 'exit' ||
+    error.exitCode === undefined
+  ) {
     return false;
   }
   const code = error.exitCode;
@@ -1606,7 +1615,11 @@ function summarize(
   phased: AscPhasedRelease | undefined,
 ): string {
   const name = `Version ${version.versionString}`;
-  if (submission?.state === 'UNRESOLVED_ISSUES' || state === 'REJECTED' || state === 'METADATA_REJECTED') {
+  if (
+    submission?.state === 'UNRESOLVED_ISSUES' ||
+    state === 'REJECTED' ||
+    state === 'METADATA_REJECTED'
+  ) {
     return `${name} was returned by App Review: read the message in App Store Connect, fix it, and resubmit there.`;
   }
   if (inStates(version, editableVersionStates)) {

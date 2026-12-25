@@ -467,7 +467,9 @@ describe('failure isolation and bounded preparation', () => {
     expect(loader.takeCleanupErrors().length).toBeGreaterThan(0);
     loader.dispose();
   });
-  it.each(['download', 'decode'])('rejects shutdown during %s and discards late completion', async (stage) => {
+  it.each(['download', 'decode'])('rejects shutdown during %s and discards late completion', async (
+    stage,
+  ) => {
     const f = fixture();
     const started = deferred<void>();
     const gate = deferred<void>();
@@ -522,7 +524,9 @@ describe('failure isolation and bounded preparation', () => {
     (await one).release();
     loader.dispose();
   });
-  it.each(['resolve', 'reject'])('holds inputs, bytes and decode slots until native cancellation settles (%s)', async (settlement) => {
+  it.each(['resolve', 'reject'])('holds inputs, bytes and decode slots until native cancellation settles (%s)', async (
+    settlement,
+  ) => {
     const f = fixture();
     const gate = deferred<void>();
     const started = deferred<void>();

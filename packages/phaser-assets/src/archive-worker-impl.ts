@@ -40,7 +40,11 @@ const stats = (job: ActiveJob): ArchiveWorkerStats => ({
  * client acknowledges the previous entry, so the main thread never queues
  * unbounded output.
  */
-export function createArchiveWorkerDispatch(port: ArchiveWorkerPort): (message: ArchiveWorkerRequest) => void {
+export function createArchiveWorkerDispatch(
+  port: ArchiveWorkerPort,
+): (
+  message: ArchiveWorkerRequest,
+) => void {
   let active: ActiveJob | undefined;
   const finish = (
     job: ActiveJob,
@@ -55,7 +59,9 @@ export function createArchiveWorkerDispatch(port: ArchiveWorkerPort): (message: 
     }
     port.post(status, transfer);
   };
-  const runJob = async (request: ArchiveWorkerRequest & { readonly type: 'decode' }): Promise<void> => {
+  const runJob = async (
+    request: ArchiveWorkerRequest & { readonly type: 'decode' },
+  ): Promise<void> => {
     const job: ActiveJob = {
       jobId: request.jobId,
       transferArchive: request.transferArchive,
@@ -76,7 +82,11 @@ export function createArchiveWorkerDispatch(port: ArchiveWorkerPort): (message: 
       // fresh buffers, so nothing aliases it anymore.
       return archiveBytes.buffer as ArrayBuffer;
     };
-    const fail = (status: 'cancelled' | 'deadline' | 'error', code?: string, detail?: string): void => {
+    const fail = (
+      status: 'cancelled' | 'deadline' | 'error',
+      code?: string,
+      detail?: string,
+    ): void => {
       finish(job, {
         type: 'done',
         jobId: job.jobId,

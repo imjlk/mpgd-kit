@@ -43,10 +43,12 @@ export function resolveProjectConfigPath(project, cwd = process.cwd()) {
  * globs do not match are deliberately not part of it: an entry must be
  * selected by the project, not merely reachable from it.
  *
- * `--showConfig` exits 0 and prints no `files` when the globs match nothing,
- * so an empty root set is reported as a project problem rather than attributed
- * to the entry. Other config errors (unreadable JSON, a missing `extends`
- * target) still produce a file set here; ttsx reports them when it builds.
+ * From TypeScript 7.1, `--showConfig` fails on a config error, such as globs
+ * that match nothing, a missing `extends` target or an unknown option, and the
+ * compiler's own message is passed on. A config that only lists `references`
+ * is valid and prints no `files`, so an empty root set is reported as a project
+ * problem rather than attributed to the entry. Malformed JSON still produces a
+ * file set here; ttsx reports it when it builds.
  *
  * Returns `{ configPath, count, keys }`: `keys` holds every root file under
  * both the spelled and the physical config directory (macOS `/var` versus

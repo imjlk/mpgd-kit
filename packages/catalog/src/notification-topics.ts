@@ -187,7 +187,9 @@ export function validateNotificationTopicCatalog(
       ids.set(topic.id, index);
     }
     // The same lookup a send makes: a locale matches a copy key without regard to case.
-    if (topic.copy !== undefined && findNotificationCopy(topic, undefined, catalog.defaultLocale) === undefined) {
+    if (
+      topic.copy !== undefined && findNotificationCopy(topic, undefined, catalog.defaultLocale) === undefined
+    ) {
       issues.push({
         path: `${at}.copy`,
         message: `copy must include the default locale ${catalog.defaultLocale}`,
@@ -346,7 +348,10 @@ function mappingIssues(
   }
   // Such a topic never prompts, so a per-send provider would never get the
   // acceptance each send needs, and gate step 3 would refuse every send.
-  if (notificationTopicNeedsNoAgreement({ mapping }) && provider.permission.allowance === 'per-send') {
+  if (
+    notificationTopicNeedsNoAgreement({ mapping }) &&
+    provider.permission.allowance === 'per-send'
+  ) {
     issues.push({
       path: `${at}.agreement`,
       message: `${provider.provider} needs the player's acceptance for each send, which a topic that needs no agreement never asks for`,

@@ -273,7 +273,9 @@ class FakeElement {
     remove: (value: string) => this.classes.delete(value),
   };
   private readonly classes = new Set<string>();
-  constructor(readonly ownerDocument: { defaultView: FakeLifecycle; createElement: () => FakeElement }) {}
+  constructor(
+    readonly ownerDocument: { defaultView: FakeLifecycle; createElement: () => FakeElement },
+  ) {}
   append(child: FakeElement): void {
     child.remove();
     child.parentElement = this;

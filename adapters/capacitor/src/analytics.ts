@@ -129,7 +129,9 @@ function isFirebaseReserved(name: string): boolean {
  * Firebase also reserves some whole event names, such as `first_open` and
  * `session_start`, and drops them itself; prefix log names with the game.
  */
-export function toFirebaseAnalyticsEvent(value: unknown): CapacitorFirebaseAnalyticsEvent | undefined {
+export function toFirebaseAnalyticsEvent(
+  value: unknown,
+): CapacitorFirebaseAnalyticsEvent | undefined {
   const log = readPlatformAnalyticsLog(value);
   if (log === undefined) {
     return undefined;
@@ -175,7 +177,9 @@ export function toFirebaseAnalyticsEvent(value: unknown): CapacitorFirebaseAnaly
  * sink created later, such as a second gateway's, takes the live choice
  * instead of the stored one.
  */
-export function createCapacitorAnalyticsSink(options: CapacitorAnalyticsOptions = {}): PlatformAnalyticsSink {
+export function createCapacitorAnalyticsSink(
+  options: CapacitorAnalyticsOptions = {},
+): PlatformAnalyticsSink {
   if (options.sink !== undefined) {
     return options.sink;
   }
@@ -185,7 +189,8 @@ export function createCapacitorAnalyticsSink(options: CapacitorAnalyticsOptions 
     return createUnsupportedPlatformAnalyticsSink();
   }
   const plugin = options.plugin ?? firebaseAnalyticsPlugin();
-  const preference = options.collectionPreference ?? createLocalAnalyticsCollectionPreferenceStore();
+  const preference = options.collectionPreference ??
+    createLocalAnalyticsCollectionPreferenceStore();
   // A game-supplied store may throw; the choice then lives for the session
   // only, and the SDK still keeps the native one.
   const storedChoice = (): boolean | undefined => {

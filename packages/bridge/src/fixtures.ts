@@ -469,7 +469,10 @@ export const invalidBridgeRequests: readonly unknown[] = [
   },
 ];
 
-function createBridgeRequest(method: BridgeRequest['method'], payload: unknown = {}): BridgeRequest {
+function createBridgeRequest(
+  method: BridgeRequest['method'],
+  payload: unknown = {},
+): BridgeRequest {
   return {
     ...validBridgeRequest,
     id: `bridge-request-${method}`,

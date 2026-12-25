@@ -328,7 +328,8 @@ async function planOne(
   // The in-app purchase itself.
   if (remote === undefined) {
     changes.push('create');
-    write.create = { type: input.type, referenceName, familySharable: appStore.familySharable === true };
+    write.create =
+      { type: input.type, referenceName, familySharable: appStore.familySharable === true };
   } else {
     const update: { referenceName?: string; familySharable?: true } = {};
     if (remote.name !== referenceName) {
@@ -348,7 +349,12 @@ async function planOne(
       write.update = update;
     }
   }
-  if ((appStore.reviewNote ?? '') !== (remote?.reviewNote ?? '') && appStore.reviewNote !== undefined) {
+  if (
+    (appStore.reviewNote ??
+    '') !== (remote?.reviewNote ??
+    '') &&
+    appStore.reviewNote !== undefined
+  ) {
     manual.push(
       `Set the review note of ${productId} in App Store Connect (asc 5.5.0 cannot write it).`,
     );
@@ -404,7 +410,8 @@ async function planOne(
         write.localizations = { version: 'existing', versionId: target.id, entries: changed };
       } else {
         changes.push('version');
-        write.localizations = { version: versions.length === 0 ? 'resolve' : 'create', entries: changed };
+        write.localizations =
+          { version: versions.length === 0 ? 'resolve' : 'create', entries: changed };
         if (versions.length > 0) {
           notes.push(
             `Version ${String(base?.version ?? '?')} is ${String(base?.state)}; a new draft version carries the `
@@ -531,7 +538,8 @@ async function planOne(
     const delivered = remoteScreenshot?.deliveryState === undefined
       || remoteScreenshot.deliveryState === 'COMPLETE'
       || remoteScreenshot.deliveryState === 'UPLOAD_COMPLETE';
-    const same = delivered && remoteScreenshot?.sourceFileChecksum?.toLowerCase() === screenshot.md5;
+    const same = delivered &&
+      remoteScreenshot?.sourceFileChecksum?.toLowerCase() === screenshot.md5;
     if (remoteScreenshot !== undefined && !delivered) {
       notes.push(
         `The review screenshot on App Store Connect is ${String(remoteScreenshot.deliveryState)}.`,
@@ -757,7 +765,11 @@ export async function applyAppStoreProductPlan(input: {
           const present = existing.get(entry.locale.toLowerCase());
           if (present === undefined) {
             await step('localizations', () => port.createLocalization({ versionId, ...entry }));
-          } else if (present.name !== entry.name || (present.description ?? '') !== entry.description) {
+          } else if (
+            present.name !== entry.name ||
+            (present.description ??
+            '') !== entry.description
+          ) {
             await step('localizations', () =>
               port.updateLocalization({
                 localizationId: present.id,

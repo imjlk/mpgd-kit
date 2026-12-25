@@ -30,7 +30,9 @@ const legacyLogTypes: readonly PlatformAnalyticsLogType[] = Object.freeze([
 ]);
 
 type AitLogParams = Readonly<Record<string, PlatformAnalyticsParamValue>>;
-type AitLegacyLogger = (params: { readonly log_name: string } & AitLogParams) => Promise<void> | undefined;
+type AitLegacyLogger = (
+  params: { readonly log_name: string } & AitLogParams,
+) => Promise<void> | undefined;
 
 /** The part of the SDK's `Analytics` the host calls. */
 export interface AitAnalyticsSdk {

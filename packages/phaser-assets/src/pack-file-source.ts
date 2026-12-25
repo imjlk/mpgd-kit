@@ -78,7 +78,10 @@ export interface PhaserPackOpenedFile {
  */
 export interface PhaserPackFileSource {
   /** Acquire ownership of one file. Must not transfer its body. */
-  open(request: PhaserPackFileRequest, context: PhaserPackFileContext): Promise<PhaserPackOpenedFile>;
+  open(
+    request: PhaserPackFileRequest,
+    context: PhaserPackFileContext,
+  ): Promise<PhaserPackOpenedFile>;
   /** Additional encoded bytes held by this source beside the loader's body
    * reservation, for example an ArrayBuffer retained for a cache commit.
    * Must return a non-negative safe integer per request; the loader rejects

@@ -16,9 +16,9 @@ pnpm check
 pnpm build
 ```
 
-ttsc 0.37 compiles its type-transform plugins with Go 1.27 or later. It uses
+ttsc 0.41 compiles its type-transform plugins with Go 1.27 or later. It uses
 the Go it bundles unless `TTSC_GO_BINARY` names another one; if your mise or
-CI configuration pins Go for ttsc, pin 1.27 or later (the Kit uses 1.27.4).
+CI configuration pins Go for ttsc, pin 1.27 or later (the Kit uses 1.27.5).
 
 `pnpm lint`, `pnpm format`, and `pnpm fix` apply rules only after you turn on
 `@ttsc/lint`:

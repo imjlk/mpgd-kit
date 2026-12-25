@@ -161,7 +161,9 @@ export async function applyStoreProducts(
         ...(options.signal === undefined ? {} : { signal: options.signal }),
       });
     }
-    if (session.store === 'app-store' && current.store === 'app-store' && saved.plan.store === 'app-store') {
+    if (
+      session.store === 'app-store' && current.store === 'app-store' && saved.plan.store === 'app-store'
+    ) {
       if (current.appId !== saved.plan.appId || current.bundleId !== saved.plan.bundleId) {
         throw new StoreProductPlanStaleError(
           `The deployment profile now names app ${current.appId} (${current.bundleId}), not ${
@@ -249,7 +251,9 @@ function readSavedPlan(file: string): StoreProductPlanFile {
   const plan = raw.plan as Record<string, unknown> | undefined;
   const storeFields = typeof plan === 'object' && plan !== null && (
     (plan.store === 'google-play' && typeof plan.packageName === 'string')
-    || (plan.store === 'app-store' && typeof plan.appId === 'string' && typeof plan.bundleId === 'string')
+    || (plan.store === 'app-store' &&
+      typeof plan.appId === 'string' &&
+      typeof plan.bundleId === 'string')
   );
   if (raw.schemaVersion !== 1 || raw.kind !== 'mpgd-store-products-plan'
     || typeof raw.gameRoot !== 'string' || !path.isAbsolute(raw.gameRoot)

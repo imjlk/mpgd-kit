@@ -189,7 +189,11 @@ function shuffle<T>(items: readonly T[]): T[] {
   return copy;
 }
 
-async function pool<T>(items: readonly T[], jobs: number, work: (item: T) => Promise<void>): Promise<void> {
+async function pool<T>(
+  items: readonly T[],
+  jobs: number,
+  work: (item: T) => Promise<void>,
+): Promise<void> {
   const queue = [...items];
   const failures: unknown[] = [];
   await Promise.all(
@@ -215,11 +219,18 @@ const hostEnv: Record<string, string> = {
   LANG: 'en_US.UTF-8',
 };
 
-async function git(argsList: readonly string[], env: Record<string, string> = hostEnv): Promise<string> {
+async function git(
+  argsList: readonly string[],
+  env: Record<string, string> = hostEnv,
+): Promise<string> {
   return runChecked('git', argsList, { cwd: repoRoot, env });
 }
 
-async function commitCondition(base: string, condition: ConditionId, files: readonly string[]): Promise<string> {
+async function commitCondition(
+  base: string,
+  condition: ConditionId,
+  files: readonly string[],
+): Promise<string> {
   const gitDir = (await git(['rev-parse', '--git-dir'])).trim();
   const indexFile = resolve(repoRoot, gitDir, `agent-eval-${condition}.index`);
   const env = { ...hostEnv, GIT_INDEX_FILE: indexFile };
@@ -370,7 +381,11 @@ function token(options: Map<string, string>): string {
   );
 }
 
-async function checkout(plan: Plan, condition: ConditionId, dir: string): Promise<{ repo: string; env: Record<string, string>; home: string; tree: string; commit: string }> {
+async function checkout(
+  plan: Plan,
+  condition: ConditionId,
+  dir: string,
+): Promise<{ repo: string; env: Record<string, string>; home: string; tree: string; commit: string }> {
   const repo = join(dir, 'repo');
   const home = join(dir, 'home');
   const env = isolatedEnv({ home, toolchain: plan.toolchain });
@@ -393,7 +408,10 @@ async function checkout(plan: Plan, condition: ConditionId, dir: string): Promis
   return { repo, env, home, tree: snapshot.tree, commit: snapshot.commit };
 }
 
-async function postChecks(repo: string, env: Record<string, string>): Promise<{ check: number | null; changesetPolicy: number | null }> {
+async function postChecks(
+  repo: string,
+  env: Record<string, string>,
+): Promise<{ check: number | null; changesetPolicy: number | null }> {
   const check = await run('pnpm', ['check'], { cwd: repo, env, timeoutMs: 90 * 60_000 });
   writeFileSync(join(dirname(repo), 'check.log'), `${check.stdout}\n${check.stderr}`);
   const changeset = await run('pnpm', ['validate:changeset'], {
@@ -426,7 +444,13 @@ async function baseline(options: Map<string, string>): Promise<void> {
   });
 }
 
-function subjectArgs(plan: Plan, prompt: string, mcpConfig: string, model: string, budget: number): string[] {
+function subjectArgs(
+  plan: Plan,
+  prompt: string,
+  mcpConfig: string,
+  model: string,
+  budget: number,
+): string[] {
   return [
     '-p',
     prompt,
@@ -515,7 +539,13 @@ function requirePassingBaselines(out: string): void {
   }
 }
 
-async function runSubject(plan: Plan, slot: Slot, out: string, oauthToken: string, prompt: string): Promise<void> {
+async function runSubject(
+  plan: Plan,
+  slot: Slot,
+  out: string,
+  oauthToken: string,
+  prompt: string,
+): Promise<void> {
   const dir = join(out, 'runs', slot.id);
   invalidateAttempt(out, slot.id);
   rmSync(dir, { recursive: true, force: true });

@@ -27,7 +27,7 @@ export async function fetchPackFile(url: string, options: {
 }): Promise<Blob> {
   const { signal } = options;
   signal.throwIfAborted();
-  for (let attempt = 0; ; attempt++) {
+  for (let attempt = 0;; attempt++) {
     let retryAfterMs = 0;
     const attemptController = new AbortController();
     const cancelAttempt = (): void => attemptController.abort(signal.reason);
@@ -99,7 +99,11 @@ export async function fetchPackFile(url: string, options: {
         throw signal.reason;
       }
       retryAfterMs = error instanceof FileFailure ? error.retryAfterMs : 0;
-      if (attempt >= options.retries || !(error instanceof TypeError || error instanceof FileFailure && error.retryable)) {
+      if (
+        attempt >= options.retries ||
+        !(error instanceof TypeError ||
+        error instanceof FileFailure && error.retryable)
+      ) {
         // Browser URL errors may embed credentials or signed query strings.
         if (error instanceof TypeError) {
           throw new FileFailure('Asset network request failed');

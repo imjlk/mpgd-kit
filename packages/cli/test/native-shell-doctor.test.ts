@@ -730,7 +730,10 @@ try {
       readonly dependencies?: Record<string, string>;
       readonly devDependencies?: Record<string, string>;
     };
-    const section = (field: string, dependencies: Readonly<Record<string, string>> | undefined): string[] =>
+    const section = (
+      field: string,
+      dependencies: Readonly<Record<string, string>> | undefined,
+    ): string[] =>
       Object.keys(dependencies ?? {}).length === 0 ? [] : [
         `    ${field}:`,
         ...Object.entries(dependencies ?? {}).flatMap(([name, specifier]) => [
@@ -1632,12 +1635,17 @@ try {
     assert.deepEqual(planCapacitorShellStarter(input(root)).changedFiles, []);
     assert.deepEqual(errorsOf(), []);
 
-    // A catalog version the CLI does not pin is shown with where it came from.
+    // An earlier CLI generated shells with another 7.x, which stays as it is.
+    writeFileSync(workspaceFile, 'catalog:\n  typescript: 7.0.2\n');
+    assert.deepEqual(planCapacitorShellStarter(input(root)).changedFiles, []);
+    assert.deepEqual(errorsOf(), []);
+
+    // A catalog version of another major is shown with where it came from.
     writeFileSync(workspaceFile, 'catalog:\n  typescript: 6.0.3\n');
     assert.throws(
       () => planCapacitorShellStarter(input(root)),
       new RegExp(
-        `typescript ${typescriptVersion.replaceAll('.', '\\.')}; it has .+ and catalog: \\(6\\.0\\.3 in .+pnpm-workspace\\.yaml\\)\\.`,
+        `typescript 7\\.x \\(a new shell gets ${typescriptVersion.replaceAll('.', '\\.')}\\); it has .+ and catalog: \\(6\\.0\\.3 in .+pnpm-workspace\\.yaml\\)\\.`,
         'u',
       ),
     );

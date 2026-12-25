@@ -34,7 +34,9 @@ function request(method: string, payload: unknown, id = `${method}:test`): Bridg
   };
 }
 
-function errorOf(response: BridgeResponse): { readonly code: string; readonly message: string; readonly retryable: boolean } {
+function errorOf(
+  response: BridgeResponse,
+): { readonly code: string; readonly message: string; readonly retryable: boolean } {
   assert.equal(response.ok, false, JSON.stringify(response));
   if (response.ok) {
     throw new Error('unreachable');
@@ -46,7 +48,9 @@ const exchanges = Object.fromEntries(
   validNotificationsV2Exchanges.map((exchange) => [exchange.method, exchange]),
 ) as unknown as Record<string, { readonly payload: unknown; readonly result: Record<string, unknown> }>;
 
-function exchangeOf(method: string): { readonly payload: unknown; readonly result: Record<string, unknown> } {
+function exchangeOf(
+  method: string,
+): { readonly payload: unknown; readonly result: Record<string, unknown> } {
   const exchange = exchanges[method];
   if (exchange === undefined) {
     throw new Error(`No fixture for ${method}.`);
@@ -945,7 +949,11 @@ const minimal: NotificationProvider = {
     variant: 'consent-result.advertising.granted',
   } as const;
   let failWith: unknown;
-  const served = async <Value>(name: string, session: TestSession, value: Value): Promise<Value> => {
+  const served = async <Value>(
+    name: string,
+    session: TestSession,
+    value: Value,
+  ): Promise<Value> => {
     calls.push(`${name}:${session.player}:${session.installation}`);
     if (failWith !== undefined) {
       throw failWith;
@@ -1062,7 +1070,8 @@ const minimal: NotificationProvider = {
   assert.deepEqual(calls, []);
 
   // A backend failure keeps its notifications code; anything else keeps its text on the host.
-  failWith = new NotificationError('NOTIFICATIONS_INVALID_INPUT', { message: 'fireAt is too far ahead.' });
+  failWith =
+    new NotificationError('NOTIFICATIONS_INVALID_INPUT', { message: 'fireAt is too far ahead.' });
   const refused = errorOf(
     await handler.request(request('notifications.backend.cancelReminder', { ...player, key: 'k' })),
   );
@@ -1098,7 +1107,8 @@ const minimal: NotificationProvider = {
   assert.equal(brokenFailures.length, 1);
   assert.match(String(((brokenFailures[0] as Error).cause as Error).message), /status/u);
   // A failure shaped as a platform failure with another code keeps its flag, not its text.
-  failWith = new PlatformOperationError({ code: 'STORAGE_FAILED', message: 'redis host 10.0.0.1 refused', retryable: false });
+  failWith =
+    new PlatformOperationError({ code: 'STORAGE_FAILED', message: 'redis host 10.0.0.1 refused', retryable: false });
   const platformFailure = errorOf(
     await handler.request(request('notifications.backend.listNotices', player)),
   );

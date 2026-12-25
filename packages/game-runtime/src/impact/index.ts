@@ -256,7 +256,11 @@ export function assertImpactFeedbackRecipe(recipe: ImpactFeedbackRecipe): void {
     }
     assertColor('sparks.color', recipe.sparks.color);
 
-    if (!Number.isInteger(recipe.sparks.count) || recipe.sparks.count < 0 || recipe.sparks.count > 64) {
+    if (
+      !Number.isInteger(recipe.sparks.count) ||
+      recipe.sparks.count < 0 ||
+      recipe.sparks.count > 64
+    ) {
       throw new Error('Impact recipe sparks.count must be a non-negative integer.');
     }
 
@@ -337,7 +341,11 @@ function assertParticipant(participant: ImpactParticipant): void {
     throw new Error('Impact participant must be an object.');
   }
   assertIdentifier('participant kind', participant.kind);
-  if (participant.id !== undefined && typeof participant.id !== 'string' && typeof participant.id !== 'number') {
+  if (
+    participant.id !== undefined &&
+    typeof participant.id !== 'string' &&
+    typeof participant.id !== 'number'
+  ) {
     throw new Error('Impact participant id must be a string or number.');
   }
   if (typeof participant.id === 'number') {

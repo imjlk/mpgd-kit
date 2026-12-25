@@ -54,7 +54,10 @@ export function createUnsupportedReviewProvider(providerId: string): ReviewProvi
   return createReviewProvider({ providerId });
 }
 /** Compose at the target boundary; no native plugin enters the generic gateway import. */
-export function withReviewProvider(gateway: PlatformGateway, reviews: ReviewProvider): PlatformGateway {
+export function withReviewProvider(
+  gateway: PlatformGateway,
+  reviews: ReviewProvider,
+): PlatformGateway {
   return {
     ...gateway,
     reviews,

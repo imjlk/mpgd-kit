@@ -72,7 +72,9 @@ describe('commerce conformance vectors', () => {
     ]);
   });
 
-  it.each(reconcilerVectorFiles)('reconciler vector %s validates and matches its file name', (file) => {
+  it.each(reconcilerVectorFiles)('reconciler vector %s validates and matches its file name', (
+    file,
+  ) => {
     const vector = assertCommerceConformanceVector(readVector(file, reconcilerVectorsDir));
     expect(vector.vector).toBe(commerceConformanceVectorNameOf(file));
     expect(vector.protocol).toBe(commerceProtocolVersion);

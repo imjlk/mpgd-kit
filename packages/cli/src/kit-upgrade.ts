@@ -33,7 +33,10 @@ export interface PublishedKitPackage {
   readonly peerDependencies?: Readonly<Record<string, string>>;
   readonly optionalPeerDependencies?: readonly string[];
 }
-export type LatestKitPackageLookup = (name: string, gameRoot: string) => Promise<PublishedKitPackage>;
+export type LatestKitPackageLookup = (
+  name: string,
+  gameRoot: string,
+) => Promise<PublishedKitPackage>;
 export interface KitUpgradeUpdate {
   readonly manifest: string;
   readonly section: DependencySection;
@@ -220,7 +223,10 @@ export function applyKitUpgrade(
     if (existsSync(targetsFile)) {
       throw new Error('File changed after upgrade planning: ' + targetsFile);
     }
-  } else if (!existsSync(targetsFile) || digest(readFileSync(targetsFile, 'utf8')) !== targetsDigest) {
+  } else if (
+    !existsSync(targetsFile) ||
+    digest(readFileSync(targetsFile, 'utf8')) !== targetsDigest
+  ) {
     throw new Error('File changed after upgrade planning: ' + targetsFile);
   }
   const snapshots = new Map<string, string>();
@@ -549,7 +555,9 @@ function dependencySpecifier(manifest: JsonObject | undefined, name: string): st
   return undefined;
 }
 
-function parseVersionSpecifier(value: string): { readonly prefix: string; readonly version: string } | undefined {
+function parseVersionSpecifier(
+  value: string,
+): { readonly prefix: string; readonly version: string } | undefined {
   if (valid(value) !== null) {
     return { prefix: '', version: value };
   }

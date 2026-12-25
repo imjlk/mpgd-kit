@@ -133,7 +133,10 @@ export function planCrashReportingProvider(input: {
     }
   }
   const iosProject = path.join(shellRoot, 'ios/App/App.xcodeproj/project.pbxproj');
-  if (!existsSync(iosProject) || !iosProjectUploadsCrashlyticsSymbols(readFileSync(iosProject, 'utf8'))) {
+  if (
+    !existsSync(iosProject) ||
+    !iosProjectUploadsCrashlyticsSymbols(readFileSync(iosProject, 'utf8'))
+  ) {
     input.warnings.push(`${crashReportingProviderId}: on iOS, ${crashReportingIosSteps.join(' ')}`);
   }
   return {
@@ -305,7 +308,11 @@ export function inspectCrashReportingShell(input: {
   const issues: NativeShellPolicyIssue[] = [];
   if (input.platform === 'android') {
     const config = path.join(input.shellApp, 'android/app/google-services.json');
-    if (!existsSync(config) || !lstatSync(config).isFile() || readFileSync(config, 'utf8').trim() === '') {
+    if (
+      !existsSync(config) ||
+      !lstatSync(config).isFile() ||
+      readFileSync(config, 'utf8').trim() === ''
+    ) {
       issues.push({
         level: 'error',
         message: `The shell installs ${crashReportingPlugin}, but android/app/google-services.json is `
@@ -323,7 +330,10 @@ export function inspectCrashReportingShell(input: {
     }
     return issues;
   }
-  if (input.iosProject !== undefined && !iosAppBundlesResource(input.iosProject, 'GoogleService-Info.plist')) {
+  if (
+    input.iosProject !== undefined &&
+    !iosAppBundlesResource(input.iosProject, 'GoogleService-Info.plist')
+  ) {
     issues.push({
       level: 'error',
       message: `The shell installs ${crashReportingPlugin}, but the iOS App target does not bundle `

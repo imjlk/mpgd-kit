@@ -6,5 +6,5 @@
     "outDir": "node_modules/.cache/mpgd-native-build",
     "rootDir": "."
   },
-  "include": ["tools/target/build-target.ts"]
+  "include": ["tools/target/build-target.ts", "tools/fixtures/alias-validator-canary.ts"]
 }

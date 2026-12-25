@@ -68,7 +68,11 @@ export async function runNotificationStoreConformance(
   deepEqual(await store.listConsent('p-2'), [other], 'consent: evidence round-trips');
 
   // Endpoints.
-  const endpoint = (installationId: string, value: string, extra: Partial<NotificationEndpointWrite> = {}): NotificationEndpointWrite => ({
+  const endpoint = (
+    installationId: string,
+    value: string,
+    extra: Partial<NotificationEndpointWrite> = {},
+  ): NotificationEndpointWrite => ({
     provider: 'fcm',
     installationId,
     player: 'p-1',
@@ -471,7 +475,10 @@ export async function runNotificationStoreConformance(
  * compare-and-set, the due index), provider-wide history counts for
  * pacing, and consent pruning with the notices that name pruned records.
  */
-async function runSchedulerClauses(store: NotificationStore, at: (offsetMs: number) => string): Promise<void> {
+async function runSchedulerClauses(
+  store: NotificationStore,
+  at: (offsetMs: number) => string,
+): Promise<void> {
   const base = 40 * 86_400_000;
   const t = (offsetMs: number): string => at(base + offsetMs);
 
@@ -589,7 +596,11 @@ async function runSchedulerClauses(store: NotificationStore, at: (offsetMs: numb
   );
 
   // Schedule entries: create once, compare-and-set, the due index.
-  const entry = (player: string, id: string, dueAt: string | undefined): NotificationScheduleEntry => ({
+  const entry = (
+    player: string,
+    id: string,
+    dueAt: string | undefined,
+  ): NotificationScheduleEntry => ({
     player,
     id,
     ...(dueAt === undefined ? {} : { dueAt }),
@@ -1118,7 +1129,11 @@ async function runConcurrencyAndEdgeClauses(
   );
 
   // The due and in-flight indexes follow the rows.
-  const edge = (key: string, rows: NotificationStoredSend['rows'], extra: Partial<NotificationStoredSend> = {}) => ({
+  const edge = (
+    key: string,
+    rows: NotificationStoredSend['rows'],
+    extra: Partial<NotificationStoredSend> = {},
+  ) => ({
     ...send,
     key,
     request: { ...send.request, idempotencyKey: key, player: 'p-index' },

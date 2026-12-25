@@ -13,7 +13,9 @@ const maxSwiftSources = 2_000;
  * Symbolic links and paths that leave the directory are never followed.
  * Undefined when the shell has no readable Xcode project.
  */
-export function readIosPushWiringInput(iosProjectDirectory: string): IosPushWiringInput | undefined {
+export function readIosPushWiringInput(
+  iosProjectDirectory: string,
+): IosPushWiringInput | undefined {
   const project = readContainedFile(iosProjectDirectory, 'App.xcodeproj/project.pbxproj');
   if (project === undefined) {
     return undefined;

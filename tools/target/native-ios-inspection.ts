@@ -170,7 +170,9 @@ export function readSignedApsEnvironment(codesignOutput: string): string | null 
  * (https://developer.apple.com/documentation/bundleresources/entitlements/aps-environment),
  * so what reaches the IPA shows which profile signed it.
  */
-export function iosStorePushEntitlementError(apsEnvironment: string | null | undefined): string | undefined {
+export function iosStorePushEntitlementError(
+  apsEnvironment: string | null | undefined,
+): string | undefined {
   if (apsEnvironment === 'production') {
     return undefined;
   }

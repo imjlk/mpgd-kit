@@ -89,27 +89,63 @@ export type {
 // method's shape, and the interfaces check that every entry returns its own
 // method's shape (a mapped type would trip the lint rule on type parameters).
 interface NotificationsV2PayloadAsserts {
-  readonly 'notifications.v2.getCapabilities': (input: unknown) => BridgeNotificationsV2Payload<'notifications.v2.getCapabilities'>;
-  readonly 'notifications.v2.getPermission': (input: unknown) => BridgeNotificationsV2Payload<'notifications.v2.getPermission'>;
-  readonly 'notifications.v2.requestPermission': (input: unknown) => BridgeNotificationsV2Payload<'notifications.v2.requestPermission'>;
-  readonly 'notifications.v2.revokePermission': (input: unknown) => BridgeNotificationsV2Payload<'notifications.v2.revokePermission'>;
-  readonly 'notifications.v2.register': (input: unknown) => BridgeNotificationsV2Payload<'notifications.v2.register'>;
-  readonly 'notifications.v2.scheduleLocal': (input: unknown) => BridgeNotificationsV2Payload<'notifications.v2.scheduleLocal'>;
-  readonly 'notifications.v2.cancelLocal': (input: unknown) => BridgeNotificationsV2Payload<'notifications.v2.cancelLocal'>;
-  readonly 'notifications.v2.listLocal': (input: unknown) => BridgeNotificationsV2Payload<'notifications.v2.listLocal'>;
-  readonly 'notifications.v2.openSettings': (input: unknown) => BridgeNotificationsV2Payload<'notifications.v2.openSettings'>;
+  readonly 'notifications.v2.getCapabilities': (
+    input: unknown,
+  ) => BridgeNotificationsV2Payload<'notifications.v2.getCapabilities'>;
+  readonly 'notifications.v2.getPermission': (
+    input: unknown,
+  ) => BridgeNotificationsV2Payload<'notifications.v2.getPermission'>;
+  readonly 'notifications.v2.requestPermission': (
+    input: unknown,
+  ) => BridgeNotificationsV2Payload<'notifications.v2.requestPermission'>;
+  readonly 'notifications.v2.revokePermission': (
+    input: unknown,
+  ) => BridgeNotificationsV2Payload<'notifications.v2.revokePermission'>;
+  readonly 'notifications.v2.register': (
+    input: unknown,
+  ) => BridgeNotificationsV2Payload<'notifications.v2.register'>;
+  readonly 'notifications.v2.scheduleLocal': (
+    input: unknown,
+  ) => BridgeNotificationsV2Payload<'notifications.v2.scheduleLocal'>;
+  readonly 'notifications.v2.cancelLocal': (
+    input: unknown,
+  ) => BridgeNotificationsV2Payload<'notifications.v2.cancelLocal'>;
+  readonly 'notifications.v2.listLocal': (
+    input: unknown,
+  ) => BridgeNotificationsV2Payload<'notifications.v2.listLocal'>;
+  readonly 'notifications.v2.openSettings': (
+    input: unknown,
+  ) => BridgeNotificationsV2Payload<'notifications.v2.openSettings'>;
 }
 
 interface NotificationsV2ResultAsserts {
-  readonly 'notifications.v2.getCapabilities': (input: unknown) => BridgeNotificationsV2Result<'notifications.v2.getCapabilities'>;
-  readonly 'notifications.v2.getPermission': (input: unknown) => BridgeNotificationsV2Result<'notifications.v2.getPermission'>;
-  readonly 'notifications.v2.requestPermission': (input: unknown) => BridgeNotificationsV2Result<'notifications.v2.requestPermission'>;
-  readonly 'notifications.v2.revokePermission': (input: unknown) => BridgeNotificationsV2Result<'notifications.v2.revokePermission'>;
-  readonly 'notifications.v2.register': (input: unknown) => BridgeNotificationsV2Result<'notifications.v2.register'>;
-  readonly 'notifications.v2.scheduleLocal': (input: unknown) => BridgeNotificationsV2Result<'notifications.v2.scheduleLocal'>;
-  readonly 'notifications.v2.cancelLocal': (input: unknown) => BridgeNotificationsV2Result<'notifications.v2.cancelLocal'>;
-  readonly 'notifications.v2.listLocal': (input: unknown) => BridgeNotificationsV2Result<'notifications.v2.listLocal'>;
-  readonly 'notifications.v2.openSettings': (input: unknown) => BridgeNotificationsV2Result<'notifications.v2.openSettings'>;
+  readonly 'notifications.v2.getCapabilities': (
+    input: unknown,
+  ) => BridgeNotificationsV2Result<'notifications.v2.getCapabilities'>;
+  readonly 'notifications.v2.getPermission': (
+    input: unknown,
+  ) => BridgeNotificationsV2Result<'notifications.v2.getPermission'>;
+  readonly 'notifications.v2.requestPermission': (
+    input: unknown,
+  ) => BridgeNotificationsV2Result<'notifications.v2.requestPermission'>;
+  readonly 'notifications.v2.revokePermission': (
+    input: unknown,
+  ) => BridgeNotificationsV2Result<'notifications.v2.revokePermission'>;
+  readonly 'notifications.v2.register': (
+    input: unknown,
+  ) => BridgeNotificationsV2Result<'notifications.v2.register'>;
+  readonly 'notifications.v2.scheduleLocal': (
+    input: unknown,
+  ) => BridgeNotificationsV2Result<'notifications.v2.scheduleLocal'>;
+  readonly 'notifications.v2.cancelLocal': (
+    input: unknown,
+  ) => BridgeNotificationsV2Result<'notifications.v2.cancelLocal'>;
+  readonly 'notifications.v2.listLocal': (
+    input: unknown,
+  ) => BridgeNotificationsV2Result<'notifications.v2.listLocal'>;
+  readonly 'notifications.v2.openSettings': (
+    input: unknown,
+  ) => BridgeNotificationsV2Result<'notifications.v2.openSettings'>;
 }
 
 const notificationsV2PayloadAsserts: NotificationsV2PayloadAsserts = {
@@ -265,7 +301,10 @@ export function createNotificationsV2BridgeHandler(
     : `The ${input.label} notifications provider`;
   const events = createBridgeEventSource(bridgeNotificationsEventProtocol, provider);
 
-  const implemented = <TFunction>(method: TFunction | undefined, served: BridgeNotificationsV2Method): TFunction => {
+  const implemented = <TFunction>(
+    method: TFunction | undefined,
+    served: BridgeNotificationsV2Method,
+  ): TFunction => {
     if (method === undefined) {
       throw new NotificationError('NOTIFICATIONS_UNSUPPORTED', {
         message: `${name} does not implement ${served}.`,
@@ -381,27 +420,63 @@ export function createNotificationsV2BridgeHandler(
 // and served by `createNotificationsBackendBridgeHandler`.
 
 interface NotificationsBackendPayloadAsserts {
-  readonly 'notifications.backend.getSession': (input: unknown) => BridgeNotificationsBackendPayload<'notifications.backend.getSession'>;
-  readonly 'notifications.backend.recordConsent': (input: unknown) => BridgeNotificationsBackendPayload<'notifications.backend.recordConsent'>;
-  readonly 'notifications.backend.listConsent': (input: unknown) => BridgeNotificationsBackendPayload<'notifications.backend.listConsent'>;
-  readonly 'notifications.backend.registerEndpoint': (input: unknown) => BridgeNotificationsBackendPayload<'notifications.backend.registerEndpoint'>;
-  readonly 'notifications.backend.unregisterEndpoint': (input: unknown) => BridgeNotificationsBackendPayload<'notifications.backend.unregisterEndpoint'>;
-  readonly 'notifications.backend.setReminder': (input: unknown) => BridgeNotificationsBackendPayload<'notifications.backend.setReminder'>;
-  readonly 'notifications.backend.cancelReminder': (input: unknown) => BridgeNotificationsBackendPayload<'notifications.backend.cancelReminder'>;
-  readonly 'notifications.backend.listNotices': (input: unknown) => BridgeNotificationsBackendPayload<'notifications.backend.listNotices'>;
-  readonly 'notifications.backend.recordNotice': (input: unknown) => BridgeNotificationsBackendPayload<'notifications.backend.recordNotice'>;
+  readonly 'notifications.backend.getSession': (
+    input: unknown,
+  ) => BridgeNotificationsBackendPayload<'notifications.backend.getSession'>;
+  readonly 'notifications.backend.recordConsent': (
+    input: unknown,
+  ) => BridgeNotificationsBackendPayload<'notifications.backend.recordConsent'>;
+  readonly 'notifications.backend.listConsent': (
+    input: unknown,
+  ) => BridgeNotificationsBackendPayload<'notifications.backend.listConsent'>;
+  readonly 'notifications.backend.registerEndpoint': (
+    input: unknown,
+  ) => BridgeNotificationsBackendPayload<'notifications.backend.registerEndpoint'>;
+  readonly 'notifications.backend.unregisterEndpoint': (
+    input: unknown,
+  ) => BridgeNotificationsBackendPayload<'notifications.backend.unregisterEndpoint'>;
+  readonly 'notifications.backend.setReminder': (
+    input: unknown,
+  ) => BridgeNotificationsBackendPayload<'notifications.backend.setReminder'>;
+  readonly 'notifications.backend.cancelReminder': (
+    input: unknown,
+  ) => BridgeNotificationsBackendPayload<'notifications.backend.cancelReminder'>;
+  readonly 'notifications.backend.listNotices': (
+    input: unknown,
+  ) => BridgeNotificationsBackendPayload<'notifications.backend.listNotices'>;
+  readonly 'notifications.backend.recordNotice': (
+    input: unknown,
+  ) => BridgeNotificationsBackendPayload<'notifications.backend.recordNotice'>;
 }
 
 interface NotificationsBackendResultAsserts {
-  readonly 'notifications.backend.getSession': (input: unknown) => BridgeNotificationsBackendResult<'notifications.backend.getSession'>;
-  readonly 'notifications.backend.recordConsent': (input: unknown) => BridgeNotificationsBackendResult<'notifications.backend.recordConsent'>;
-  readonly 'notifications.backend.listConsent': (input: unknown) => BridgeNotificationsBackendResult<'notifications.backend.listConsent'>;
-  readonly 'notifications.backend.registerEndpoint': (input: unknown) => BridgeNotificationsBackendResult<'notifications.backend.registerEndpoint'>;
-  readonly 'notifications.backend.unregisterEndpoint': (input: unknown) => BridgeNotificationsBackendResult<'notifications.backend.unregisterEndpoint'>;
-  readonly 'notifications.backend.setReminder': (input: unknown) => BridgeNotificationsBackendResult<'notifications.backend.setReminder'>;
-  readonly 'notifications.backend.cancelReminder': (input: unknown) => BridgeNotificationsBackendResult<'notifications.backend.cancelReminder'>;
-  readonly 'notifications.backend.listNotices': (input: unknown) => BridgeNotificationsBackendResult<'notifications.backend.listNotices'>;
-  readonly 'notifications.backend.recordNotice': (input: unknown) => BridgeNotificationsBackendResult<'notifications.backend.recordNotice'>;
+  readonly 'notifications.backend.getSession': (
+    input: unknown,
+  ) => BridgeNotificationsBackendResult<'notifications.backend.getSession'>;
+  readonly 'notifications.backend.recordConsent': (
+    input: unknown,
+  ) => BridgeNotificationsBackendResult<'notifications.backend.recordConsent'>;
+  readonly 'notifications.backend.listConsent': (
+    input: unknown,
+  ) => BridgeNotificationsBackendResult<'notifications.backend.listConsent'>;
+  readonly 'notifications.backend.registerEndpoint': (
+    input: unknown,
+  ) => BridgeNotificationsBackendResult<'notifications.backend.registerEndpoint'>;
+  readonly 'notifications.backend.unregisterEndpoint': (
+    input: unknown,
+  ) => BridgeNotificationsBackendResult<'notifications.backend.unregisterEndpoint'>;
+  readonly 'notifications.backend.setReminder': (
+    input: unknown,
+  ) => BridgeNotificationsBackendResult<'notifications.backend.setReminder'>;
+  readonly 'notifications.backend.cancelReminder': (
+    input: unknown,
+  ) => BridgeNotificationsBackendResult<'notifications.backend.cancelReminder'>;
+  readonly 'notifications.backend.listNotices': (
+    input: unknown,
+  ) => BridgeNotificationsBackendResult<'notifications.backend.listNotices'>;
+  readonly 'notifications.backend.recordNotice': (
+    input: unknown,
+  ) => BridgeNotificationsBackendResult<'notifications.backend.recordNotice'>;
 }
 
 const notificationsBackendPayloadAsserts: NotificationsBackendPayloadAsserts = {
@@ -497,14 +572,27 @@ export interface NotificationsBackendBridgeServer<
   /** The request's authenticated session; `undefined` while it has no authenticated player. */
   session(): TSession | undefined;
   /** Appends a record; answers it as stored, dated by the backend's clock. */
-  recordConsent(session: TSession, record: NotificationConsentRecord): Promise<NotificationConsentRecord>;
+  recordConsent(
+    session: TSession,
+    record: NotificationConsentRecord,
+  ): Promise<NotificationConsentRecord>;
   listConsent(session: TSession): Promise<readonly NotificationConsentRecord[]>;
-  registerEndpoint(session: TSession, registration: NotificationEndpointRegistration): Promise<void>;
+  registerEndpoint(
+    session: TSession,
+    registration: NotificationEndpointRegistration,
+  ): Promise<void>;
   unregisterEndpoint(session: TSession, input: { readonly provider: string }): Promise<void>;
-  setReminder(session: TSession, reminder: SetNotificationReminderInput): Promise<NotificationBackendReminderSetStatus>;
+  setReminder(
+    session: TSession,
+    reminder: SetNotificationReminderInput,
+  ): Promise<NotificationBackendReminderSetStatus>;
   cancelReminder(session: TSession, input: { readonly key: string }): Promise<boolean>;
   listNotices(session: TSession): Promise<readonly NotificationNotice[]>;
-  recordNotice(session: TSession, notice: NotificationNoticeIdentity, input: { readonly channel: 'in-game' }): Promise<void>;
+  recordNotice(
+    session: TSession,
+    notice: NotificationNoticeIdentity,
+    input: { readonly channel: 'in-game' },
+  ): Promise<void>;
 }
 
 /** The host side of the notifications backend bridge methods. */
@@ -596,7 +684,10 @@ export function createNotificationsBackendBridgeHandler<TSession extends Notific
     return session;
   };
 
-  const serve = async (method: BridgeNotificationsBackendMethod, payload: unknown): Promise<unknown> => {
+  const serve = async (
+    method: BridgeNotificationsBackendMethod,
+    payload: unknown,
+  ): Promise<unknown> => {
     switch (method) {
       case 'notifications.backend.getSession': {
         validBackendPayload(method, payload);
@@ -661,7 +752,11 @@ export function createNotificationsBackendBridgeHandler<TSession extends Notific
   };
 
   const report = (error: unknown, method: BridgeNotificationsBackendMethod): void => {
-    if (input.onError === undefined || isThrownInstance(error, InvalidPayloadError) || isThrownInstance(error, SessionRefusal)) {
+    if (
+      input.onError === undefined ||
+      isThrownInstance(error, InvalidPayloadError) ||
+      isThrownInstance(error, SessionRefusal)
+    ) {
       return;
     }
     try {

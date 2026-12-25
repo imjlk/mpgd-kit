@@ -80,7 +80,10 @@ export async function runZipWorkerSelfTest(): Promise<void> {
     if (received.length !== 2 || status.status !== 'completed') {
       throw new Error(`worker decode did not complete: ${JSON.stringify(status)}`);
     }
-    if (received[0]!.path !== 'grove/grove.png' || !received[0]!.bytes.every((byte, index) => byte === texture[index])) {
+    if (
+      received[0]!.path !== 'grove/grove.png' ||
+      !received[0]!.bytes.every((byte, index) => byte === texture[index])
+    ) {
       throw new Error('texture bytes differ');
     }
     if (

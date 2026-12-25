@@ -257,7 +257,10 @@ describe('notifications conformance vectors', () => {
   });
 
   it('runs the OS denial vectors only where the endpoint, not a record, holds the permission', () => {
-    for (const name of ['os-permission-denied-once', 'os-permission-denied-twice', 'os-permission-dismissed']) {
+    for (
+      const name of
+      ['os-permission-denied-once', 'os-permission-denied-twice', 'os-permission-dismissed']
+    ) {
       const vector = assertNotificationConformanceVector(readVector(`${name}.json`));
       // An app-scope platform-user provider would write delivery-permission records.
       expect(vector.expect.consent, name).toEqual([]);

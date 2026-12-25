@@ -316,7 +316,10 @@ try {
     userFraction: '0.05',
     releaseNotesFile: notesFile,
   });
-  await withPlay({ bundles: [], tracks: { production: [completed44] } }, {}, async (publisher, observed) => {
+  await withPlay({ bundles: [], tracks: { production: [completed44] } }, {}, async (
+    publisher,
+    observed,
+  ) => {
     await assert.rejects(
       submitVerifiedAndroidBundleWithPublisher({ ...baseInput, release: staged }, publisher, observed.rootUrl),
       /needs --confirm-production/u,
@@ -338,7 +341,10 @@ try {
   });
 
   // Staged production rollout with release notes; the completed release stays.
-  await withPlay({ bundles: [], tracks: { production: [completed44], internal: [completed44] } }, {}, async (publisher, observed) => {
+  await withPlay({ bundles: [], tracks: { production: [completed44], internal: [completed44] } }, {}, async (
+    publisher,
+    observed,
+  ) => {
     const result = await submitVerifiedAndroidBundleWithPublisher({
       ...baseInput, release: staged, confirmProduction: true,
     }, publisher, observed.rootUrl);
@@ -558,7 +564,10 @@ try {
   });
 
   // A draft-app fallback whose commit response is lost is recognised on resume.
-  await withPlay({ bundles: [], tracks: {} }, { draftApp: true, loseFirstCommit: true }, async (publisher, observed) => {
+  await withPlay({ bundles: [], tracks: {} }, { draftApp: true, loseFirstCommit: true }, async (
+    publisher,
+    observed,
+  ) => {
     await assert.rejects(
       submitVerifiedAndroidBundleWithPublisher(baseInput, publisher, observed.rootUrl),
       (error: unknown) => error instanceof PlaySubmissionUncertainError
@@ -580,7 +589,10 @@ try {
   });
 
   // Same for a staged request: the draft drops userFraction and keeps the notes.
-  await withPlay({ bundles: [], tracks: { alpha: [] } }, { draftApp: true }, async (publisher, observed) => {
+  await withPlay({ bundles: [], tracks: { alpha: [] } }, { draftApp: true }, async (
+    publisher,
+    observed,
+  ) => {
     const result = await submitVerifiedAndroidBundleWithPublisher({
       ...baseInput,
       release: await createPlayReleaseRequest({ track: 'alpha', releaseNotesFile: notesFile }),
@@ -614,7 +626,10 @@ try {
 
   // R8 mapping: uploaded for the version code before the track update.
   const withMapping = await createPlayReleaseRequest({ track: 'alpha', mappingFile });
-  await withPlay({ bundles: [], tracks: { alpha: [completed44] } }, {}, async (publisher, observed) => {
+  await withPlay({ bundles: [], tracks: { alpha: [completed44] } }, {}, async (
+    publisher,
+    observed,
+  ) => {
     await submitVerifiedAndroidBundleWithPublisher({
       ...baseInput, release: withMapping,
     }, publisher, observed.rootUrl);

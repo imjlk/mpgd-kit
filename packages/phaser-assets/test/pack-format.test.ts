@@ -240,7 +240,9 @@ describe('build config validation', () => {
       const pack = (config.packs as Record<string, unknown>[])[0]!;
       ((pack.assets as Record<string, unknown>[])[0]!.frameConfig as Record<string, unknown>).frameWidth = 0;
     }],
-    ['negative frame fields other than the endFrame sentinel', (config: Record<string, unknown>) => {
+    ['negative frame fields other than the endFrame sentinel', (
+      config: Record<string, unknown>,
+    ) => {
       const pack = (config.packs as Record<string, unknown>[])[0]!;
       ((pack.assets as Record<string, unknown>[])[0]!.frameConfig as Record<string, unknown>).startFrame = -1;
     }],

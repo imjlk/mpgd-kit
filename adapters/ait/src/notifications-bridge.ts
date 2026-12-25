@@ -134,7 +134,8 @@ export function createAitBridgeNotificationProvider(
   const judge = (answer: BridgeNotificationsV2Result<'notifications.v2.getCapabilities'>): void => {
     let message: string | undefined;
     if (answer.provider !== input.provider) {
-      message = `The bridge serves notifications provider ${answer.provider}, not ${input.provider}.`;
+      message =
+        `The bridge serves notifications provider ${answer.provider}, not ${input.provider}.`;
     } else if (!isCompatibleNotificationsProtocolVersion(
       answer.protocolVersion,
       notificationsProtocolVersion,
@@ -276,7 +277,8 @@ export function isCompatibleNotificationsProtocolVersion(host: string, game: str
   // Two releases have no pre-release tag, so this compares their majors;
   // with a pre-release on either side, the tags must match too (an exact
   // match has both).
-  return hostVersion.major === gameVersion.major && hostVersion.prerelease === gameVersion.prerelease;
+  return hostVersion.major === gameVersion.major &&
+    hostVersion.prerelease === gameVersion.prerelease;
 }
 
 /** A SemVer 2.0.0 pre-release identifier: a number without leading zeros, or alphanumerics. */

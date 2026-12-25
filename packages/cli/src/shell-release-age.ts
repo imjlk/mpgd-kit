@@ -118,7 +118,7 @@ export function kitReleaseAgeExclusions(entries: readonly string[]): readonly st
 
 /** The `pnpm-workspace.yaml` pnpm applies to an install in `directory`: the nearest at or above it. */
 export function findPnpmWorkspaceFile(directory: string): string | undefined {
-  for (let current = path.resolve(directory); ; current = path.dirname(current)) {
+  for (let current = path.resolve(directory);; current = path.dirname(current)) {
     const candidate = path.join(current, workspaceFileName);
     if (existsSync(candidate)) {
       return candidate;

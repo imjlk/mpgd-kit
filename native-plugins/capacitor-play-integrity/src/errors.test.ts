@@ -91,7 +91,10 @@ describe('play integrity error codes', () => {
         throw new Error('getter');
       },
     });
-    for (const value of [undefined, null, 'PLAY_INTEGRITY_TIMEOUT', 7, {}, { code: 7 }, { code: 'OTHER' }, throwing]) {
+    for (
+      const value of
+      [undefined, null, 'PLAY_INTEGRITY_TIMEOUT', 7, {}, { code: 7 }, { code: 'OTHER' }, throwing]
+    ) {
       expect(readPlayIntegrityError(value))
         .toEqual({ code: 'PLAY_INTEGRITY_UNKNOWN_ERROR', retryable: false });
     }

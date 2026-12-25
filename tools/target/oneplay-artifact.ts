@@ -28,7 +28,12 @@ export function assertOnePlayArtifact(root: string): void {
       ? undefined
       : /(?:^|;)\s*frame-ancestors\s+([^;]+)/iu.exec(policy)?.[1];
     const origins = directive?.trim().split(/\s+/u);
-    if (rule === '/*' && origins?.includes('https://*.onestore.co.kr') && origins.includes('https://*.onestore.net') && !origins.includes("'none'")) {
+    if (
+      rule === '/*' &&
+      origins?.includes('https://*.onestore.co.kr') &&
+      origins.includes('https://*.onestore.net') &&
+      !origins.includes("'none'")
+    ) {
       allowed = true;
     }
   }

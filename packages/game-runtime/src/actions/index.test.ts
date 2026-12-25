@@ -584,8 +584,13 @@ describe('coordinated store refusals', () => {
     status: 'failed',
     purchase: { status: 'failed', entitlementIds: [], diagnostic: { code: 'IN_PROGRESS', retryable: true, providerCode: 'PRESENTATION_BUSY' } },
   };
-  function withRefusals(answers: GameServicesPurchaseResult[], refuse: (key: string) => string | undefined) {
-    const listeners = new Set<(refusal: { idempotencyKey: string; reason: 'busy' | 'disposed' | 'history-full' }) => void>();
+  function withRefusals(
+    answers: GameServicesPurchaseResult[],
+    refuse: (key: string) => string | undefined,
+  ) {
+    const listeners = new Set<(
+      refusal: { idempotencyKey: string; reason: 'busy' | 'disposed' | 'history-full' },
+    ) => void>();
     const purchase = vi.fn(async (input: { readonly idempotencyKey: string }) => {
       const reason = refuse(input.idempotencyKey);
       if (reason !== undefined) {
@@ -646,7 +651,11 @@ describe('coordinated store refusals', () => {
   it.each([
     ['history-full', 'IN_PROGRESS', 'PRESENTATION_HISTORY_FULL'],
     ['disposed', 'NOT_PREPARED', 'PRESENTATION_DISPOSED'],
-  ] as const)('answers a %s refusal with the same code and keeps the key', async (reason, code, providerCode) => {
+  ] as const)('answers a %s refusal with the same code and keeps the key', async (
+    reason,
+    code,
+    providerCode,
+  ) => {
     const refusal: GameServicesPurchaseResult = {
       status: 'failed',
       purchase: { status: 'failed', entitlementIds: [], diagnostic: { code, retryable: true, providerCode } },

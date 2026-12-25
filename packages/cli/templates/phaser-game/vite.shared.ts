@@ -255,7 +255,11 @@ function readRuntimePlatformTarget(
     throw new Error(`Platform target ${configTarget} must define kind and adapter.`);
   }
 
-  if (target.crazyGamesLaunch !== undefined && (target.adapter !== 'crazygames' || !['basic', 'full'].includes(target.crazyGamesLaunch as string))) {
+  if (
+    target.crazyGamesLaunch !== undefined &&
+    (target.adapter !== 'crazygames' ||
+    !['basic', 'full'].includes(target.crazyGamesLaunch as string))
+  ) {
     throw new Error(`Invalid CrazyGames launch setting for ${configTarget}.`);
   }
   if (target.integrations !== undefined && !isRecord(target.integrations)) {

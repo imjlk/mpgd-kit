@@ -160,7 +160,11 @@ function normalizeInset(input: unknown): number | null {
     : null;
 }
 
-function normalizeCssPixelOption(input: number | undefined, fallback: number, name: string): number {
+function normalizeCssPixelOption(
+  input: number | undefined,
+  fallback: number,
+  name: string,
+): number {
   const value = input ?? fallback;
   if (!Number.isFinite(value) || value < 0 || value > maximumCssPixelOptionPx) {
     throw new TypeError(`${name} must be a non-negative finite CSS pixel value.`);

@@ -216,7 +216,9 @@ export interface PlayIntegrityClient {
  * The Play Integrity decode transport. The caller owns the service-account
  * credential and must never expose this client to the game.
  */
-export function createPlayIntegrityClient(options: PlayIntegrityClientOptions): PlayIntegrityClient {
+export function createPlayIntegrityClient(
+  options: PlayIntegrityClientOptions,
+): PlayIntegrityClient {
   const requestFetch = options.fetch ?? fetch;
 
   function forgetAccessToken(accessToken: string): void {
@@ -823,7 +825,9 @@ const findingOrder = new Map(playIntegrityFindings.map((finding, index) => [find
  * }
  * ```
  */
-export function createPlayIntegrityVerifier(input: CreatePlayIntegrityVerifierInput): PlayIntegrityVerifier {
+export function createPlayIntegrityVerifier(
+  input: CreatePlayIntegrityVerifierInput,
+): PlayIntegrityVerifier {
   if (!isPackageName(input.packageName)) {
     throw new TypeError('Play Integrity package name is invalid.');
   }
@@ -1357,11 +1361,22 @@ function readEvidenceEnvelope(value: unknown): PlatformEvidenceEnvelope | undefi
 /** The longest delay a timer takes; a longer one fires at once. */
 const maxTimerDelayMs = 2_147_483_647;
 
-function readDuration(value: number | undefined, fallback: number, label: string, allowZero = false): number {
+function readDuration(
+  value: number | undefined,
+  fallback: number,
+  label: string,
+  allowZero = false,
+): number {
   if (value === undefined) {
     return fallback;
   }
-  if (!Number.isFinite(value) || value < 0 || (value === 0 && !allowZero) || value > maxTimerDelayMs) {
+  if (
+    !Number.isFinite(value) ||
+    value < 0 ||
+    (value === 0 &&
+    !allowZero) ||
+    value > maxTimerDelayMs
+  ) {
     throw new RangeError(
       `Play Integrity ${label} must be a ${allowZero ? 'non-negative' : 'positive'} number of `
         + `milliseconds, at most ${maxTimerDelayMs}.`,
@@ -1379,7 +1394,10 @@ function readDuration(value: number | undefined, fallback: number, label: string
  * `work` bounded by `timeoutMs`. The work goes on after the bound; it gets
  * `timedOut` to ask whether its result can still be used.
  */
-function withinTime<T>(work: (timedOut: () => boolean) => T | Promise<T>, timeoutMs: number): Promise<T> {
+function withinTime<T>(
+  work: (timedOut: () => boolean) => T | Promise<T>,
+  timeoutMs: number,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     let expired = false;
     const timer = setTimeout(() => {
