@@ -12,14 +12,14 @@
     "check": "ttsc --noEmit"
   },
   "dependencies": {
-    "@capacitor/android": "9.1.1",
-    "@capacitor/app": "9.0.2",
-    "@capacitor/core": "9.1.1",
-    "@capacitor/ios": "9.1.1",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
     "@mpgd/capacitor-game-services": "workspace:*"
   },
   "devDependencies": {
-    "@capacitor/cli": "9.1.1",
+    "@capacitor/cli": "9.2.1",
     "ttsc": "0.39.3",
     "typescript": "7.0.2"
   }

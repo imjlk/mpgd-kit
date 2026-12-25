@@ -180,7 +180,7 @@ assert.equal(manifest.dependencies['@capacitor/push-notifications'], undefined);
 assert.equal(notificationsGameDependenciesFor('8'), notificationsGameDependencies);
 assert.deepEqual(notificationsGameDependenciesFor('9'), {
   ...notificationsGameDependencies,
-  '@capacitor/local-notifications': '9.0.0',
+  '@capacitor/local-notifications': '9.0.1',
 });
 assert.deepEqual(Object.keys(manifest.dependencies), Object.keys(manifest.dependencies).sort());
 const devvitManifest = JSON.parse(byPath(phaser, 'apps/target-devvit/package.json')) as {

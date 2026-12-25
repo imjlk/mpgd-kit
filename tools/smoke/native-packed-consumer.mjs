@@ -149,8 +149,8 @@ function writeConsumer(packed) {
     // this consumer keeps the published packages tested against a Capacitor 8 game.
     dependencies: {
       ...dependencies,
-      '@capacitor/core': '8.6.3',
-      '@capacitor/app': '8.1.2',
+      '@capacitor/core': '8.7.2',
+      '@capacitor/app': '8.1.3',
     },
     devDependencies: {
       ttsc: rootToolchainPins.ttsc,
