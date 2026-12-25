@@ -14,11 +14,11 @@
     "check": "ttsc --noEmit"
   },
   "dependencies": {
-    "@apps-in-toss/web-framework": "3.12.1",
+    "@apps-in-toss/web-framework": "3.13.0",
     "@mpgd/adapter-ait": "workspace:*"
   },
   "devDependencies": {
-    "@apps-in-toss/cli": "3.12.1",
+    "@apps-in-toss/cli": "3.13.0",
     "@ttsc/unplugin": "0.39.3",
     "@types/node": "^24.19.5",
     "ttsc": "0.39.3",

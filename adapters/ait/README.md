@@ -200,17 +200,23 @@ A game-owned host wrapper may attach `authorityConfirmation` to a granted promot
 
 ## WebView SDK upgrades
 
-The tested starter baseline is WebView SDK/CLI **3.12.1**. The adapter's compatible
+The tested starter baseline is WebView SDK/CLI **3.13.0**. The adapter's compatible
 peer range remains `>=3.0.0 <4`; optional APIs still use native support checks.
 SDK 3.11.0 adds the foldable `Device.getFoldableDisplayInfo` and
 `Device.subscribeHingeState` APIs and moves its internal `@webview-bridge/web`
-to 1.9.0; SDK 3.12.0 adds `Transfer` and `Environment.openAppUpdateDialog`. The
-adapter uses none of these APIs, and existing configs keep working
+to 1.9.0; SDK 3.12.0 adds `Transfer` and `Environment.openAppUpdateDialog`; SDK
+3.13.0 adds gyroscope and gravity events, a code scanner and screen brightness,
+which need Toss app 5.287.0 or later. The adapter uses none of these APIs, and
+existing configs keep working
 ([official release notes](https://developers-apps-in-toss.toss.im/release-note/release-note)).
-CLI 3.12.1 reads the deploy key from the `AIT_API_KEY` environment variable, so
-the generated wrapper's `ait:deploy` script runs plain `ait deploy` instead of
-passing the key as `--api-key`, where any local process could read it from the
-process list. A token stored with `ait token add` still takes precedence.
+SDK 3.13.0 also groups the ad functions under `Ads` and marks the forms the
+adapter calls (`loadFullScreenAd`, `showFullScreenAd`, `TossAds` and
+`isMinVersionSupported`) as deprecated. They behave as before, and the adapter
+stays on them because `Ads` does not exist in the older SDKs its peer range admits.
+Since 3.12.1 the CLI reads the deploy key from the `AIT_API_KEY` environment
+variable, so the generated wrapper's `ait:deploy` script runs plain `ait deploy`
+instead of passing the key as `--api-key`, where any local process could read it
+from the process list. A token stored with `ait token add` still takes precedence.
 
 For an existing game, check both packages' npm `latest` tags and release notes,
 then pin the same reviewed version in the game SDK, AIT wrapper SDK and wrapper
