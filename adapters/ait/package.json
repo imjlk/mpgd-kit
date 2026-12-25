@@ -97,7 +97,7 @@
     }
   },
   "devDependencies": {
-    "@apps-in-toss/web-framework": "3.12.1",
+    "@apps-in-toss/web-framework": "3.13.0",
     "@mpgd/game-runtime": "workspace:*",
     "@types/node": "^24.19.5",
     "ttsc": "0.39.3",

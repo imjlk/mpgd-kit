@@ -143,7 +143,7 @@ importers:
     dependencies:
       '@ait-kit/sdk':
         specifier: 0.8.0
-        version: 0.8.0(@apps-in-toss/web-framework@3.12.1(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2))
+        version: 0.8.0(@apps-in-toss/web-framework@3.13.0(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2))
       '@mpgd/bridge':
         specifier: workspace:*
         version: link:../../packages/bridge
@@ -155,8 +155,8 @@ importers:
         version: link:../../packages/platform
     devDependencies:
       '@apps-in-toss/web-framework':
-        specifier: 3.12.1
-        version: 3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
+        specifier: 3.13.0
+        version: 3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
       '@mpgd/game-runtime':
         specifier: workspace:*
         version: link:../../packages/game-runtime
@@ -433,15 +433,15 @@ importers:
   apps/target-ait:
     dependencies:
       '@apps-in-toss/web-framework':
-        specifier: 3.12.1
-        version: 3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
+        specifier: 3.13.0
+        version: 3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
       '@mpgd/adapter-ait':
         specifier: workspace:*
         version: link:../../adapters/ait
     devDependencies:
       '@apps-in-toss/cli':
-        specifier: 3.12.1
-        version: 3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)
+        specifier: 3.13.0
+        version: 3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)
       '@ttsc/unplugin':
         specifier: 0.39.3
         version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
@@ -555,10 +555,10 @@ importers:
     dependencies:
       '@ait-co/polyfill':
         specifier: ^0.1.19
-        version: 0.1.19(@apps-in-toss/web-framework@3.12.1(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2))
+        version: 0.1.19(@apps-in-toss/web-framework@3.13.0(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2))
       '@apps-in-toss/web-framework':
-        specifier: 3.12.1
-        version: 3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
+        specifier: 3.13.0
+        version: 3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
       '@capacitor/app':
         specifier: 9.0.3
         version: 9.0.3(@capacitor/core@9.2.1)
@@ -651,15 +651,15 @@ importers:
   examples/lite-starter/apps/target-ait:
     dependencies:
       '@apps-in-toss/web-framework':
-        specifier: 3.12.1
-        version: 3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
+        specifier: 3.13.0
+        version: 3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
       '@mpgd/adapter-ait':
         specifier: workspace:*
         version: link:../../../../adapters/ait
     devDependencies:
       '@apps-in-toss/cli':
-        specifier: 3.12.1
-        version: 3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)
+        specifier: 3.13.0
+        version: 3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)
       '@ttsc/unplugin':
         specifier: 0.39.3
         version: 0.39.3(ttsc@0.39.3(typescript@7.0.2))
@@ -1495,12 +1495,12 @@ packages:
     resolution: {integrity: sha512-1no0CXOhPEeSCrGduT37KMmCqA6irhowXa0S7AaPHb4RQSHGioR3wvvD7HHBCaUriMYs0EvtqRJfOgYd0ycKlQ==}
     engines: {node: '>=24'}
 
-  '@apps-in-toss/cli@3.12.1':
-    resolution: {integrity: sha512-W7cjxiDfHr/iAucgwNySCneDNLk7ApgAsmE/hl/8lcf6nYvDTEnrWImScft/DHNNavoo3yJUoO4vMefqHNY6Gg==}
+  '@apps-in-toss/cli@3.13.0':
+    resolution: {integrity: sha512-6r934ZaZ0Q30gDuRpkdVyDeyViL9MiTop7C2v7OYwIN27S+nY5fq/ENAwIQF+lqba9z0YkWW8LUioKyyvhlZxQ==}
     hasBin: true
 
-  '@apps-in-toss/web-framework@3.12.1':
-    resolution: {integrity: sha512-ggrQg0AUvCajnw2qQ994xv4DMBQRjdqqF/pmKtfIduDbJ4OQtnHu4vP7x/k9UyZLqhjaxbb9QoIQNnUlZbHmHw==}
+  '@apps-in-toss/web-framework@3.13.0':
+    resolution: {integrity: sha512-uTSySQGMJ7jSpX3vN9IYIWEVI2nzBOUTL7uyxxHZhRCqAnjuUr22IroxJCmOxbW2DDhGg9IGvEigmEasp3IgQA==}
     hasBin: true
 
   '@asamuzakjp/css-color@3.2.0':
@@ -8513,15 +8513,15 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@ait-co/polyfill@0.1.19(@apps-in-toss/web-framework@3.12.1(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2))':
+  '@ait-co/polyfill@0.1.19(@apps-in-toss/web-framework@3.13.0(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2))':
     optionalDependencies:
-      '@apps-in-toss/web-framework': 3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
+      '@apps-in-toss/web-framework': 3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
 
   '@ait-kit/api-core@0.8.0': {}
 
-  '@ait-kit/sdk@0.8.0(@apps-in-toss/web-framework@3.12.1(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2))':
+  '@ait-kit/sdk@0.8.0(@apps-in-toss/web-framework@3.13.0(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2))':
     optionalDependencies:
-      '@apps-in-toss/web-framework': 3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
+      '@apps-in-toss/web-framework': 3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)
 
   '@apple/app-store-server-library@3.1.0':
     dependencies:
@@ -8546,7 +8546,7 @@ snapshots:
       '@apps-in-toss/ait-format-proto': 1.0.0
       fflate: 0.8.4
 
-  '@apps-in-toss/cli@3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)':
+  '@apps-in-toss/cli@3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)':
     dependencies:
       '@apps-in-toss/ait-format': 1.0.0
       '@clack/prompts': 1.7.0
@@ -8561,9 +8561,9 @@ snapshots:
       - supports-color
       - typanion
 
-  '@apps-in-toss/web-framework@3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)':
+  '@apps-in-toss/web-framework@3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)(typescript@7.0.2)':
     dependencies:
-      '@apps-in-toss/cli': 3.12.1(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)
+      '@apps-in-toss/cli': 3.13.0(@babel/preset-env@7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typanion@3.14.0)
       '@webview-bridge/web': 1.9.0
       semver: 7.8.6
       valibot: 1.4.2(typescript@7.0.2)
