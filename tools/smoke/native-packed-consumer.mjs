@@ -155,7 +155,7 @@ function writeConsumer(packed) {
     devDependencies: {
       ttsc: rootToolchainPins.ttsc,
       typescript: '7.0.2',
-      vite: '8.4.4',
+      vite: '8.4.5',
     },
   }, null, 2)}\n`);
   writeFileSync(join(consumerRoot, 'pnpm-workspace.yaml'), [

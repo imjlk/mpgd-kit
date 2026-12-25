@@ -12,7 +12,7 @@ The selected game workspace must declare `@mpgd/cli` in its committed pnpm lockf
 
 The Linux jobs (PR validation and Android deployment) run on `ubuntu-24.04` and the iOS job on `xcode-27` (GitHub's Xcode 27 image, which Capacitor 9 needs), pinned rather than `ubuntu-latest`, so an `ubuntu-latest` roll-over does not move releases to a new Ubuntu release, with different preinstalled toolchains, without a workflow change. GitHub still updates tools within a pinned image. To move to a newer image, edit the generated `runs-on:` lines in a reviewed change; if the game adds its own cache of anything built with an image toolchain (for example ttsc's compiled plugins, which ttsc keys on the Go version), include the image in that cache key.
 
-The jobs set up Node 24 and pnpm with `pnpm/action-setup`. When the repository root `package.json` pins pnpm through `packageManager`, the generated steps leave out a `version` input so the action installs that pinned release (the action fails when the two name different releases); otherwise they install pnpm 11.29.0. To move a repository without a `packageManager` pin to a newer pnpm, edit the generated `version:` lines in a reviewed change.
+The jobs set up Node 24 and pnpm with `pnpm/action-setup`. When the repository root `package.json` pins pnpm through `packageManager`, the generated steps leave out a `version` input so the action installs that pinned release (the action fails when the two name different releases); otherwise they install pnpm 11.29.1. To move a repository without a `packageManager` pin to a newer pnpm, edit the generated `version:` lines in a reviewed change.
 
 ## Protection and credentials
 
