@@ -186,7 +186,7 @@ interface WorkflowRenderInput {
 }
 
 /** The pnpm release generated workflows install when the repository pins none. */
-export const generatedWorkflowPnpmVersion = '11.29.0';
+export const generatedWorkflowPnpmVersion = '11.29.1';
 
 /**
  * Whether the repository root `package.json` pins pnpm through `packageManager`.

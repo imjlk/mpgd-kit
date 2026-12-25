@@ -71,7 +71,7 @@ try {
     name: 'mpgd-external-native-consumer',
     private: true,
     version: '1.2.3',
-    packageManager: 'pnpm@11.29.0',
+    packageManager: 'pnpm@11.29.1',
     type: 'module',
     // Deliberately Capacitor 8 while the reference shell and template are on 9:
     // this consumer keeps the published packages tested against a Capacitor 8 game.
@@ -83,7 +83,7 @@ try {
     devDependencies: {
       '@capacitor/cli': '8.7.2',
       '@mpgd/cli': `file:${tarball}`,
-      vite: '8.4.4',
+      vite: '8.4.5',
     },
   }, null, 2)}\n`);
   writeFileSync(join(gameRoot, 'pnpm-workspace.yaml'), [
@@ -268,7 +268,7 @@ try {
   const nestedGame = join(nestedRoot, 'games', 'alpha');
   mkdirSync(nestedGame, { recursive: true });
   writeFileSync(join(nestedRoot, 'package.json'), JSON.stringify({
-    name: 'game-monorepo', private: true, packageManager: 'pnpm@11.29.0',
+    name: 'game-monorepo', private: true, packageManager: 'pnpm@11.29.1',
   }));
   writeFileSync(join(nestedRoot, 'pnpm-workspace.yaml'), [
     'packages:',
