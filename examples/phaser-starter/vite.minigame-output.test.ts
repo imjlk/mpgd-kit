@@ -351,16 +351,18 @@ try {
     + 'this.data.text = source;\n'
     + 'document.head.appendChild(this.data);';
   const scriptInjections = Array.from({ length: 4 }, () => scriptInjection).join('\n');
+  const meshClone =
+    'var mesh = new this.constructor(world, this.geometry, this._x, this._y, this._z);';
   assert.equal(
     rewritePhaserMiniGameDynamicCode(
-      `before ${phaserFallback}\n${sceneEvaluation}\n${scriptInjections} after`,
+      `before ${phaserFallback}\n${sceneEvaluation}\n${scriptInjections}\n${meshClone} after`,
     ),
     "before return globalThis;\nthrow new Error('Phaser SceneFile loader is disabled in mini-game artifacts.');\n"
       + Array.from(
         { length: 4 },
         () => "throw new Error('Phaser executable script loaders are disabled in mini-game artifacts.');",
       ).join('\n')
-      + ' after',
+      + "\nvar mesh; throw new Error('Phaser Mesh3D.clone is disabled in mini-game artifacts.'); after",
   );
   assert.throws(() => rewritePhaserMiniGameDynamicCode(`${sceneEvaluation}\n${scriptInjections}`), {
     message: `Expected exactly one Phaser ${pinnedPhaserVersion} dynamic global fallback, found 0.`,
@@ -384,6 +386,15 @@ try {
   assert.throws(() => rewritePhaserMiniGameDynamicCode(`${phaserFallback}\n${sceneEvaluation}`), {
     message: `Expected exactly four Phaser ${pinnedPhaserVersion} script injection paths, found 0.`,
   });
+  assert.throws(
+    () =>
+      rewritePhaserMiniGameDynamicCode(
+        `${phaserFallback}\n${sceneEvaluation}\n${scriptInjections}`,
+      ),
+    {
+      message: `Expected exactly one Phaser ${pinnedPhaserVersion} dynamic Mesh3D clone, found 0.`,
+    },
+  );
 
   // The fixtures above cover the error contract; the installed pinned bundle proves the counts.
   const starterManifest = JSON.parse(
@@ -402,6 +413,7 @@ try {
     "new Function('return this')",
     'eval2(code)',
     ".data = document.createElement('script')",
+    'new this.constructor(',
   ]) {
     assert.equal(rewrittenPhaser.includes(dynamicCode), false, dynamicCode);
   }

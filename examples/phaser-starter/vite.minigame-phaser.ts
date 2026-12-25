@@ -5,7 +5,7 @@ import type { Plugin } from 'vite';
  * It must equal this starter's exact `phaser` pin; the mini-game output test enforces that and
  * rewrites the installed bundle.
  */
-export const pinnedPhaserVersion = '4.2.1';
+export const pinnedPhaserVersion = '4.3.0';
 
 const phaserEsmModuleSuffix = '/phaser/dist/phaser.esm.js';
 const dynamicGlobalFallback = "return this || new Function('return this')();";
@@ -16,6 +16,11 @@ const disabledSceneEvaluation =
 const dynamicScriptInjection = /(file|this)\.data = document\.createElement\('script'\);[\s\S]*?document\.head\.appendChild\(\1\.data\);/gu;
 const disabledScriptInjection =
   "throw new Error('Phaser executable script loaders are disabled in mini-game artifacts.');";
+// World3D draws only under WebGL and mini-games run on Canvas, so nothing usable is lost.
+const dynamicMeshClone =
+  'var mesh = new this.constructor(world, this.geometry, this._x, this._y, this._z);';
+const disabledMeshClone =
+  "var mesh; throw new Error('Phaser Mesh3D.clone is disabled in mini-game artifacts.');";
 
 /** Removes known dynamic-code paths from the pinned Phaser ESM bundle (`pinnedPhaserVersion`). */
 export function createPhaserMiniGameDynamicCodePlugin(): Plugin {
@@ -59,9 +64,17 @@ export function rewritePhaserMiniGameDynamicCode(source: string): string {
       `Expected exactly four Phaser ${pinnedPhaserVersion} script injection paths, found ${String(scriptInjectionCount)}.`,
     );
   }
+  const meshCloneCount = source.split(dynamicMeshClone).length - 1;
+
+  if (meshCloneCount !== 1) {
+    throw new Error(
+      `Expected exactly one Phaser ${pinnedPhaserVersion} dynamic Mesh3D clone, found ${String(meshCloneCount)}.`,
+    );
+  }
 
   return source
     .replace(dynamicGlobalFallback, staticGlobalFallback)
     .replace(dynamicSceneEvaluation, disabledSceneEvaluation)
-    .replace(dynamicScriptInjection, disabledScriptInjection);
+    .replace(dynamicScriptInjection, disabledScriptInjection)
+    .replace(dynamicMeshClone, disabledMeshClone);
 }
