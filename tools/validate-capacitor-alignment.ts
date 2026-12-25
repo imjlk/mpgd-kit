@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { manifest } from './validation/json.js';
 
-const shellVersion = '9.1.1';
+const shellVersion = '9.2.1';
 const pluginMinimum = '8.5.1';
 // Published plugins and the adapter accept Capacitor 8 from pluginMinimum and
 // Capacitor 9; the reference shell, the game template and the kit's dev

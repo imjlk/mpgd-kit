@@ -2,15 +2,41 @@
 
 `@mpgd/adapter-capacitor`, the kit's native plugins and
 `mpgd target init capacitor` accept both Capacitor 8 and Capacitor 9. New games
-start on Capacitor 9.1.1, the version the game template and the reference
+start on Capacitor 9.2.1, the version the game template and the reference
 shell pin; `mpgd target init capacitor` installs the shell at the game's
 `@capacitor/core` version. This guide moves an existing Capacitor 8 game's
 shell (`apps/mobile-capacitor`) to Capacitor 9.
 
 A game that uses the AdMob rewarded provider moves `@capacitor-community/admob`
-to 9.0.0 together with Capacitor; see [AdMob](#admob). Each AdMob major
+to 9.1.2 together with Capacitor; see [AdMob](#admob). Each AdMob major
 installs only with the Capacitor major of the same number, and the initializer
 refuses a mismatch.
+
+## Security floor for both majors
+
+Capacitor 9.2.0 and 8.7.0 fix a critical flaw in the native bridge
+([GHSA-7h4g-wwcm-g79w](https://github.com/ionic-team/capacitor/security/advisories/GHSA-7h4g-wwcm-g79w)).
+Before them, any frame embedded in an iOS app, a cross-origin or sandboxed
+iframe included, could call the app's native plugins and run script at the
+app's origin. On both platforms an embedded frame could also write the app's
+cookies and be granted the camera and microphone.
+
+| Capacitor line | Vulnerable | Move to |
+| --- | --- | --- |
+| 9.x | below 9.2.0 | 9.2.0 or later |
+| 8.4 to 8.6 | all releases | 8.7.0 or later |
+| 8.0 to 8.3 | below 8.3.9 | 8.3.9 or later |
+
+The kit's peer ranges still accept the vulnerable releases, so installing a
+kit update does not move a game off them. Raise `@capacitor/core` in the game
+and `@capacitor/core`, `@capacitor/android`, `@capacitor/ios` and
+`@capacitor/cli` in its shell, install both, run `cap sync`, and ship a new
+store build: the fix is native code, so a web update does not deliver it.
+
+The shell `mpgd target init capacitor` generates sets no `server.url` and no
+`allowNavigation`, so the fix changes nothing for a game that embeds no
+frames. A game that added `allowNavigation` itself has to test those pages: on
+iOS, `http` pages lose the native bridge, and on Android, `https` pages get it.
 
 ## What Capacitor 9 changes
 
@@ -47,12 +73,12 @@ Pin exact versions, the same in the game's `package.json` and in
 
 | Package | Capacitor 9 version |
 | --- | --- |
-| `@capacitor/core`, `@capacitor/android`, `@capacitor/ios`, `@capacitor/cli` | 9.1.1 |
-| `@capacitor/app` | 9.0.2 |
-| `@capacitor/local-notifications` (notifications provider) | 9.0.0 |
+| `@capacitor/core`, `@capacitor/android`, `@capacitor/ios`, `@capacitor/cli` | 9.2.1 |
+| `@capacitor/app` | 9.0.3 |
+| `@capacitor/local-notifications` (notifications provider) | 9.0.1 |
 | `@capacitor-firebase/messaging`, `@capacitor-firebase/crashlytics` | stay on 8.7.0 |
 | `@capawesome/capacitor-app-review` | stays on 8.1.0 |
-| `@capacitor-community/admob` (AdMob rewarded provider) | 9.0.0 |
+| `@capacitor-community/admob` (AdMob rewarded provider) | 9.1.2 |
 
 The Firebase and app-review 8.x plugins install and build in a Capacitor 9
 app. `cap sync` warns that they are "built for Capacitor 8"; the warning is
@@ -63,14 +89,18 @@ Use a kit release that includes Capacitor 9 support for `@mpgd/cli` and the
 
 ## AdMob
 
-AdMob 9.0.0 keeps the JavaScript API that the rewarded provider uses, so the
+AdMob 9 keeps the JavaScript API that the rewarded provider uses, so the
 game's code does not change. The native side does:
 
-- **Android** moves to the Google Mobile Ads Next-Gen SDK (1.2.1).
+- **Android** moves to the Google Mobile Ads Next-Gen SDK (1.7.0 with AdMob
+  9.1.2).
   - Remove any direct `com.google.android.gms:play-services-ads` dependency
     and the `playServicesAdsVersion` variable from `variables.gradle`.
   - To keep release builds reproducible, set `mobileAdsNextGenVersion` and
     `nativeUIEngineVersion` in `variables.gradle` to the versions you tested.
+    AdMob 9.1.0 and later need `mobileAdsNextGenVersion` 1.7.0 or later: with
+    an older pin the Android build fails. AdMob 9.1.2 needs
+    `nativeUIEngineVersion` 1.2.3 or a later 1.x.
   - Mediation adapters must support the Next-Gen SDK.
   - The SDK has no app-wide mute or volume; the plugin's mute and volume calls
     resolve without effect.
@@ -110,6 +140,9 @@ constructor of a class kept that way. The shell's
   `Could not create Input Merger androidx.work.OverwritingInputMerger`.
 - Debug builds are not minified, so only a release build on a device or an
   emulator shows either failure.
+- AdMob 9.0.2 and later bring a Next-Gen SDK whose own rules keep the Room
+  constructor. They have no rule for `InputMerger`, so the shell still needs
+  the second one.
 
 `mpgd target init capacitor` writes both rules into an Android project it
 generates, with or without AdMob; they match nothing in an app without

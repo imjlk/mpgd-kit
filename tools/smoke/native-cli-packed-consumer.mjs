@@ -76,12 +76,12 @@ try {
     // Deliberately Capacitor 8 while the reference shell and template are on 9:
     // this consumer keeps the published packages tested against a Capacitor 8 game.
     dependencies: {
-      '@capacitor/app': '8.1.2',
-      '@capacitor/core': '8.6.3',
+      '@capacitor/app': '8.1.3',
+      '@capacitor/core': '8.7.2',
       '@mpgd/adapter-capacitor': adapterVersion,
     },
     devDependencies: {
-      '@capacitor/cli': '8.6.3',
+      '@capacitor/cli': '8.7.2',
       '@mpgd/cli': `file:${tarball}`,
       vite: '8.4.4',
     },

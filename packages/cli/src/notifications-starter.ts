@@ -24,7 +24,7 @@ export const notificationsMessagingPlugin = '@capacitor-firebase/messaging';
  */
 export const notificationsGameDependencies: Readonly<Record<string, string>> = Object.freeze({
   [notificationsMessagingPlugin]: '8.7.0',
-  '@capacitor/local-notifications': '8.3.1',
+  '@capacitor/local-notifications': '8.3.2',
   firebase: '12.19.0',
 });
 
@@ -37,7 +37,7 @@ export function notificationsGameDependenciesFor(
   capacitorMajor: string,
 ): Readonly<Record<string, string>> {
   return capacitorMajor === '9'
-    ? Object.freeze({ ...notificationsGameDependencies, '@capacitor/local-notifications': '9.0.0' })
+    ? Object.freeze({ ...notificationsGameDependencies, '@capacitor/local-notifications': '9.0.1' })
     : notificationsGameDependencies;
 }
 

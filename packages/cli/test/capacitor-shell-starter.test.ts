@@ -232,16 +232,16 @@ try {
   writeJson('package.json', gamePackage);
   assert.throws(() => planCapacitorShellStarter(options), /Capacitor 8.x or 9.x/u);
   // Core and app must share a major: a Capacitor 9 app plugin is 9-only.
-  gameDependencies['@capacitor/app'] = '9.0.2';
+  gameDependencies['@capacitor/app'] = '9.0.3';
   writeJson('package.json', gamePackage);
   assert.throws(() => planCapacitorShellStarter(options), /same major/u);
   // Each AdMob major installs only with the Capacitor major of the same number.
-  gameDependencies['@capacitor/core'] = '9.1.1';
+  gameDependencies['@capacitor/core'] = '9.2.1';
   gameDependencies['@capacitor-community/admob'] = '8.5.1';
   writeJson('package.json', gamePackage);
   assert.throws(
     () => planCapacitorShellStarter(options),
-    /The game declares @capacitor-community\/admob 8\.5\.1, but the game is on Capacitor 9: AdMob 8\.x installs only with Capacitor 8\. Pin @capacitor-community\/admob 9\.0\.0/u,
+    /The game declares @capacitor-community\/admob 8\.5\.1, but the game is on Capacitor 9: AdMob 8\.x installs only with Capacitor 8\. Pin @capacitor-community\/admob 9\.1\.2/u,
   );
   gameDependencies['@capacitor/core'] = '8.6.3';
   gameDependencies['@capacitor/app'] = '8.1.2';
@@ -253,8 +253,8 @@ try {
   );
   // A shell that still lists AdMob 8 is refused once the game moves to Capacitor 9.
   delete gameDependencies['@capacitor-community/admob'];
-  gameDependencies['@capacitor/core'] = '9.1.1';
-  gameDependencies['@capacitor/app'] = '9.0.2';
+  gameDependencies['@capacitor/core'] = '9.2.1';
+  gameDependencies['@capacitor/app'] = '9.0.3';
   writeJson('package.json', gamePackage);
   mkdirSync(path.join(root, 'apps/mobile-capacitor'), { recursive: true });
   writeJson('apps/mobile-capacitor/package.json', {
@@ -266,9 +266,9 @@ try {
   );
   // AdMob 9 on Capacitor 9 passes the gate (and stops at the next check here).
   writeJson('apps/mobile-capacitor/package.json', {
-    dependencies: { '@capacitor-community/admob': '9.0.0' },
+    dependencies: { '@capacitor-community/admob': '9.1.2' },
   });
-  gameDependencies['@capacitor-community/admob'] = '9.0.0';
+  gameDependencies['@capacitor-community/admob'] = '9.1.2';
   writeJson('package.json', gamePackage);
   assert.doesNotThrow(() => {
     try {

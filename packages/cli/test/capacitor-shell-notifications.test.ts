@@ -214,7 +214,7 @@ try {
       readonly dependencies: Record<string, string>;
     };
     assert.equal(shell.dependencies['@capacitor-firebase/messaging'], '8.7.0');
-    assert.equal(shell.dependencies['@capacitor/local-notifications'], '8.3.1');
+    assert.equal(shell.dependencies['@capacitor/local-notifications'], '8.3.2');
     assert.equal(shell.dependencies.firebase, undefined, 'the web SDK stays in the game');
     const targets = readJson(root, 'mpgd.targets.json') as {
       readonly targets: Record<string, { readonly integrations?: Record<string, string> }>;
@@ -227,7 +227,7 @@ try {
       notifications: {
         packages: {
           '@capacitor-firebase/messaging': '8.7.0',
-          '@capacitor/local-notifications': '8.3.1',
+          '@capacitor/local-notifications': '8.3.2',
         },
         platforms: ['android', 'ios'],
       },
@@ -270,7 +270,7 @@ try {
     );
     assert.throws(
       () => planCapacitorShellStarter(input(root, ['notifications'])),
-      /Existing shell @capacitor\/local-notifications is 8\.3\.1 but the game uses 8\.4\.0/u,
+      /Existing shell @capacitor\/local-notifications is 8\.3\.2 but the game uses 8\.4\.0/u,
     );
   }
 
@@ -790,7 +790,7 @@ try {
     );
     assert.throws(
       () => planCapacitorShellStarter(input(root, ['notifications'])),
-      /needs @capacitor\/local-notifications \^9\.0\.0, but this CLI would add 8\.3\.1/u,
+      /needs @capacitor\/local-notifications \^9\.0\.0, but this CLI would add 8\.3\.2/u,
     );
     writeFileSync(adapterFile, JSON.stringify(adapter));
     // An adapter whose notifications subpath predates the settings opener.
@@ -919,7 +919,7 @@ try {
         ...gamePackage,
         dependencies: {
           ...(gamePackage.dependencies as Record<string, string>),
-          '@capacitor/local-notifications': '8.3.1',
+          '@capacitor/local-notifications': '8.3.2',
         },
       }),
     );

@@ -100,13 +100,13 @@
     }
   },
   "devDependencies": {
-    "@capacitor-community/admob": "9.0.0",
+    "@capacitor-community/admob": "9.1.2",
     "@capacitor-firebase/analytics": "8.7.0",
     "@capacitor-firebase/crashlytics": "8.7.0",
     "@capacitor-firebase/messaging": "8.7.0",
-    "@capacitor/app": "9.0.2",
-    "@capacitor/core": "9.1.1",
-    "@capacitor/local-notifications": "9.0.0",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/local-notifications": "9.0.1",
     "@capawesome/capacitor-app-review": "8.1.0",
     "@mpgd/capacitor-play-integrity": "workspace:*",
     "@mpgd/game-runtime": "workspace:*",

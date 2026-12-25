@@ -4036,7 +4036,7 @@ function withPackageDependencies(
 /** The AdMob plugin release the kit tests with each Capacitor major. */
 const admobVersionForCapacitorMajor: Readonly<Record<string, string>> = Object.freeze({
   '8': '8.5.1',
-  '9': '9.0.0',
+  '9': '9.1.2',
 });
 
 /**

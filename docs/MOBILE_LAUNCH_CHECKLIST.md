@@ -153,6 +153,10 @@ production` prints what it lacks and fails on contradictions
       server verifying in observe-only mode with its log event recorded, a
       check on a Play-installed build, and the Data safety answer
       ([Play Integrity](./PLAY_INTEGRITY.md)).
+- [ ] Capacitor is 9.2.0 or later, 8.7.0 or later on 8.4 to 8.6, or 8.3.9 or
+      later on 8.0 to 8.3, in the game and in the shell. Older releases let an
+      embedded frame call the native bridge
+      ([details](./CAPACITOR_9_MIGRATION.md#security-floor-for-both-majors)).
 - [ ] R8 (Capacitor 9 shells, or a Capacitor 8 game that turns
       `minifyEnabled` on): test the release build on a device, since R8 can
       strip what a plugin reaches by reflection; `mpgd deploy run`
