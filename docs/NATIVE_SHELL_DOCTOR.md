@@ -58,7 +58,10 @@ It runs four checks and prints one section for each:
   read the project as the build does, symbolic links included; the rule that
   a linked directory is not read is the migration's. A finding on a platform
   with a linked directory is never marked `migrate`, since the copy leaves
-  that directory out.
+  that directory out. They cover the Capacitor release the shell ships, too:
+  one with a known security flaw is a warning that names the release to move
+  to (see [Security floor for both
+  majors](CAPACITOR_9_MIGRATION.md#security-floor-for-both-majors)).
 - **Shell install.** Whether the game's `minimumReleaseAgeExclude` list is
   written in a form the shell's own install can carry, and whether the
   workspace file could be read at all. It also checks whether the shell's own

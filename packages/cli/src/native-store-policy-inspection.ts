@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { inspectAnalyticsShell } from './analytics-starter.js';
+import { inspectCapacitorSecurity } from './capacitor-security.js';
 import { inspectCrashReportingShell, shellUsesCrashlytics } from './crash-reporting-starter.js';
 import { readIosReleaseInfoPlist } from './native-shell-identity.js';
 import { readIosPushWiringInput } from './native-shell-ios-push-files.js';
@@ -31,8 +32,9 @@ import {
 
 /**
  * Reads the store-facing settings of the game-owned shell (never the stage)
- * before packaging, and, when the shell installs the Firebase messaging
- * plugin, the iOS push wiring. Warnings are printed for every profile; errors fail a
+ * before packaging, whether its Capacitor release has a known security flaw,
+ * and, when the shell installs the Firebase messaging plugin, the iOS push
+ * wiring. Warnings are printed for every profile; errors fail a
  * production build, where the shell would ship a binary the store rejects or
  * that crashes at launch.
  */
@@ -55,14 +57,21 @@ export function inspectNativeStorePolicy(input: {
   const shellPackageJson = existsSync(shellPackage) ? readJson(shellPackage) : undefined;
   const usesAds = shellUsesAdMob(shellPackageJson);
   const usesPush = shellUsesFirebaseMessaging(shellPackageJson);
+  const security = {
+    platform: input.platform,
+    shellApp: input.shellApp,
+    shellPackage: shellPackageJson,
+  };
   if (input.platform === 'ios') {
     const project = join(input.shellApp, 'ios/App/App.xcodeproj/project.pbxproj');
     if (!existsSync(project)) {
-      return [];
+      // The build adds the project to its stage, with the same Capacitor release.
+      return inspectCapacitorSecurity(security);
     }
     const projectSource = readFileSync(project, 'utf8');
     const deviceFamily = readIosDeviceFamily(input.metadata);
     const issues = [
+      ...inspectCapacitorSecurity(security),
       ...inspectIosProjectDeviceFamily(projectSource, deviceFamily),
       ...inspectIosAppPrivacyManifest(projectSource),
     ];
@@ -104,7 +113,7 @@ export function inspectNativeStorePolicy(input: {
   }
   const manifest = join(input.shellApp, 'android/app/src/main/AndroidManifest.xml');
   if (!existsSync(manifest)) {
-    return [];
+    return inspectCapacitorSecurity(security);
   }
   const manifestSource = readFileSync(manifest, 'utf8');
   // Gradle merges the release source set's manifest over the main one; the
@@ -130,6 +139,7 @@ export function inspectNativeStorePolicy(input: {
     ? readAndroidAppKeepRules(input.shellApp, gradle.appGradle, gradle.rootGradle)
     : undefined;
   return [
+    ...inspectCapacitorSecurity(security),
     ...inspectAndroidManifestOrientation(manifestSource, orientation),
     ...inspectAndroidManifestAds(
       `${manifestSource}\n${releaseSource}`,
