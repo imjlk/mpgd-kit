@@ -257,6 +257,16 @@ export function planToolingMigration(
       'This game belongs to a parent pnpm workspace. Automatic migration cannot verify its shared toolchain and lockfile; migrate the tools manually after aligning the owning workspace.',
     );
   }
+  const declared = ['dependencies', 'devDependencies', 'optionalDependencies'].flatMap((section) =>
+    Object.keys(objectField(manifest, section)),
+  );
+  if (['@ttsc/lint', '@ttsc/paths', 'typia'].every((name) => declared.includes(name))) {
+    // Without a type check in the emitting compiler, @ttsc/paths rewrites an
+    // alias that nobody has resolved and typia reads its types as `any`.
+    notes.push(
+      'This game uses @ttsc/lint, @ttsc/paths and typia together. Add --noCheck false to every ttsc and ttsx command that writes or runs JavaScript: without it, validators for types imported through a path alias accept every value, and no error is reported.',
+    );
+  }
   if (updateLockfile) {
     notes.push(
       'Applying updates the game lockfile with pnpm install --lockfile-only --ignore-scripts.',

@@ -78,13 +78,13 @@ const tscLauncher = join(dirname(rootRequire.resolve('typescript/package.json'))
 // Packages build concurrently once the workspace packages they read are built.
 // MPGD_PACKAGE_BUILD_CONCURRENCY=1 restores one-at-a-time builds.
 const concurrency = packageBuildConcurrency(process.env.MPGD_PACKAGE_BUILD_CONCURRENCY);
-const nativeBuilderEntry = join(
-  'node_modules',
-  '.cache',
-  'mpgd-native-build',
+const nativeBuilderEmitDir = join('node_modules', '.cache', 'mpgd-native-build');
+const nativeBuilderEntry = join(nativeBuilderEmitDir, 'tools', 'target', 'build-target.js');
+const aliasValidatorCanary = join(
+  nativeBuilderEmitDir,
   'tools',
-  'target',
-  'build-target.js',
+  'fixtures',
+  'alias-validator-canary.js',
 );
 
 mkdirSync(fingerprintDir, { recursive: true });
@@ -200,7 +200,9 @@ async function buildPackage(
     ),
   );
 
-  await runNode('ttsc', ttscLauncher, ['-p', tempConfigPath]);
+  // This config lies below the repository root, so ttsc loads the root's
+  // plugins; the flag keeps the check typia needs, see docs/TTSC_TOOLCHAIN.md.
+  await runNode('ttsc', ttscLauncher, ['-p', tempConfigPath, '--noCheck', 'false']);
   // Published declarations come from the stock TypeScript printer: ttsc's own
   // declaration emit differs in places (for example `(typeof X)[number]`).
   await runNode('tsc', tscLauncher, ['-p', tempConfigPath, '--emitDeclarationOnly']);
@@ -266,8 +268,17 @@ function buildPackagedIosInspection(distDir: string): void {
   }
 }
 
-function compileNativeBuilder(): Promise<void> {
-  return runNode('ttsc', ttscLauncher, ['-p', 'tsconfig.native-build-package.json']);
+async function compileNativeBuilder(): Promise<void> {
+  // The builder imports workspace types through path aliases. Without a check
+  // in the emitting compiler, @ttsc/paths rewrites them unresolved and typia
+  // writes validators that accept everything; see docs/TTSC_TOOLCHAIN.md.
+  await runNode('ttsc', ttscLauncher, [
+    '-p',
+    'tsconfig.native-build-package.json',
+    '--noCheck',
+    'false',
+  ]);
+  await runNode('alias validator canary', aliasValidatorCanary, []);
 }
 
 function buildPackagedNativeTarget(workspacePackage: WorkspacePackage, distDir: string): void {

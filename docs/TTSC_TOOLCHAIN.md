@@ -56,8 +56,8 @@ checked-JSDoc `strip.config.js`: under the default macOS `TMPDIR`
 (`/var/folders/...`, a symlink into `/private`) the native strip loader looked
 for a TS config at `/private/<checkout>/strip.config.js`, so `pnpm check`,
 `pnpm test:ttsx-assertions`, `pnpm test:template-tools`, and
-`pnpm test:cli-output` stopped. Re-measured on 0.39.3 with the default `TMPDIR`:
-from a checkout under `/private/tmp`, `pnpm test:ttsx-assertions` passes; from
+`pnpm test:cli-output` stopped. Measured on 0.39.3 and again on 0.41.2 with the
+default `TMPDIR`: from a checkout under `/private/tmp`, `pnpm test:ttsx-assertions` passes; from
 a checkout under `/Users`, both of its canary runs (passing and
 `--expect-failure`) behave as the smoke requires, `console.log` is removed from
 an emitted tool while `console.info` stays, and adding `console.info` to the
@@ -117,7 +117,9 @@ its own checked project.
    target release notes.
 2. Update the root and workspace `ttsc`/`@ttsc/*` dependencies, shipped templates,
    and matching version-specific age exceptions. Keep TypeScript, typia, Node,
-   and Go changes scoped to compatibility requirements. Regenerate the lockfile
+   and Go changes scoped to compatibility requirements: ttsc 0.41 accepts only
+   TypeScript 7.1 or later, and typia 15.7 only ttsc 0.41 or later, so those
+   three move together. Regenerate the lockfile
    with pnpm and verify a frozen install and peer dependencies.
    `pnpm format` uses `tsconfig.format.json` so tools, Vite configs, and generated
    template sources are formatted along with workspace code. Installed dependency
@@ -131,6 +133,10 @@ its own checked project.
 3. Run `pnpm test:tooling`, `pnpm check`, `pnpm test`, and `pnpm graph:preflight`.
    Exercise the generated starter and the affected target builds. The assertion
    and CLI-output canaries must pass from both source and compiled entrypoints.
+   Compare the built `dist` of the packages that ship typia validators with the
+   previous build: a validator that lost its checks still type-checks.
+   Run `pnpm check` and `pnpm test:tooling` in a checkout without built packages
+   too, as CI does: a tool that needs `dist`, or reads an old one, passes elsewhere.
 4. Add Sampo changesets for affected publishable package metadata and templates.
    Record the cold/warm build timings and unresolved environment limitations in
    the PR. Do not update historical changelogs or pinned submission worktrees.
@@ -149,24 +155,38 @@ between that pin, root `engines.node`, and those workflow pins. `engines.node`
 must be a string semver range that accepts the pin; a missing or non-string
 value is rejected too. The project's
 `TTSC_GO_BINARY` override keeps Go and GOROOT aligned. `tools/run-ttsx.mjs` keeps
-TypeScript-Go resolution and application arguments consistent; emitted runtime
-files are owned by ttsx. It does not delete authored `.js` or `.d.ts` source siblings.
+TypeScript-Go resolution and application arguments consistent. It does not delete
+authored `.js` or `.d.ts` source siblings.
 
-Each `ttsx` process type-checks and emits the whole tools program again. The
-ttsx 0.35 release notes describe reusing a verified project emit across runs, but
-on 0.37.1 three consecutive runs of one tool through `tools/run-ttsx.mjs` took
-about 20 seconds each here (macOS arm64), the same as on 0.34.2, so this
-repository does not rely on that reuse. Orchestrating commands that spawn
-more tool processes, such as `build:target` and its validators and package build,
-pass `--compile-once`. The runner then emits `tsconfig.ci-tools.json` once into
-`node_modules/.cache/mpgd-tools-emit/<pid>-*` and runs the entry from that emit.
-Nested `run-ttsx.mjs` invocations from the same checkout reuse it through
-`MPGD_CI_EMIT_ROOT` and `MPGD_TOOLS_EMIT_SOURCE_ROOT`. A `--compile-once` command
-never reuses an inherited emit that does not name this checkout. The directory is
-removed when the command exits. If a signal kills the command, the next
-`--compile-once` command prunes the leftover directory. The type-check gate still runs once
-per top-level command. If the emit fails, the runner falls back to `ttsx`, which
-reports the diagnostics. `MPGD_FORCE_TTSX=1` restores per-process `ttsx`.
+An entry of the default project, `tsconfig.tools.json`, runs from one compile.
+The runner emits `tsconfig.ci-tools.json` into
+`node_modules/.cache/mpgd-tools-emit/<pid>-*`, which type-checks and lints the
+whole tools program, and starts the entry from there with every `@mpgd/*` import
+pointed at that package's source. Inline source maps keep stack traces on the
+authored files. A failed compile prints its diagnostics and ends the run. One run
+takes about 10 seconds here (macOS arm64); a `ttsx` process took about 20 seconds
+on 0.34.2 and 0.37.1.
+
+`ttsx` itself is not the default because, from 0.40, it builds a file of another
+workspace package on its own and leaves that package's `@mpgd/*` imports to Node,
+which finds `dist`. A checkout without built packages, such as the one CI runs
+`pnpm check` in, then stops with `ERR_MODULE_NOT_FOUND`, and after an edit the
+run silently uses the previous build. `tools/fixtures/workspace-source-canary.ts`
+fails when a run reads `dist` there.
+
+Nested `run-ttsx.mjs` invocations from the same checkout reuse the emit through
+`MPGD_CI_EMIT_ROOT` and `MPGD_TOOLS_EMIT_SOURCE_ROOT`, so `build:target` compiles
+once for its validators and package build too. The directory is removed when the
+command exits. If a signal kills the command, the next run prunes the leftover
+directory. CI jobs compile once with `pnpm ci:emit-tools:prepared`, and every
+runner uses that emit, except a `--compile-once` command: it never reuses an
+inherited emit that does not name this checkout.
+
+`MPGD_FORCE_TTSX=1` starts the entry through `ttsx` instead and needs built
+packages. `smoke:game-config` sets it, because it imports an authored `.ts`
+config whose extensionless imports only `ttsx` resolves, and
+`test:ttsx-assertions` sets it for the cases that test `ttsx` itself. Entries of
+another project (`--project`) always run through `ttsx`.
 
 `build:target` also passes `--reuse-unchanged` to `tools/package/build-packages.ts`.
 A workspace package is not rebuilt when two things hold:
@@ -199,6 +219,49 @@ own `src` root and `dist` output in the generated build configuration.
 Generated standalone games use their own root; `--workspace` games explicitly
 use the common ancestor of the game and kit. Target wrappers inherit that game
 setting, so a sibling checkout does not inherit the kit's narrower root.
+
+## Keep the type check in every emitting command
+
+Every command that writes JavaScript with the root's plugins passes
+`--noCheck false`: `tools/run-ttsx.mjs` (its own compile and `ttsx`), the
+`ci:emit-tools:prepared` script, and the package builds and the native builder in
+`tools/package/build-packages.ts`. Do not remove it, and add it to a new one.
+
+From 0.39.4, ttsc emits with `--noCheck` once `@ttsc/lint` has checked the
+program. `@ttsc/paths` then rewrites `@mpgd/*` aliases before the compiler has
+resolved them, and typia reads every type behind such an import as `any`. The
+emitted validators accept every value and the JSON schemas are empty, while the
+command exits 0 and type checks stay green. On 0.41.2 this removed 169 checks
+from the published CLI's `native-build-target.js`. The value must be on the
+command line; `"noCheck": false` in a tsconfig does not win. It costs no
+measurable time. The fault is reported upstream as
+[samchon/ttsc#2911](https://github.com/samchon/ttsc/issues/2911); keep the option
+until a release that fixes it passes the canary without it.
+
+`tools/fixtures/alias-validator-canary.ts` fails when a validator for an aliased
+type accepts a wrong value. `pnpm test:ttsx-assertions` runs it both compiled and
+through `ttsx`, and the package build runs the copy that the native builder's
+program emitted. Workspace packages declare neither plugin, but their build
+configs lie below the repository root, so ttsc loads the root's plugins for them.
+
+One build takes no option from the command line. From 0.40, `ttsx` builds a file
+of another workspace package with the nearest `tsconfig.json` in that package, and
+always with `--noCheck`; a lint error in that project fails the run. `tools/`
+belongs to the root package, so a package test that imports it is served from
+`tools/tsconfig.json`. That project turns `@ttsc/paths` off, which keeps the
+validators whole, and spares the test the root `tsconfig.json`, whose sources
+`pnpm check` does not all lint. `notificationsLiveDriver.test.ts` in
+`apps/game-services-worker` is such a test and imports the same canary.
+
+A game is affected only if one project uses `@ttsc/paths`, `@ttsc/lint` and typia
+together, which generated games do not. It then needs `--noCheck false` on its
+`ttsc` and `ttsx` commands too, and `mpgd kit migrate-tools` says so.
+
+In a workspace, a package with `@ttsc/paths` and typia that a `ttsx` run in
+another package imports is affected even without lint; turn `@ttsc/paths` off
+there. A Vite or Vitest build through `@ttsc/unplugin` has the same fault without
+lint, and on 0.39.3 as well, when the tsconfig sets `outDir`; leave `outDir` out
+of that tsconfig.
 
 ## Go and typia requirements
 
@@ -258,10 +321,11 @@ project's root files, that is, matched by its `files`/`include` globs after
 a few milliseconds) and refuses any other entry before ttsx starts, naming the
 project and the fix. Being imported by a project file is not enough: the entry
 itself must be selected. `--project <directory>` names that directory's
-`tsconfig.json`, as with `tsc -p`. A project whose globs match nothing is
-reported as a project problem (`tsgo --showConfig` exits 0 and prints no
-`files`); other config errors, such as unreadable JSON or a missing `extends`
-target, still yield a file set and are reported by ttsx when it builds.
+`tsconfig.json`, as with `tsc -p`. A project that selects no files is reported as
+a project problem, not blamed on the entry. From TypeScript 7.1,
+`tsgo --showConfig` exits 1 for globs that match nothing, a missing `extends`
+target or an unknown option, and the runner passes that message on. Malformed
+JSON still yields a file set and is reported by ttsx when it builds.
 
 The gate originally protected against ttsx 0.30.x's trailing-path-stem fallback:
 an excluded `commerce-provider.test.ts` could run another project's same-named

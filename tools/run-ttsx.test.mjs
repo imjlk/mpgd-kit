@@ -165,14 +165,28 @@ test('fails closed when the project cannot be resolved', (t) => {
 
 test('blames the project, not the entry, when it selects zero root files', (t) => {
   const fixture = stemCollisionFixture(t);
-  // tsgo --showConfig exits 0 and omits `files` when the globs match nothing.
-  // (Unreadable JSON or a missing `extends` target still expand `include`, or
-  // the default one; ttsx reports those errors when it builds the project.)
+  const refusal = (project) => {
+    let message;
+    assert.throws(
+      () => assertEntryInProject({ tsgoBinary, project, entry: fixture.included, cwd: fixture.root }),
+      (error) => {
+        message = error.message;
+        return true;
+      },
+    );
+    assert.doesNotMatch(message, /not part of the selected project/);
+    return message;
+  };
+
+  // tsgo --showConfig reports these two itself (TypeScript 7.1 and later).
   fixture.write('empty.tsconfig.json', { include: ['nothing/**/*.ts'] });
-  assert.throws(
-    () => assertEntryInProject({ tsgoBinary, project: 'empty.tsconfig.json', entry: fixture.included, cwd: fixture.root }),
-    /selected zero root files; check the tsconfig/,
-  );
+  assert.match(refusal('empty.tsconfig.json'), /Could not resolve the file set of [\s\S]*TS18003/);
+  fixture.write('orphan.tsconfig.json', { extends: './missing.json' });
+  assert.match(refusal('orphan.tsconfig.json'), /Could not resolve the file set of [\s\S]*TS5083/);
+
+  // A config that only lists references is valid and prints no `files`.
+  fixture.write('solution.tsconfig.json', { files: [], references: [{ path: './referenced' }] });
+  assert.match(refusal('solution.tsconfig.json'), /selected zero root files; check the tsconfig/);
 });
 
 test('run-ttsx.mjs refuses an out-of-project entry before ttsx can stem-match another file', (t) => {

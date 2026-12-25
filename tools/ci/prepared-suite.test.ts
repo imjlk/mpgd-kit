@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { isObject } from '../validation/json.js';
 
-import { preparedGroups, requiresTtsx, resolvePreparedScript } from './prepared-suite.js';
+import { preparedGroups, resolvePreparedScript } from './prepared-suite.js';
 
 const packageJson: unknown = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
 assert.ok(isObject(packageJson) && isObject(packageJson.scripts));
@@ -68,10 +68,15 @@ await test('worker checks and tests run once in both local and CI paths', () => 
   );
 });
 
-await test('dynamic TypeScript config import and assertion canary keep ttsx hooks', () => {
-  assert.equal(requiresTtsx('test:ttsx-assertions'), true);
-  assert.equal(requiresTtsx('smoke:game-config'), true);
-  assert.equal(requiresTtsx('smoke:target-config'), false);
+await test('the smoke that imports an authored .ts config keeps ttsx', () => {
+  // Its config has extensionless imports, which the compiled runner cannot load.
+  assert.match(String(packageScripts['smoke:game-config']), /^MPGD_FORCE_TTSX=1 /);
+  assert.doesNotMatch(String(packageScripts['smoke:target-config']), /MPGD_FORCE_TTSX/);
+});
+
+await test('the emit the prepared groups run from keeps its type check', () => {
+  // Without it, validators for types behind a path alias accept every value.
+  assert.match(String(packageScripts['ci:emit-tools:prepared']), / --noCheck false$/);
 });
 
 await test('prepared workspace tests run mutating builds first, then the disjoint remainder', () => {

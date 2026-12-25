@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.tools.json",
+  "compilerOptions": {
+    "plugins": [{ "transform": "@ttsc/paths", "enabled": false }]
+  },
+  "include": ["./**/*.ts", "./workspace/*.mjs"]
+}

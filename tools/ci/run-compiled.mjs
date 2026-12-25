@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from 'node:fs';
-import { register } from 'node:module';
+import { register, setSourceMapsSupport } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -13,6 +13,8 @@ if (relativeEntry.startsWith('..') || isAbsolute(relativeEntry) || !relativeEntr
 const emittedEntry = join(emitRoot, relativeEntry.replace(/\.ts$/, '.js'));
 if (!existsSync(emittedEntry)) throw new Error(`Missing CI-compiled entry: ${emittedEntry}`);
 
+// The emit sits below node_modules, which Node leaves out unless it is asked.
+setSourceMapsSupport(true, { nodeModules: true });
 process.env.MPGD_CI_SOURCE_ROOT = repoRoot;
 register(new URL('./compiled-loader.mjs', import.meta.url), import.meta.url);
 // Entry guards and import.meta.url must observe the authored path, not outDir.

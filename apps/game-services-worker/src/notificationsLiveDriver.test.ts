@@ -12,6 +12,9 @@ import {
   type LiveDriverOptions,
 } from '../../../tools/notifications-live/driver';
 import { writeLiveWorkerEnvFile } from '../../../tools/notifications-live/worker-env';
+// ttsx builds what a package test imports from tools/ with tools/tsconfig.json.
+// This fails if that build writes typia validators that accept everything.
+import '../../../tools/fixtures/alias-validator-canary';
 import { createWorkerFetchHandler, type GameServicesWorkerEnv } from './handler.js';
 import {
   asWorkerNotificationRpcResult,

@@ -19,7 +19,7 @@
             "readOnly": true
           },
           "templateData": {
-            "$ref": "#/components/schemas/ReadonlyRecordstringstringnumberboolean-o1",
+            "$ref": "#/components/schemas/ReadonlyRecordstringstringnumberboolean",
             "readOnly": true
           },
           "key": {
@@ -69,7 +69,7 @@
         "type": "string",
         "description": "Open topic id declared by the game's topic catalog."
       },
-      "ReadonlyRecordstringstringnumberboolean-o1": {
+      "ReadonlyRecordstringstringnumberboolean": {
         "type": "object",
         "additionalProperties": {
           "oneOf": [

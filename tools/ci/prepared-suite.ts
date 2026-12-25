@@ -108,14 +108,6 @@ export function resolvePreparedScript(script: string, checked: boolean): string 
   return script;
 }
 
-// These scripts validate ttsx itself or dynamically import authored .ts
-// configs with extensionless imports that Node's compiled runner cannot load.
-const scriptsRequiringTtsx = new Set(['test:ttsx-assertions', 'smoke:game-config']);
-
-export function requiresTtsx(script: string): boolean {
-  return scriptsRequiringTtsx.has(script);
-}
-
 function run(): void {
   const requestedGroup = process.argv[2] ?? 'all';
   const checked = process.argv.slice(3).includes('--checked');
@@ -145,10 +137,6 @@ function run(): void {
       });
       const child = spawnSync(launch.command, [...launch.args], {
         cwd: repoRoot,
-        // Preserve ttsx semantics where a smoke needs its runtime hooks.
-        env: requiresTtsx(script)
-          ? { ...process.env, MPGD_FORCE_TTSX: '1' }
-          : process.env,
         stdio: 'inherit',
       });
       if (process.env.GITHUB_ACTIONS) {

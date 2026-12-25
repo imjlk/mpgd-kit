@@ -60,7 +60,7 @@ pnpm --dir examples/my-game exec mpgd game accept . \
 - Do not grant purchases or ad rewards from client callbacks alone. Grants must
   go through backend verifier or ledger APIs.
 - Do not introduce Cocos Creator or React Native as the mobile baseline.
-- Use `ttsx` through `node tools/run-ttsx.mjs` for TypeScript scripts.
+- Run TypeScript scripts through `node tools/run-ttsx.mjs`, not through `ttsx` or a type-stripping `node`.
 - Use `ttsc` and `@ttsc/lint`; do not add ESLint or Prettier for TypeScript.
 - Keep assertions enabled in tests and smoke scripts; `test:ttsx-assertions` verifies the runner preserves them.
 - Use `console.info` for CLI instructions and validation summaries. `console.log`, `console.debug`, and `console.trace` are removable debug calls under `strip.config.ts`.

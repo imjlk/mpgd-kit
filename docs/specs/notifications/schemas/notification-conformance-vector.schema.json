@@ -240,7 +240,7 @@
             "readOnly": true
           },
           "templateData": {
-            "$ref": "#/components/schemas/ReadonlyRecordstringstringnumberboolean-o3",
+            "$ref": "#/components/schemas/ReadonlyRecordstringstringnumberboolean",
             "readOnly": true
           },
           "data": {
@@ -1665,7 +1665,7 @@
                     "readOnly": true
                   },
                   "templateData": {
-                    "$ref": "#/components/schemas/ReadonlyRecordstringstringnumberboolean-o3",
+                    "$ref": "#/components/schemas/ReadonlyRecordstringstringnumberboolean",
                     "readOnly": true
                   },
                   "link": {
@@ -2900,7 +2900,7 @@
             "readOnly": true
           },
           "mapping": {
-            "$ref": "#/components/schemas/ReadonlyRecordstringstringnumberboolean-o2",
+            "$ref": "#/components/schemas/ReadonlyRecordstringstringnumberboolean",
             "readOnly": true
           }
         },
@@ -3008,38 +3008,6 @@
         }
       },
       "ReadonlyRecordstringstringnumberboolean": {
-        "type": "object",
-        "additionalProperties": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "boolean"
-            }
-          ]
-        }
-      },
-      "ReadonlyRecordstringstringnumberboolean-o2": {
-        "type": "object",
-        "additionalProperties": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "type": "boolean"
-            }
-          ]
-        }
-      },
-      "ReadonlyRecordstringstringnumberboolean-o3": {
         "type": "object",
         "additionalProperties": {
           "oneOf": [

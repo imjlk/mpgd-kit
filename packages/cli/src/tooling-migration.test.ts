@@ -95,6 +95,26 @@ await test('preview is read-only; application preserves kit paths, aligns tools 
   }
 });
 
+await test('a game that combines lint, paths and typia is told to keep the type check', () => {
+  const f = fixture();
+  try {
+    const manifest = JSON.parse(f.read('package.json'));
+    manifest.devDependencies['@ttsc/lint'] = '0.30.4';
+    manifest.devDependencies['@ttsc/paths'] = '0.30.4';
+    const warned = (): boolean => {
+      f.write('package.json', JSON.stringify(manifest));
+      return planToolingMigration(f.game, template).notes.some((note) =>
+        note.includes('--noCheck false'),
+      );
+    };
+    assert.equal(warned(), false);
+    manifest.dependencies = { typia: '15.7.0' };
+    assert.equal(warned(), true);
+  } finally {
+    f.cleanup();
+  }
+});
+
 await test('preserves customized scripts, source, and tools config by blocking automatic apply', () => {
   for (const customize of [
     (f: ReturnType<typeof fixture>) => { const m = JSON.parse(f.read('package.json')); m.scripts.check = 'custom-check'; f.write('package.json', JSON.stringify(m)); },

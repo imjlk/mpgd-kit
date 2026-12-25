@@ -57,12 +57,15 @@ export async function load(url, context, nextLoad) {
   const originalJs = join(sourceRoot, relativePath);
   const originalTs = originalJs.replace(/\.js$/, '.ts');
   const original = existsSync(originalTs) ? originalTs : originalJs;
-  // AST-based replacement leaves embedded JS fixture strings untouched.
+  // AST-based replacement leaves embedded JS fixture strings untouched. A local
+  // compile carries an inline source map, which esbuild follows to the source.
   const transformed = esbuild.transformSync(source, {
     loader: 'js',
     format: 'esm',
     target: 'esnext',
     define: { 'import.meta.url': JSON.stringify(pathToFileURL(original).href) },
+    sourcemap: source.includes('\n//# sourceMappingURL=data:') ? 'inline' : false,
+    sourcesContent: false,
   });
   return { ...result, source: transformed.code, shortCircuit: true };
 }
