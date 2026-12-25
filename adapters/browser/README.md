@@ -33,6 +33,14 @@ provider result never grants anything on its own.
   `createOnePlayPlatformGateway`. `createOnePlayCommerceCapabilities(input)` is the pure capability
   declaration.
 
+## Haptic feedback
+
+Every gateway here has `gateway.haptics` (`@mpgd/platform/haptics`), which plays a named effect
+through the Vibration API. It answers `web-vibration`, `available` on a phone whose browser has the
+API, and `none`, `unsupported` in Safari and on a device whose main pointer is not a finger. A
+browser refuses to vibrate before the player's first touch. See
+[haptic feedback](../../docs/HAPTICS.md).
+
 ## Migrating from v1
 
 The v1 `CommerceAdapter` surface (`getProducts`, `purchase`, `restore`, `getEntitlements`) and the

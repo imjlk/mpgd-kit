@@ -62,6 +62,12 @@ import {
   planCrashReportingProvider,
 } from './crash-reporting-starter.js';
 import {
+  hapticsPlugin,
+  hapticsProviderId,
+  hapticsRemovalWarning,
+  planHapticsProvider,
+} from './haptics-starter.js';
+import {
   planPlayIntegrityProvider,
   playIntegrityPlugin,
   playIntegrityProviderId,
@@ -310,6 +316,11 @@ export interface CapacitorShellStarterPlan {
    * installs into the shell, for Android; empty when it is not requested.
    */
   readonly playIntegrityPlugins: readonly { readonly packageName: string; readonly version: string }[];
+  /**
+   * The official haptics plugin (`--providers haptics`) the plan installs into
+   * the shell; empty when haptics is not requested.
+   */
+  readonly hapticsPlugins: readonly { readonly packageName: string; readonly version: string }[];
   /**
    * Store wiring the plan could not write or confirm: a missing or game-owned
    * gateway that does not register the plugin, or a store plugin the shell
@@ -623,6 +634,16 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
   if (playIntegrityWarning !== undefined) {
     warnings.push(playIntegrityWarning);
   }
+  const haptics = requestedProviderIds.includes(hapticsProviderId)
+    ? planHapticsProvider({ gameRoot, capacitorVersion, existingShellDependencies })
+    : undefined;
+  const hapticsPlugins = haptics?.shellPlugins ?? [];
+  const hapticsWarning = haptics === undefined && existingShellDependencies !== undefined
+    ? hapticsRemovalWarning(existingShellDependencies)
+    : undefined;
+  if (hapticsWarning !== undefined) {
+    warnings.push(hapticsWarning);
+  }
   if (packageContent !== undefined) {
     const existingShellDependencies = requireObject(
       parseJsonObject(packageContent, 'existing shell package').dependencies,
@@ -693,6 +714,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     ...Object.fromEntries(crashReportingPlugins.map((plugin) => [plugin.packageName, plugin.version])),
     ...Object.fromEntries(analyticsPlugins.map((plugin) => [plugin.packageName, plugin.version])),
     ...Object.fromEntries(playIntegrityPlugins.map((plugin) => [plugin.packageName, plugin.version])),
+    ...Object.fromEntries(hapticsPlugins.map((plugin) => [plugin.packageName, plugin.version])),
   };
   if (packageContent !== undefined) {
     assertCompatibleExistingPackage(
@@ -753,6 +775,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
               ...crashReportingPlugins,
               ...analyticsPlugins,
               ...playIntegrityPlugins,
+              ...hapticsPlugins,
             ],
           ),
     },
@@ -783,7 +806,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
         requestedProviderIds,
         ...(providerPlugins.length === 0 && notificationPlugins.length === 0
           && crashReporting === undefined && analytics === undefined
-          && playIntegrity === undefined
+          && playIntegrity === undefined && haptics === undefined
           ? {}
           : {
               providers: {
@@ -814,6 +837,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
                 ...(playIntegrity === undefined
                   ? {}
                   : { [playIntegrityProviderId]: playIntegrity.manifestEntry }),
+                ...(haptics === undefined ? {} : { [hapticsProviderId]: haptics.manifestEntry }),
               },
             }),
         ...(requestedBackendUrl === undefined ? {} : { backendUrl: requestedBackendUrl }),
@@ -979,6 +1003,7 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     crashReportingPlugins,
     analyticsPlugins,
     playIntegrityPlugins,
+    hapticsPlugins,
     warnings,
   };
 }
@@ -1675,7 +1700,7 @@ function materializeNativeProjects(
     if (
       (plan.providerPlugins.some((plugin) => plugin.platform === platform)
         || plan.notificationPlugins.length > 0 || plan.crashReportingPlugins.length > 0
-        || plan.analyticsPlugins.length > 0
+        || plan.analyticsPlugins.length > 0 || plan.hapticsPlugins.length > 0
         || (platform === 'android' && plan.playIntegrityPlugins.length > 0))
       && !plan.nativePlatformsToAdd.includes(platform)
       && existsSync(path.join(plan.gameRoot, shellPath, platform))
@@ -3677,6 +3702,7 @@ function assertCompatibleExistingPackage(
     crashReportingPlugin,
     analyticsPlugin,
     playIntegrityPlugin,
+    hapticsPlugin,
   ]);
   for (const [name, version] of Object.entries(shellDependencies)) {
     // A store plugin the shell does not list yet is added by the plan. One it

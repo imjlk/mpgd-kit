@@ -52,7 +52,9 @@ a single DNS label.
 3. Exercise identity, Storage, share, Game Center, ads, purchases, and every
    backend request through the Toss-app QR test appropriate to the game. If
    the game sends [platform analytics](PLATFORM_ANALYTICS.md) logs, check that
-   they reach the console's event logs.
+   they reach the console's event logs. If it uses [haptic feedback](HAPTICS.md),
+   feel each effect on a phone, and play once with vibration off in the Toss
+   app's settings.
 4. Confirm all four origins receive the expected CORS headers.
 5. Publish only after the QR run succeeds.
 

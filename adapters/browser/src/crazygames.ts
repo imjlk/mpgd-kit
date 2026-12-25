@@ -17,6 +17,7 @@ import {
   type AdShowInput,
   type AdShowResult,
 } from '@mpgd/platform/ads';
+import { canBrowserVibrate } from './haptics.js';
 import { createBrowserPlatformGateway, type BrowserPlatformGatewayOptions } from './index.js';
 
 export const crazyGamesSdkUrl = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
@@ -185,7 +186,7 @@ export async function createCrazyGamesPlatformGateway(options: CrazyGamesGateway
       if (sdk === undefined) { adAvailability = 'configuration-required'; }
       return {
         ...createUnsupportedCapabilities(), nativeAds: adsAvailable, interstitialAds: adsAvailable,
-        localizedContent: true,
+        haptics: canBrowserVibrate(), localizedContent: true,
         providerAvailability: {
           interstitialAds: adAvailability,
         },

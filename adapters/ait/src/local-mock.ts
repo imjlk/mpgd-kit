@@ -79,6 +79,13 @@ export const Analytics = {
   impression: localAnalyticsLog,
 };
 
+/** Local browsers have no Toss haptics; the effect only reaches the developer console. */
+export const Device = {
+  async triggerHaptic(options: { readonly type: string }): Promise<void> {
+    console.debug('[mpgd/adapter-ait] local haptic', options.type);
+  },
+};
+
 export const grantPromotionRewardForGame = Object.assign(async (): Promise<'ERROR'> => 'ERROR', {
   isSupported: unsupported,
 });

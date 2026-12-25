@@ -18,8 +18,10 @@ import type {
 } from '@mpgd/platform/commerce';
 import { hasRouteControlCharacter, withShareIntentCheck } from '@mpgd/platform/routes';
 
+import { canBrowserVibrate, createBrowserHapticsProvider } from './haptics.js';
 import { createUnavailableAdAdapter } from './unavailable-ads.js';
 
+export { browserHapticsProviderId, createBrowserHapticsProvider } from './haptics.js';
 export { createUnavailableAdAdapter } from './unavailable-ads.js';
 
 /** Evidence schema attached to a `mockCommerce` purchase. Not accepted by any backend claim. */
@@ -81,6 +83,7 @@ export function createBrowserPlatformGateway(
   return {
     target: 'browser',
     analytics: createUnsupportedPlatformAnalyticsSink(),
+    haptics: createBrowserHapticsProvider(),
     async getCapabilities() {
       return {
         ...createUnsupportedCapabilities(),
@@ -91,6 +94,7 @@ export function createBrowserPlatformGateway(
         interstitialAds: mockCommerce,
         cloudSave: tryResolveBrowserStorage(options.storage) !== undefined,
         socialShare: shareSupported,
+        haptics: canBrowserVibrate(),
         localizedContent: true,
       };
     },

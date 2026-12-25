@@ -84,6 +84,7 @@ Pin exact versions, the same in the game's `package.json` and in
 | `@capacitor/core`, `@capacitor/android`, `@capacitor/ios`, `@capacitor/cli` | 9.2.1 |
 | `@capacitor/app` | 9.0.3 |
 | `@capacitor/local-notifications` (notifications provider) | 9.0.1 |
+| `@capacitor/haptics` (haptics provider) | 9.0.0 (8.0.3 on Capacitor 8) |
 | `@capacitor-firebase/messaging`, `@capacitor-firebase/crashlytics` | stay on 8.7.0 |
 | `@capawesome/capacitor-app-review` | stays on 8.1.0 |
 | `@capacitor-community/admob` (AdMob rewarded provider) | 9.1.2 |

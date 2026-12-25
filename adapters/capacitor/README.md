@@ -592,6 +592,27 @@ or `requestToken`. Pass `integrity: false` to leave `gateway.integrity` out.
 Setup, request binding, the observe-only start and the privacy answers are in
 [Play Integrity](../../docs/PLAY_INTEGRITY.md).
 
+## Haptic feedback
+
+`gateway.haptics` (`@mpgd/platform/haptics`) plays a named effect through the
+official `@capacitor/haptics` when the shell has it
+(`mpgd target init capacitor --providers haptics`). The adapter reaches the
+native plugin by its registered name, so the game does not depend on the npm
+package.
+
+```ts
+import { createHaptics } from '@mpgd/platform/haptics';
+
+const haptics = createHaptics({ provider: gateway.haptics, enabled: settings.vibration });
+haptics.play('success');
+```
+
+It answers `capacitor-haptics`, `available` with the plugin, and `none`,
+`unsupported` in a shell without it and on an iPad, which has no vibration
+motor; `getCapabilities().haptics` says the same. The effects, the player's
+setting and what to check on a device are in
+[haptic feedback](../../docs/HAPTICS.md).
+
 ## App Store server-side transaction signatures
 
 The server-side verifier lives in `@mpgd/game-services/app-store-server`

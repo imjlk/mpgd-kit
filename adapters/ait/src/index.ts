@@ -50,6 +50,7 @@ import {
 import type { NotificationCapabilities, NotificationProvider } from '@mpgd/platform/notifications';
 
 import { createAitBridgeAnalyticsSink } from './analytics.js';
+import { createAitBridgeHapticsProvider, createAitHapticsHost } from './haptics.js';
 import { createAitBridgeCommerceProvider } from './commerce-bridge.js';
 import { aitCommerceStoreId, createAitCommerceCapabilities } from './commerce-provider.js';
 import { createAitLifecycleAdapter } from './lifecycle.js';
@@ -323,6 +324,7 @@ export function createAitPlatformGateway(input: {
     },
     lifecycle: createAitLifecycleAdapter(),
     analytics: createAitBridgeAnalyticsSink((method, payload) => request(method, payload)),
+    haptics: createAitBridgeHapticsProvider((method, payload) => request(method, payload)),
     storage: {
       async load(payload) {
         return decodeBridgeStorageLoadData(await request<unknown>('storage.load', payload));
@@ -523,6 +525,9 @@ export function createAitSandboxBridge(
   // The same default as the host bridge, so an unconfigured sandbox refuses
   // what an unconfigured host refuses.
   const sandboxAppName = normalizeAitAppName(options.appName ?? 'mpgd-kit');
+  // Answers as the host does and plays nothing, so a game under development
+  // shows its vibration switch and its calls go through.
+  const haptics = createAitHapticsHost({ triggerHaptic: async () => {} });
 
   return {
     // The sandbox emits no commerce events; the channel exists so the gateway
@@ -729,6 +734,12 @@ export function createAitSandboxBridge(
           return commerceServed
             ? ok(input, answerSandboxCommerceV2(input))
             : createCommerceV2UnavailableBridgeError(input, 'Apps in Toss sandbox bridge');
+
+        case 'haptics.getStatus':
+          return ok(input, haptics.getStatus());
+
+        case 'haptics.play':
+          return ok(input, { played: haptics.play(input.payload) });
 
         default:
           return createSandboxBridgeError(

@@ -111,6 +111,16 @@ void gateway.analytics?.log({
 });
 ```
 
+## Haptic feedback
+
+`gateway.haptics` plays a named effect without the game importing the SDK. The
+gateway sends it over the host bridge (`haptics.play`), and
+`installAitHostBridge` calls `Device.triggerHaptic` with the Toss haptic for
+that effect. Games hand it to `createHaptics` from `@mpgd/platform/haptics`,
+which adds the player's setting and a limit on rapid calls. Toss plays nothing
+while the player has vibration off in the Toss app's settings, and does not
+report it. See [haptic feedback](../../docs/HAPTICS.md).
+
 ## Promotion outcome observation
 
 Configure `observePromotionGrant` beside the existing authorizer and pending resolver to record a

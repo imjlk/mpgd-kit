@@ -6,6 +6,7 @@ import {
   type StorageAdapter,
 } from '@mpgd/platform';
 import { toAdAdapter } from '@mpgd/platform/ads';
+import { canBrowserVibrate } from './haptics.js';
 import { createBrowserPlatformGateway, type BrowserPlatformGatewayOptions } from './index.js';
 import {
   clearOnePlayFullscreenOwner,
@@ -315,7 +316,8 @@ export async function createOnePlayPlatformGateway(options: OnePlayGatewayOption
       const interstitialAds = host?.ads.isSupported('interstitial') === true && Object.values(placementIds).some((placement) => placement.format === 'interstitial' && placement.platformId.trim() !== '');
       const rewardedAds = host?.ads.isSupported('rewarded') === true && rewardRequests !== undefined
         && Object.values(placementIds).some((placement) => placement.format === 'rewarded' && placement.platformId.trim() !== '');
-      return { ...createUnsupportedCapabilities(), commerce: await commerce.getCapabilities(), nativeAds: interstitialAds || rewardedAds, interstitialAds, rewardedAds, localizedContent: true,
+      return { ...createUnsupportedCapabilities(), commerce: await commerce.getCapabilities(), nativeAds: interstitialAds || rewardedAds, interstitialAds, rewardedAds,
+        haptics: canBrowserVibrate(), localizedContent: true,
         providerAvailability: {
           interstitialAds: host?.ads.isSupported('interstitial') !== true ? 'unsupported' : interstitialAds ? 'available' : 'configuration-required',
           rewardedAds: host?.ads.isSupported('rewarded') !== true ? 'unsupported' : rewardedAds ? 'available' : 'configuration-required',

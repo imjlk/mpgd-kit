@@ -213,6 +213,11 @@ export const javascriptInventory = [
     reason: 'Plain Node consumer verifies shipped JavaScript without TypeScript loaders or workspace source aliases.',
   },
   {
+    file: 'packages/platform/test/haptics-dist-import.mjs',
+    disposition: 'runtime-exception',
+    reason: 'Plain Node consumer verifies shipped JavaScript without TypeScript loaders or workspace source aliases.',
+  },
+  {
     file: 'packages/platform/test/usage-statistics-dist-import.mjs',
     disposition: 'runtime-exception',
     reason: 'Plain Node consumer verifies shipped JavaScript without TypeScript loaders or workspace source aliases.',
