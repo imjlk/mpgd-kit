@@ -8,13 +8,15 @@ verification and ledger boundaries.
 
 `@mpgd/game-services/app-store-server` exports
 `createAppleSignedTransactionVerifier`, an `AppStoreSignedTransactionVerifier`
-over the optional `@apple/app-store-server-library@3.1.0` peer. It verifies the
-App Store JWS certificate chain and signature before exposing any decoded
-one-time purchase field, keeps Apple's retryable certificate-status failures
-pending (`AppStoreDependencyUnavailableError`), and rejects invalid signatures,
-subscription payloads, and oversized transactions. Supply DER-encoded Apple
-root certificates, the bundle ID, environment, and production App Apple ID,
-and pass the result as `signedTransactionVerifier` to
+over the optional `@apple/app-store-server-library` peer (tested with 4.0.0; 3.1
+also works). It verifies the App Store JWS certificate chain and signature before
+exposing any decoded one-time purchase field, and rejects invalid signatures,
+subscription payloads, and oversized transactions. While Apple's online
+certificate status cannot be confirmed, a purchase with a valid signature stays
+pending (`AppStoreDependencyUnavailableError`). From 4.0 the library also checks
+the validity period of the status response, so keep the server's clock in sync.
+Supply DER-encoded Apple root certificates, the bundle ID, environment, and
+production App Apple ID, and pass the result as `signedTransactionVerifier` to
 `createAppStoreGameServicesEvidenceVerifier`. Backend only: the peer is not
 installed by game clients, and no other subpath imports it. It moved here from
 `@mpgd/adapter-capacitor/app-store-server`, whose deprecated re-export was
