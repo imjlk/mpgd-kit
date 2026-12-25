@@ -433,7 +433,10 @@ function createRuntimeGate(
  * retryable `ACCOUNT_DELETION_UNREACHABLE`. Static headers never stand in
  * for a session the runtime refuses.
  */
-function guardAccountDeletion(deletion: AccountDeletionClient, gate: RuntimeGate): AccountDeletionClient {
+function guardAccountDeletion(
+  deletion: AccountDeletionClient,
+  gate: RuntimeGate,
+): AccountDeletionClient {
   return {
     ...deletion,
     async deleteAccount(request) {

@@ -52,7 +52,10 @@ export interface AccountDeletionTombstones {
 }
 
 /** The stored form of a player id: lowercase hex HMAC-SHA-256 under `key`. */
-export async function accountDeletionTombstoneKeyOf(key: string, playerId: string): Promise<string> {
+export async function accountDeletionTombstoneKeyOf(
+  key: string,
+  playerId: string,
+): Promise<string> {
   const encoder = new TextEncoder();
   const hmac = await crypto.subtle.importKey(
     'raw',
@@ -66,7 +69,10 @@ export async function accountDeletionTombstoneKeyOf(key: string, playerId: strin
 }
 
 /** Tombstones in D1 (`account_deletion_tombstones`, migration 0010). */
-export function createD1AccountDeletionTombstones(db: D1Database, key: string): AccountDeletionTombstones {
+export function createD1AccountDeletionTombstones(
+  db: D1Database,
+  key: string,
+): AccountDeletionTombstones {
   return {
     async add(playerId, at) {
       const expiresAt = new Date(at.getTime() + accountDeletionTombstoneTtlMs).toISOString();

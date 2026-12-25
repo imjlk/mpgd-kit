@@ -707,7 +707,8 @@ export const readCappedDeliveryBody = async (
   },
 ): Promise<Uint8Array> => {
   positiveInteger(cap, 'response cap');
-  const overrun = options?.describeOverrun ?? ((): string => `Delivery response exceeds ${cap} bytes`);
+  const overrun = options?.describeOverrun ??
+    ((): string => `Delivery response exceeds ${cap} bytes`);
   // Key-presence check: an explicit reader: undefined selects the
   // no-stream path, unlike an omitted option which acquires the body's
   // own reader.
@@ -971,7 +972,9 @@ const planPackPreparation = (
   };
 };
 
-const integrityOf = (file: { readonly bytes: number; readonly sha256: string }): PhaserPackFileIntegrity => ({
+const integrityOf = (
+  file: { readonly bytes: number; readonly sha256: string },
+): PhaserPackFileIntegrity => ({
   bytes: file.bytes,
   sha256: file.sha256,
 });
@@ -1008,7 +1011,8 @@ const loaderAsset = (
     };
   }
   if (asset.kind === 'spritesheet') {
-    const config = asset.frameConfig ?? fail('config', `Missing frame config for ${asset.assetKey}`);
+    const config = asset.frameConfig ??
+      fail('config', `Missing frame config for ${asset.assetKey}`);
     return {
       kind: 'spritesheet',
       key: asset.assetKey,
@@ -1036,7 +1040,10 @@ const loaderAsset = (
 
 /** Expected description handed to the #191 decoder: entries in manifest
  * order, which is the deterministic writer's archive order. */
-const expectedFor = (pack: PhaserPackDeliveryPack, archive: ArchiveWorkerExpected['archive']): ArchiveWorkerExpected => ({
+const expectedFor = (
+  pack: PhaserPackDeliveryPack,
+  archive: ArchiveWorkerExpected['archive'],
+): ArchiveWorkerExpected => ({
   formatVersion: PHASER_PACK_DELIVERY_VERSION,
   archive: {
     bytes: archive.bytes,
@@ -2088,7 +2095,9 @@ export function createPhaserPackDelivery(
     job.started = true;
     // Register the job and its subscribers before entering the planner; progress
     // listeners may synchronously request the same pack or cancel their caller.
-    void runPreparation(job.packId, { signal: job.controller.signal }, () => forgetJob(job)).then((pin) => {
+    void runPreparation(job.packId, { signal: job.controller.signal }, () => forgetJob(job)).then((
+      pin,
+    ) => {
       forgetJob(job);
       try {
         const zipPacks = closureOf(job.packId).filter((pack) => pack.delivery === 'zip');
@@ -2207,7 +2216,8 @@ export function createPhaserPackDelivery(
       signal.throwIfAborted();
       return () => undefined;
     };
-    const budgets = readOptions.budgets ?? { transfers: { acquire: unlimited }, bytes: { acquire: unlimited } };
+    const budgets = readOptions.budgets ??
+      { transfers: { acquire: unlimited }, bytes: { acquire: unlimited } };
     const budgetFailure = (error: unknown): never => {
       if (signal.aborted) {
         throw abortCategory(signal.reason, `file read for ${packId}`).withDetails(details);
@@ -2303,7 +2313,8 @@ export function createPhaserPackDelivery(
       } else if (error instanceof PhaserPackDeliveryError) {
         failure = error.withDetails({ kind: 'file-read', operationId });
       } else {
-        failure = new PhaserPackDeliveryError('transport', 'Could not read the delivery file', details);
+        failure =
+          new PhaserPackDeliveryError('transport', 'Could not read the delivery file', details);
       }
       let phase: 'cancelled' | 'disposed' | 'failed' = 'failed';
       if (failure.code === 'cancelled') {

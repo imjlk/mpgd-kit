@@ -253,7 +253,9 @@ function resolveAuthoritativeGameServicesConfig(
     return { ...config, features: { ...config.features, ...monetization }, monetization };
   }
   if (config.runtime === 'crazygames-web') {
-    const interstitialAds = platformTarget?.crazyGamesLaunch === 'full' && config.features.interstitialAds && config.monetization.interstitialAds;
+    const interstitialAds = platformTarget?.crazyGamesLaunch === 'full' &&
+      config.features.interstitialAds &&
+      config.monetization.interstitialAds;
     const monetization = { ...disabledAuthoritativeMonetization, interstitialAds };
     return { ...config, features: { ...config.features, ...monetization }, monetization };
   }

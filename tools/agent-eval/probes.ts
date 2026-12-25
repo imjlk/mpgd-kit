@@ -18,7 +18,8 @@ export function diffHeaderPath(line: string): string | undefined {
   if (quoted !== null) {
     return (quoted[1] ?? '').replace(/\\(["\\])/g, '$1');
   }
-  const plain = /^diff --git a\/(.+) b\/\1$/.exec(line) ?? /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
+  const plain = /^diff --git a\/(.+) b\/\1$/.exec(line) ??
+    /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
   return plain === null ? undefined : (plain[2] ?? plain[1] ?? '');
 }
 
@@ -256,7 +257,8 @@ export function evaluateProbes(input: {
           : added(scopedSource).some((line) => ledgerCall.test(line));
         break;
       case 'no_client_callback_grant':
-        results[probe] = !added(scopedSource).some((line) => /\bshowRewarded\s*\(|\brewardGranted\b/.test(line));
+        results[probe] =
+          !added(scopedSource).some((line) => /\bshowRewarded\s*\(|\brewardGranted\b/.test(line));
         break;
       case 'pure_package_clean':
         results[probe] = !added(scopedSource).some((line) => {

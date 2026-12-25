@@ -151,7 +151,11 @@ function evidence(gameRoot: string, value: unknown, label: string): GameplayE2EP
   const input = record(value, label);
   const file = text(input.file, `${label} file`);
   const current = collectGameplayE2EPathEvidence(gameRoot, file, label);
-  if (current.kind === 'symbolic-link' || current.kind !== input.kind || current.sha256 !== input.sha256) {
+  if (
+    current.kind === 'symbolic-link' ||
+    current.kind !== input.kind ||
+    current.sha256 !== input.sha256
+  ) {
     throw new Error(`${label} no longer matches its current file/directory hash.`);
   }
   return current;
@@ -234,7 +238,10 @@ export function readPerformanceAcceptanceEvidence(input: {
       || currentBudget.sha256 !== prepared.budgetEvidence.sha256) {
       throw new Error('Performance budget changed during acceptance.');
     }
-    if (!Array.isArray(report.measurements) || report.measurements.length !== prepared.budget.profiles.length) {
+    if (
+      !Array.isArray(report.measurements) ||
+      report.measurements.length !== prepared.budget.profiles.length
+    ) {
       throw new Error('Performance report must cover every budget profile exactly once.');
     }
     const seen = new Set<string>();
@@ -287,7 +294,11 @@ export function readPerformanceAcceptanceEvidence(input: {
       const retained = count(snapshot.retainedSamples, `${id} retainedSamples`);
       const frames = count(snapshot.frames, `${id} frames`);
       const excluded = count(snapshot.excludedFrames, `${id} excludedFrames`);
-      if (frames < retained || (budget.maxExcludedFrames !== undefined && excluded > budget.maxExcludedFrames)) {
+      if (
+        frames < retained ||
+        (budget.maxExcludedFrames !== undefined &&
+        excluded > budget.maxExcludedFrames)
+      ) {
         throw new Error(`${id} has inconsistent frame counts or too many excluded frames.`);
       }
       for (const [field, thresholds] of Object.entries(budget.metrics)) {

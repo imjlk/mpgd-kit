@@ -310,7 +310,11 @@ export function createAitCommerceProviderFromController(
   };
 
   const rememberOpenAttempt = (orderId: string, product: NormalizedAitIapProduct): void => {
-    if (reportedOrders.has(orderId) || hostFinishedOrders.has(orderId) || finishedOrders.has(orderId)) {
+    if (
+      reportedOrders.has(orderId) ||
+      hostFinishedOrders.has(orderId) ||
+      finishedOrders.has(orderId)
+    ) {
       return;
     }
     openAttempts.delete(orderId);

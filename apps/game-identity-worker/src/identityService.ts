@@ -98,8 +98,12 @@ export type IdentityResult<T> =
   | { readonly ok: false; readonly error: IdentityRefusal };
 
 export interface GuestIdentityService {
-  issueGuest(input: { readonly installationId: unknown }): Promise<IdentityResult<ServerGuestSessionCredentials>>;
-  refresh(input: { readonly refreshToken: unknown }): Promise<IdentityResult<ServerGuestSessionCredentials>>;
+  issueGuest(
+    input: { readonly installationId: unknown },
+  ): Promise<IdentityResult<ServerGuestSessionCredentials>>;
+  refresh(
+    input: { readonly refreshToken: unknown },
+  ): Promise<IdentityResult<ServerGuestSessionCredentials>>;
   /** Ends the token's family. An unknown or malformed token is not an error (RFC 7009 section 2.2). */
   revoke(input: { readonly refreshToken: unknown }): Promise<void>;
   /** The seam for account linking (Sign in with Apple, Google): not supported by this service. */
@@ -172,7 +176,10 @@ export function createGuestIdentityService(input: {
   const store = input.store;
   const log = input.log ?? ((message: string) => console.warn(message));
 
-  async function issueAccess(family: { readonly familyId: string; readonly playerId: string }, at: number) {
+  async function issueAccess(
+    family: { readonly familyId: string; readonly playerId: string },
+    at: number,
+  ) {
     const token = createOpaqueToken(accessTokenPrefix);
     const access: IdentityAccessToken = {
       tokenHash: await hashToken(token),
@@ -206,7 +213,11 @@ export function createGuestIdentityService(input: {
    * again when a logout finds the family already revoked, so a logout the
    * client retries also retries an end the game-services Worker missed.
    */
-  async function revoke(family: IdentitySessionFamily, reason: 'logout' | 'refresh-token-reuse', at: number) {
+  async function revoke(
+    family: IdentitySessionFamily,
+    reason: 'logout' | 'refresh-token-reuse',
+    at: number,
+  ) {
     await store.revokeFamily(family.familyId, reason, at);
     if (input.endNotificationSession === undefined) {
       return;
@@ -333,7 +344,9 @@ export function createGuestIdentityService(input: {
         const successor = await graceSuccessor(family, presented, refreshToken, at);
         if (successor !== undefined) {
           const { token, access } = await issueAccess(family, at);
-          if (await store.addAccessToken({ now: at, currentRefreshHash: family.currentRefreshHash, access })) {
+          if (
+            await store.addAccessToken({ now: at, currentRefreshHash: family.currentRefreshHash, access })
+          ) {
             return { ok: true, value: credentials(family, token, successor, access) };
           }
           raced = true;
@@ -475,7 +488,9 @@ export function createGuestIdentityService(input: {
   };
 }
 
-function resolveConfig(overrides: Partial<IdentityServiceConfig> | undefined): IdentityServiceConfig {
+function resolveConfig(
+  overrides: Partial<IdentityServiceConfig> | undefined,
+): IdentityServiceConfig {
   const config = { ...defaultIdentityServiceConfig, ...overrides };
   const positive = (value: number) => Number.isSafeInteger(value) && value > 0;
   if (!positive(config.accessTokenTtlMs) || !positive(config.refreshIdleMs)

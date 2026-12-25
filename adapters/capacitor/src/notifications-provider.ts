@@ -503,10 +503,15 @@ export function createCapacitorNotificationProvider(
   };
 
   /** The declared topic a push names; the payload is untrusted. */
-  const declaredTopicOf = (data: Record<string, unknown>): NotificationTopicDeclaration | undefined => {
+  const declaredTopicOf = (
+    data: Record<string, unknown>,
+  ): NotificationTopicDeclaration | undefined => {
     return mappedTopic(stringOf(data[capacitorNotificationDataKeys.topic]));
   };
-  const openedFromPush = (actionId: string, notification: PushSdkNotification | undefined): void => {
+  const openedFromPush = (
+    actionId: string,
+    notification: PushSdkNotification | undefined,
+  ): void => {
     if (actionId === 'dismiss') {
       // Firebase Messaging emits notificationActionPerformed for a swipe
       // dismiss (`UNNotificationDismissActionIdentifier`) and retains it
@@ -1495,7 +1500,9 @@ function matchesScheduled(
 }
 
 /** This provider's key, topic, and time from a local notification's `extra`, or `undefined` for another one. */
-function readLocalEntry(notification: LocalNotificationSdkEntry | undefined): LocalEntryExtra | undefined {
+function readLocalEntry(
+  notification: LocalNotificationSdkEntry | undefined,
+): LocalEntryExtra | undefined {
   const extra = notification?.extra;
   if (!isRecord(extra) || typeof notification?.id !== 'number') {
     return undefined;

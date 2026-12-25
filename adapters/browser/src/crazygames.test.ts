@@ -47,7 +47,9 @@ const input = {
 } as const;
 
 describe('CrazyGames interstitial adapter', () => {
-  it.each(['error', 'timeout', 'append'] as const)('retries a failed SDK %s without retaining scripts or rejected load promises', async (failure) => {
+  it.each(['error', 'timeout', 'append'] as const)('retries a failed SDK %s without retaining scripts or rejected load promises', async (
+    failure,
+  ) => {
     vi.useFakeTimers();
     try {
       const view: { CrazyGames?: { SDK: CrazyGamesSdk } } = {};
@@ -55,7 +57,9 @@ describe('CrazyGames interstitial adapter', () => {
       const document = {
         defaultView: view,
         createElement() { return { src: '', async: false, onload: null, onerror: null, remove: vi.fn() }; },
-        head: { appendChild(script: typeof scripts[number]) { scripts.push(script); if (failure === 'append' && scripts.length === 1) { throw new Error('append failed'); } } },
+        head: { appendChild(script: typeof scripts[number]) { scripts.push(script); if (
+          failure === 'append' && scripts.length === 1
+        ) { throw new Error('append failed'); } } },
       } as unknown as Document;
       const first = loadCrazyGamesSdk(document);
       expect(loadCrazyGamesSdk(document)).toBe(first);
@@ -116,7 +120,9 @@ describe('CrazyGames interstitial adapter', () => {
     expect(f.sdk.game.removeSettingsChangeListener).toHaveBeenCalledWith(listener);
   });
 
-  it.each(['local', 'crazygames'] as const)('maps %s midgame callbacks to one monotonic observation per subscriber', async (environment) => {
+  it.each(['local', 'crazygames'] as const)('maps %s midgame callbacks to one monotonic observation per subscriber', async (
+    environment,
+  ) => {
     const f = fixture(environment);
     const provider = createCrazyGamesAdProvider({ sdk: f.sdk, launch: 'full', placementIds: [input.placementId] });
     const first: AdPresentationEvent[] = [];
@@ -138,7 +144,9 @@ describe('CrazyGames interstitial adapter', () => {
     await expect(provider.show({ ...input, invocationId: 'unknown-placement', placementId: 'UNKNOWN' })).resolves.toMatchObject({ reason: 'configuration-required' });
   });
 
-  it.each(['unfilled', 'adblock', 'adCooldown', 'adsDisabledBasicLaunch'])('releases native ownership after %s before start', async (code) => {
+  it.each(['unfilled', 'adblock', 'adCooldown', 'adsDisabledBasicLaunch'])('releases native ownership after %s before start', async (
+    code,
+  ) => {
     const f = fixture();
     const provider = createCrazyGamesAdProvider({ sdk: f.sdk, launch: 'full' });
     const result = provider.show(input);
@@ -147,7 +155,9 @@ describe('CrazyGames interstitial adapter', () => {
     await expect(provider.getAvailability(input)).resolves.toEqual({ state: 'available' });
   });
 
-  it.each(['other', 'unfilled'])('treats %s adError after start as terminal without releasing a subsequent owner', async (code) => {
+  it.each(['other', 'unfilled'])('treats %s adError after start as terminal without releasing a subsequent owner', async (
+    code,
+  ) => {
     const f = fixture();
     const first = createCrazyGamesAdProvider({ sdk: f.sdk, launch: 'full' });
     const second = createCrazyGamesAdProvider({ sdk: f.sdk, launch: 'full' });

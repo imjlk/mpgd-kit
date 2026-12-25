@@ -196,7 +196,10 @@ export function createTutorialDirector<TDefinition extends TutorialDefinition>(
     }
   }
 
-  function notifyListener(listener: Listener, nextSnapshot: TutorialDirectorSnapshot<TDefinition>): void {
+  function notifyListener(
+    listener: Listener,
+    nextSnapshot: TutorialDirectorSnapshot<TDefinition>,
+  ): void {
     try {
       listener(nextSnapshot);
     } catch (error) {
@@ -255,7 +258,9 @@ export function createTutorialDirector<TDefinition extends TutorialDefinition>(
     return definition.steps[progress.completedStepIds.length] ?? null;
   }
 
-  function canAdvance(step: TutorialStepOf<TDefinition> | null): step is TutorialStepOf<TDefinition> {
+  function canAdvance(
+    step: TutorialStepOf<TDefinition> | null,
+  ): step is TutorialStepOf<TDefinition> {
     return !suspended
       && progress?.status === 'active'
       && step !== null

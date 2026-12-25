@@ -190,7 +190,10 @@ export interface CreateBridgeNotificationProviderInput {
     readonly local: boolean;
   };
   /** Sends one bridge request; the gateway's `request` fits. */
-  readonly request: <TData>(method: BridgeNotificationsV2Method, payload: unknown) => Promise<TData>;
+  readonly request: <TData>(
+    method: BridgeNotificationsV2Method,
+    payload: unknown,
+  ) => Promise<TData>;
   readonly subscribe: (listener: (event: BridgeNotificationsEvent) => void) => () => void;
 }
 

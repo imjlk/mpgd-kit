@@ -3631,7 +3631,10 @@ async function packageAndReadFixture(
 }
 
 /** Execute only these synchronous, export-free fixture entries, independently of minified names. */
-function executeBundledFixtureModule<T extends Record<string, unknown>>(html: string, context: T): T {
+function executeBundledFixtureModule<T extends Record<string, unknown>>(
+  html: string,
+  context: T,
+): T {
   const entry = /<script type="module">([\s\S]*?)<\/script>/u.exec(html)?.[1];
   assert.ok(entry, 'Expected a retained fixture entry module.');
   new Script(entry).runInNewContext(context);

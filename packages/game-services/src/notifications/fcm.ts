@@ -366,7 +366,8 @@ export function classifyFcmError(input: {
 }): NotificationRemoteDeliveryAnswer {
   const error = isRecord(input.body) && isRecord(input.body.error) ? input.body.error : undefined;
   const details = errorDetailsOf(input.body);
-  const raw = errorCodeOf(details) ?? (typeof error?.status === 'string' ? error.status : undefined);
+  const raw = errorCodeOf(details) ??
+    (typeof error?.status === 'string' ? error.status : undefined);
   // FCM's own codes are short upper-case words; anything else is cut down before it reaches logs.
   const code = raw === undefined ? undefined : providerCodeOf(raw);
   const rateLimited = (): NotificationRemoteDeliveryAnswer => ({
@@ -576,7 +577,9 @@ function fcmErrorCodeOf(body: unknown): string | undefined {
   return errorCodeOf(errorDetailsOf(body));
 }
 
-async function readJson(response: Response): Promise<Readonly<Record<string, unknown>> | undefined> {
+async function readJson(
+  response: Response,
+): Promise<Readonly<Record<string, unknown>> | undefined> {
   try {
     const parsed: unknown = await response.json();
     return isRecord(parsed) ? parsed : undefined;

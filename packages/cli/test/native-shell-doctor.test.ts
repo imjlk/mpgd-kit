@@ -730,7 +730,10 @@ try {
       readonly dependencies?: Record<string, string>;
       readonly devDependencies?: Record<string, string>;
     };
-    const section = (field: string, dependencies: Readonly<Record<string, string>> | undefined): string[] =>
+    const section = (
+      field: string,
+      dependencies: Readonly<Record<string, string>> | undefined,
+    ): string[] =>
       Object.keys(dependencies ?? {}).length === 0 ? [] : [
         `    ${field}:`,
         ...Object.entries(dependencies ?? {}).flatMap(([name, specifier]) => [

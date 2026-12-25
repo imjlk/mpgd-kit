@@ -576,7 +576,11 @@ export function retryAfterOf(response: Response, now: number): number | undefine
   return undefined;
 }
 
-async function importPrivateKey(subtle: SubtleCrypto, pem: string, label: string): Promise<CryptoKey> {
+async function importPrivateKey(
+  subtle: SubtleCrypto,
+  pem: string,
+  label: string,
+): Promise<CryptoKey> {
   const body = pem
     .replace(/-----(?:BEGIN|END) PRIVATE KEY-----/gu, '')
     .replace(/\\n|\s/gu, '');

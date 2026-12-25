@@ -77,7 +77,9 @@ export interface RunNativeDeploymentInput {
 }
 
 /** Reserve once, build only missing targets, then submit the recorded binaries. */
-export async function runNativeDeployment(input: RunNativeDeploymentInput): Promise<NativeReleaseStatus> {
+export async function runNativeDeployment(
+  input: RunNativeDeploymentInput,
+): Promise<NativeReleaseStatus> {
   if (!input.approved) {
     throw new Error('Native deployment requires explicit internal-test approval.');
   }

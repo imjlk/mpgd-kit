@@ -160,7 +160,9 @@ export function isPlatformIntegrityRequestHash(value: unknown): value is string 
  * a hash. A server that hashes text a client sent treats that rejection as a
  * request it cannot bind.
  */
-export async function createPlatformIntegrityRequestHash(parts: readonly string[]): Promise<string> {
+export async function createPlatformIntegrityRequestHash(
+  parts: readonly string[],
+): Promise<string> {
   if (!Array.isArray(parts) || parts.length === 0) {
     throw new TypeError('An integrity request hash needs at least one string part.');
   }
@@ -240,7 +242,9 @@ export function createUnsupportedPlatformIntegrityProvider(): PlatformIntegrityP
  * provider only as a lowercase name, a failure code only as an upper-case
  * identifier. The result is a fresh frozen copy.
  */
-export function readPlatformIntegrityTokenResult(value: unknown): PlatformIntegrityTokenResult | undefined {
+export function readPlatformIntegrityTokenResult(
+  value: unknown,
+): PlatformIntegrityTokenResult | undefined {
   try {
     if (!isPlainRecord(value)) {
       return undefined;
@@ -271,7 +275,8 @@ export function readPlatformIntegrityTokenResult(value: unknown): PlatformIntegr
 }
 
 function isFailureReason(value: unknown): value is PlatformIntegrityFailureReason {
-  return typeof value === 'string' && (platformIntegrityFailureReasons as readonly string[]).includes(value);
+  return typeof value === 'string' &&
+    (platformIntegrityFailureReasons as readonly string[]).includes(value);
 }
 
 function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -291,7 +296,8 @@ function toBase64Url(bytes: Uint8Array): string {
     const second = bytes[index + 1];
     const third = bytes[index + 2];
     const triple = (first << 16) | ((second ?? 0) << 8) | (third ?? 0);
-    text += base64UrlAlphabet.charAt((triple >> 18) & 63) + base64UrlAlphabet.charAt((triple >> 12) & 63);
+    text +=
+      base64UrlAlphabet.charAt((triple >> 18) & 63) + base64UrlAlphabet.charAt((triple >> 12) & 63);
     if (second !== undefined) {
       text += base64UrlAlphabet.charAt((triple >> 6) & 63);
     }

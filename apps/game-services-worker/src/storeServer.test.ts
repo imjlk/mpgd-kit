@@ -138,7 +138,8 @@ try {
 
     // Apple reverses the refund: kept as a D1 ledger note, answered 200, no re-grant.
     const refundAnswer = answer;
-    answer = { ...refundAnswer, notificationType: 'REFUND_REVERSED', notificationUUID: 'worker-reversed-1' };
+    answer =
+      { ...refundAnswer, notificationType: 'REFUND_REVERSED', notificationUUID: 'worker-reversed-1' };
     const reversed = await post(appStoreNotificationPaths.Production, payload);
     assert.equal(reversed.status, 200);
     assert.deepEqual(
@@ -157,7 +158,8 @@ try {
       true,
       'a redelivered reversal keeps one note',
     );
-    const notes = await store.findEntitlementNotes?.({ ledgerEntryIds: [grant.ledgerEntryId] }) ?? [];
+    const notes = await store.findEntitlementNotes?.({ ledgerEntryIds: [grant.ledgerEntryId] }) ??
+      [];
     assert.equal(notes.length, 1);
     assert.equal(notes[0]?.revocationLedgerEntryId, revocation?.ledgerEntryId);
     assert.equal(

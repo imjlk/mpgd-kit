@@ -142,7 +142,11 @@ async function verifyConfigTarget(configTarget: (typeof configTargets)[number]):
     const expectedAdapterSupported = supportsIntegration(targetGateway.gateway, integration);
     // Explicit opt-outs take precedence even when a provider is absent.
     let expectedRuntimeState = expectedConfiguredState;
-    if (!expectedAdapterSupported && expectedConfiguredState !== 'disabled' && expectedConfiguredState !== 'unsupported') {
+    if (
+      !expectedAdapterSupported &&
+      expectedConfiguredState !== 'disabled' &&
+      expectedConfiguredState !== 'unsupported'
+    ) {
       expectedRuntimeState = 'unsupported';
     }
 

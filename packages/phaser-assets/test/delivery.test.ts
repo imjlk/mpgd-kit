@@ -121,7 +121,9 @@ const startGatedOrigin = async (): Promise<{
   const files = new Map<string, ServedFile>();
   const requests: string[] = [];
   const gates = new Map<string, { readonly promise: Promise<void>; readonly release: () => void }>();
-  const gateFor = (path: string): { readonly promise: Promise<void>; readonly release: () => void } => {
+  const gateFor = (
+    path: string,
+  ): { readonly promise: Promise<void>; readonly release: () => void } => {
     let entry = gates.get(path);
     if (entry === undefined) {
       let release!: () => void;
@@ -258,7 +260,9 @@ const decodeRequest = (
   posted: readonly ArchiveWorkerRequest[],
   index: number,
 ): { readonly limits: { readonly decodeDeadlineMs: number } } | undefined => {
-  const requests = posted.filter((message): message is Extract<ArchiveWorkerRequest, { type: 'decode' }> =>
+  const requests = posted.filter((
+    message,
+  ): message is Extract<ArchiveWorkerRequest, { type: 'decode' }> =>
     message.type === 'decode');
   return requests[index];
 };
@@ -813,7 +817,9 @@ describe('phaser pack delivery', () => {
     delivery.dispose();
   });
 
-  it.each(['handle', 'reader'])('pins resident dependencies while a prior %s releases during preparation', async (owner) => {
+  it.each(['handle', 'reader'])('pins resident dependencies while a prior %s releases during preparation', async (
+    owner,
+  ) => {
     for (const cancel of [false, true]) {
       const origin = await startGatedOrigin();
       servers.push(origin);
@@ -2232,7 +2238,9 @@ describe('queued preparations', () => {
 });
 
 describe('readFile', () => {
-  it.each(['files', 'zip'] as const)('reads texture, atlas and audio Blobs from %s without a loader', async (deliveryKind) => {
+  it.each(['files', 'zip'] as const)('reads texture, atlas and audio Blobs from %s without a loader', async (
+    deliveryKind,
+  ) => {
     const origin = await startOrigin();
     servers.push(origin);
     const atlas = new TextEncoder().encode('{"frames":{}}');
@@ -2280,7 +2288,9 @@ describe('readFile', () => {
     expect(delivery.snapshot().archiveRequests).toBe(deliveryKind === 'zip' ? 1 : 0);
     delivery.dispose();
   });
-  it.each([false, true])('returns body, reader and budgets before settling (corrupt=%s)', async (corrupt) => {
+  it.each([false, true])('returns body, reader and budgets before settling (corrupt=%s)', async (
+    corrupt,
+  ) => {
     const origin = await startOrigin();
     servers.push(origin);
     const { manifest, packFiles } = buildManifest([{ id: 'solo', delivery: 'files' }]);
@@ -2321,7 +2331,9 @@ describe('readFile', () => {
     expect(new Set(events.map((event) => event.operationId)).size).toBe(1);
     delivery.dispose();
   });
-  it.each(['cancel', 'dispose'] as const)('rejects missing roles and %ss while waiting on the byte budget', async (end) => {
+  it.each(['cancel', 'dispose'] as const)('rejects missing roles and %ss while waiting on the byte budget', async (
+    end,
+  ) => {
     const origin = await startOrigin();
     servers.push(origin);
     const { manifest, packFiles } = buildManifest([{ id: 'solo', delivery: 'zip', zip: zipFixture() }]);
@@ -2379,7 +2391,9 @@ describe('preparation terminal retries', () => {
 });
 
 describe('readFile budget denials', () => {
-  it.each(['bytes', 'transfers'] as const)('classifies %s permit rejection and returns owned resources', async (port) => {
+  it.each(['bytes', 'transfers'] as const)('classifies %s permit rejection and returns owned resources', async (
+    port,
+  ) => {
     const origin = await startOrigin();
     servers.push(origin);
     const { manifest, packFiles } = buildManifest([{ id: 'solo', delivery: 'files' }]);

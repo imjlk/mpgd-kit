@@ -335,7 +335,9 @@ export interface CapacitorShellStarterPlan {
  * Existing Android/iOS projects, signing files, and custom controllers are
  * never rewritten by this initializer.
  */
-export function planCapacitorShellStarter(input: CapacitorShellStarterInput): CapacitorShellStarterPlan {
+export function planCapacitorShellStarter(
+  input: CapacitorShellStarterInput,
+): CapacitorShellStarterPlan {
   if (!existsSync(input.gameRoot)) {
     throw new Error(`Game root does not exist: ${input.gameRoot}`);
   }
@@ -664,7 +666,10 @@ export function planCapacitorShellStarter(input: CapacitorShellStarterInput): Ca
     // What the provider leaves behind always includes its messaging plugin.
     // Local notifications alone are a setup of the game's own (reminders
     // without push), which the provider never owned.
-    if (notifications === undefined && existingShellDependencies[notificationsMessagingPlugin] !== undefined) {
+    if (
+      notifications === undefined &&
+      existingShellDependencies[notificationsMessagingPlugin] !== undefined
+    ) {
       for (const name of notificationsShellPlugins) {
         if (existingShellDependencies[name] !== undefined) {
           warnings.push(
@@ -4203,7 +4208,10 @@ function planProviderGatewayWiring(
     const current = readExisting(safeDestination(gameRoot, plugin.gatewayFile));
     // Wired means the gateway calls the plugin's service-provider factory; a
     // type-only or unused import of the package does not register anything.
-    if (current !== undefined && new RegExp(`\\b${plugin.gatewayFactory}\\s*\\(`, 'u').test(current)) {
+    if (
+      current !== undefined &&
+      new RegExp(`\\b${plugin.gatewayFactory}\\s*\\(`, 'u').test(current)
+    ) {
       continue;
     }
     const register = `register ${plugin.gatewayFactory} from ${plugin.packageName} there so the `
@@ -4774,7 +4782,10 @@ function planNotificationsProvider(input: {
   if (rendererWarning !== undefined) {
     warnings.push(rendererWarning);
   }
-  if (readExisting(safeDestination(gameRoot, `${shellPath}/android/app/google-services.json`)) === undefined) {
+  if (
+    readExisting(safeDestination(gameRoot, `${shellPath}/android/app/google-services.json`)) ===
+    undefined
+  ) {
     warnings.push(
       `Android push needs ${shellPath}/android/app/google-services.json from the Firebase console `
         + '(see the mpgd-kit Firebase guide); without it the push half fails closed.',
@@ -4930,7 +4941,11 @@ function declarationCandidates(base: string): readonly string[] {
  * the adapter's settings opener: an uninstalled or unreadable package, a
  * module it cannot read, or an `export *` from another package.
  */
-function installedPackageLacksExport(gameRoot: string, packageName: string, exportName: string): boolean {
+function installedPackageLacksExport(
+  gameRoot: string,
+  packageName: string,
+  exportName: string,
+): boolean {
   // Only a plain identifier is searched for; anything else is not proof of absence.
   if (!/^[A-Za-z_$][\w$]*$/u.test(exportName)) {
     return false;
@@ -4989,7 +5004,10 @@ function installedPackageLacksExport(gameRoot: string, packageName: string, expo
 }
 
 /** The game's installed `packageName` manifest, or `undefined` when it is missing or unreadable. */
-function readInstalledManifest(gameRoot: string, packageName: string): Record<string, unknown> | undefined {
+function readInstalledManifest(
+  gameRoot: string,
+  packageName: string,
+): Record<string, unknown> | undefined {
   try {
     const source = readExisting(path.join(gameRoot, 'node_modules', packageName, 'package.json'));
     return source === undefined

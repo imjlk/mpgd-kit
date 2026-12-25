@@ -84,7 +84,10 @@ describe('root-relative routes', () => {
   it('matches HTTP(S) URL component serialization and dot segments', () => {
     const components = ['', ' ', 'é', '😀', '\uD800', '\uDC00', "'", '"', '<', '>', '^', '`', '{', '}', '[', ']', '\\', '%', '%2e', '%2E%2e', '..', '.', '%2f', '%3f', '?', '#'];
     for (const part of components) {
-      for (const input of [`/a/${part}/b`, `/a/${part}`, `/a?q=${part}#tail`, `/a#${part}`, `/a/${part}/../b`]) {
+      for (
+        const input of
+        [`/a/${part}/b`, `/a/${part}`, `/a?q=${part}#tail`, `/a#${part}`, `/a/${part}/../b`]
+      ) {
         const parsed = new URL(input, base);
         const expected = hasNetworkPathPrefix(parsed.pathname)
           ? undefined
@@ -106,7 +109,10 @@ describe('root-relative routes', () => {
       expect(normalizeRootRelativeRoute(input), JSON.stringify(input)).toBeUndefined();
     }
 
-    for (const input of ['', 'daily', './daily', '?q=1', ' /daily', 'https://game.example/daily', '\\\\evil.example/daily']) {
+    for (
+      const input of
+      ['', 'daily', './daily', '?q=1', ' /daily', 'https://game.example/daily', '\\\\evil.example/daily']
+    ) {
       expect(normalizeRootRelativeRoute(input), JSON.stringify(input)).toBeUndefined();
     }
   });

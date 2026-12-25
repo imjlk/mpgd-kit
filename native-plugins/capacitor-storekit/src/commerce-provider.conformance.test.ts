@@ -245,7 +245,9 @@ function createVectorProvider(context: CommerceConformanceContext): {
   };
 }
 
-function createBridgedVectorProvider(context: CommerceConformanceContext): CommerceConformanceHarness {
+function createBridgedVectorProvider(
+  context: CommerceConformanceContext,
+): CommerceConformanceHarness {
   const { plugin, actor } = createConformancePlugin(context);
   const gateway = createCapacitorPlatformGateway({
     target: 'ios',

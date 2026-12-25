@@ -124,7 +124,9 @@ try {
       },
     },
     GAME_SERVICES_NOTIFICATIONS_IDENTITY: {
-      async resolveNotificationRecipient({ playerId }: { readonly provider: string; readonly playerId: string }) {
+      async resolveNotificationRecipient(
+        { playerId }: { readonly provider: string; readonly playerId: string },
+      ) {
         identityLookups += 1;
         return playerId.startsWith('p-')
           ? String(1_000_000 + Number(playerId.replace(/^p-[a-z]+-/u, '')))
@@ -137,7 +139,10 @@ try {
   console.info('Bulk limits on D1 with tombstones:', limits);
   const audience = (name: string, count = recipientsPerCall) =>
     Array.from({ length: count }, (_, index) => ({ player: `p-${name}-${index + 1}` }));
-  const send = async (idempotencyKey: string, recipients: readonly { readonly player: string }[]) => {
+  const send = async (
+    idempotencyKey: string,
+    recipients: readonly { readonly player: string }[],
+  ) => {
     counted.reset();
     identityLookups = 0;
     const calls = partnerCalls.length;

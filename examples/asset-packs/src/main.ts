@@ -140,7 +140,8 @@ const failureTextOf = (event: PhaserPackDeliveryEvent): string => {
   const extras: string[] = [];
   if (error.details.stage !== undefined) extras.push(`stage ${error.details.stage}`);
   if (error.details.httpStatus !== undefined) extras.push(`HTTP ${error.details.httpStatus}`);
-  if (error.details.decoderStatus !== undefined) extras.push(`decoder ${error.details.decoderStatus}`);
+  if (error.details.decoderStatus !== undefined)
+    extras.push(`decoder ${error.details.decoderStatus}`);
   if (error.details.decoderCode !== undefined) extras.push(`code ${error.details.decoderCode}`);
   return [error.code, ...extras].join(' · ');
 };
@@ -184,7 +185,8 @@ const onDeliveryEvent = (event: PhaserPackDeliveryEvent): void => {
       observed.terminal = failureTextOf(event);
     }
   } else {
-    observed.fileRead = `${event.packId}/${event.assetKey ?? '?'} · ${event.phase} · ${progressTextOf(event)}`;
+    observed.fileRead =
+      `${event.packId}/${event.assetKey ?? '?'} · ${event.phase} · ${progressTextOf(event)}`;
   }
   renderStatus();
 };
@@ -274,7 +276,11 @@ function setupPrefetch(): void {
   });
   prefetch = current;
   current.setIdle(true);
-  for (const id of ['grove', 'dunes']) void current.enqueue(id).then(() => { if (prefetch === current) renderStatus(); });
+  for (const id of ['grove', 'dunes'])
+    void current.enqueue(id).then(() => { if (
+    prefetch === current
+  )
+    renderStatus(); });
 }
 let delivery: PhaserPackDelivery | undefined;
 let unsubscribeDelivery: (() => void) | undefined;
@@ -368,17 +374,26 @@ class Board extends Phaser.Scene {
       const ground = required(theme, 'ground');
       const pilot = required('shared', 'pilot');
       const groundFrame = theme === 'grove' ? 'ground' : undefined;
-      if (theme === 'grove' && (!this.textures.get(ground).has('ground') || !this.textures.get(ground).has('stone'))) throw new Error('Missing required terrain frames');
-      if (![0, 1, 2, 3].every((frame) => this.textures.get(pilot).has(String(frame)))) throw new Error('Missing explorer frames');
+      if (
+        theme === 'grove' &&
+        (!this.textures.get(ground).has('ground') ||
+        !this.textures.get(ground).has('stone'))
+      )
+        throw new Error('Missing required terrain frames');
+      if (![0, 1, 2, 3].every((frame) => this.textures.get(pilot).has(String(frame))))
+        throw new Error('Missing explorer frames');
       const frame = this.textures.get(ground).get(groundFrame);
-      if (frame.width <= 0 || frame.height <= 0) throw new Error('Invalid prepared ground dimensions');
+      if (frame.width <= 0 || frame.height <= 0)
+        throw new Error('Invalid prepared ground dimensions');
       nextLayer = this.add.container().setVisible(false);
       // Construct the replacement before destroying any users of the old lease.
       // Prepared images avoid a first-frame TileSprite pattern cache.
       for (let y = 0; y < 540; y += frame.height) {
-        for (let x = 0; x < 960; x += frame.width) nextLayer.add(this.add.image(x, y, ground, groundFrame).setOrigin(0));
+        for (let x = 0; x < 960; x += frame.width)
+          nextLayer.add(this.add.image(x, y, ground, groundFrame).setOrigin(0));
       }
-      if (theme === 'grove') nextLayer.add(this.add.image(210, 170, ground, 'stone').setDisplaySize(220, 120));
+      if (theme === 'grove')
+        nextLayer.add(this.add.image(210, 170, ground, 'stone').setDisplaySize(220, 120));
       nextLayer.add(this.add.rectangle(480, 488, 310, 42, 0x102226, .85));
       nextLayer.add(
         this.add.text(480, 488, theme === 'grove' ? 'THE GROVE' : 'THE DUNES', { fontFamily: 'monospace', fontSize: '16px', color: '#eef1d6' }).setOrigin(
@@ -455,11 +470,16 @@ class Board extends Phaser.Scene {
   }
   override update(time: number, delta: number): void {
     if (model.phase !== 'playing' || !this.hero) return;
-    const moving = this.cursors.right.isDown || this.cursors.left.isDown || this.cursors.up.isDown || this.cursors.down.isDown;
+    const moving = this.cursors.right.isDown ||
+      this.cursors.left.isDown ||
+      this.cursors.up.isDown ||
+      this.cursors.down.isDown;
     this.hero.setFrame(moving ? Math.floor(time / 140) % 4 : 1);
     const distance = Math.min(delta, 50) * .18;
-    this.hero.x = Phaser.Math.Clamp(this.hero.x + (Number(this.cursors.right.isDown) - Number(this.cursors.left.isDown)) * distance, 32, 928);
-    this.hero.y = Phaser.Math.Clamp(this.hero.y + (Number(this.cursors.down.isDown) - Number(this.cursors.up.isDown)) * distance, 32, 448);
+    this.hero.x =
+      Phaser.Math.Clamp(this.hero.x + (Number(this.cursors.right.isDown) - Number(this.cursors.left.isDown)) * distance, 32, 928);
+    this.hero.y =
+      Phaser.Math.Clamp(this.hero.y + (Number(this.cursors.down.isDown) - Number(this.cursors.up.isDown)) * distance, 32, 448);
   }
 }
 
@@ -517,7 +537,9 @@ function renderStatus(): void {
   controls.grove!.disabled = controls.dunes!.disabled = model.phase === 'booting' || !packs;
   controls.cancel!.disabled = model.phase !== 'preparing';
   controls.retry!.disabled = model.phase !== 'error';
-  controls.unload!.disabled = model.phase === 'booting' || (model.phase === 'idle' && !model.current);
+  controls.unload!.disabled =
+    model.phase === 'booting' || (model.phase === 'idle' &&
+    !model.current);
   controls.sound!.hidden = !audioEnabled;
   controls.sound!.disabled = model.phase !== 'playing';
   const deliveryLabels: Record<string, string> = {
@@ -533,7 +555,8 @@ function renderStatus(): void {
   progress.value = model.ready;
   const resources = packs?.snapshot() ?? [];
   element('resident').textContent = String(resources.filter((resource) => resource.ready).length);
-  element('memory').textContent = `RGBA estimate: ${resources.filter((resource) => resource.ready).reduce((sum, resource) => sum + resource.rgbaEstimate, 0).toLocaleString()} bytes`;
+  element('memory').textContent =
+    `RGBA estimate: ${resources.filter((resource) => resource.ready).reduce((sum, resource) => sum + resource.rgbaEstimate, 0).toLocaleString()} bytes`;
 }
 
 function enter(theme: Theme): void {
@@ -575,7 +598,12 @@ function enter(theme: Theme): void {
   });
 }
 
-async function runEnter(theme: Theme, ticket: number, controller: AbortController, requestedAt: number): Promise<void> {
+async function runEnter(
+  theme: Theme,
+  ticket: number,
+  controller: AbortController,
+  requestedAt: number,
+): Promise<void> {
   if (!packs || ticket !== sequence) return;
   const acquireOptions = {
     signal: controller.signal,
@@ -849,14 +877,16 @@ function state() {
 }
 function wireWindowHooks(): void {
   window.render_game_to_text = () => JSON.stringify(state());
-  window.__artifact_cache_faults = (): Record<string, boolean> => ({ ...(artifactCache?.faults ?? {}) });
+  window.__artifact_cache_faults =
+    (): Record<string, boolean> => ({ ...(artifactCache?.faults ?? {}) });
   window.__artifact_cache_set_fault = (name: string): void => {
     if (artifactCache !== undefined) {
       (artifactCache.faults as Record<string, boolean>)[name] = true;
     }
   };
   window.__artifact_cache_usage = (): Promise<PhaserPackCacheUsage> =>
-    artifactCache?.usage(PERSISTENT_CACHE_NAMESPACE) ?? Promise.resolve({ records: -1, totalBytes: -1 });
+    artifactCache?.usage(PERSISTENT_CACHE_NAMESPACE) ??
+      Promise.resolve({ records: -1, totalBytes: -1 });
   window.__artifact_cache_delete = (identity: string): Promise<boolean> =>
     artifactCache?.deleteRecord(identity) ?? Promise.resolve(false);
   window.__artifact_cache_delete_key = (key: PhaserPackCacheKey): Promise<boolean> =>

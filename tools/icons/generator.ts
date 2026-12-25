@@ -385,7 +385,10 @@ async function resolveOutputImage(input: {
   readonly renderSource: ValidatedBrandImage;
   readonly variantSources: Partial<Record<BrandImageVariant, ValidatedBrandImage>>;
 }): Promise<ValidatedBrandImage | undefined> {
-  if (input.output.sourceVariant === 'background' && input.appIcon.variants?.background === undefined) {
+  if (
+    input.output.sourceVariant === 'background' &&
+    input.appIcon.variants?.background === undefined
+  ) {
     return undefined;
   }
 

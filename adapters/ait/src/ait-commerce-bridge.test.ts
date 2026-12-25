@@ -42,7 +42,11 @@ function setup(options: { readonly configured?: boolean } = {}) {
   return { host, bridge, gateway };
 }
 
-function request(method: BridgeRequest['method'], payload: unknown, id = `${method}:test`): BridgeRequest {
+function request(
+  method: BridgeRequest['method'],
+  payload: unknown,
+  id = `${method}:test`,
+): BridgeRequest {
   return {
     id,
     method,

@@ -289,7 +289,9 @@ export function createAitNotificationProvider(
           // absorbed: the host keeps that agreement, so report it rather than
           // lose its evidence. This topic and the rest were not decided, so
           // the next request asks again.
-          if (decided.size === 0 || !(isThrownInstance(error, NotificationError) && error.retryable)) {
+          if (
+            decided.size === 0 || !(isThrownInstance(error, NotificationError) && error.retryable)
+          ) {
             throw error;
           }
           console.warn('AIT notification agreement failed after earlier answers.', error);
@@ -563,7 +565,9 @@ const maximumLandingRouteLength = 2048;
  * link naming another app or host cannot change the route's origin. A URL
  * with a control character is not an open.
  */
-export function readAitNotificationLanding(url: string | undefined): AitNotificationLanding | undefined {
+export function readAitNotificationLanding(
+  url: string | undefined,
+): AitNotificationLanding | undefined {
   if (url === undefined || hasRouteControlCharacter(url)) {
     return undefined;
   }

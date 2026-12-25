@@ -57,7 +57,9 @@ describe('acquireDeliveredPack', () => {
     expect(f.prepared.release).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])('returns preparation after an acquisition failure (synchronous=%s)', async (sync) => {
+  it.each([false, true])('returns preparation after an acquisition failure (synchronous=%s)', async (
+    sync,
+  ) => {
     const f = fixture();
     const reason = new Error('decode failed');
     f.loader.acquire.mockImplementation(() => {

@@ -64,7 +64,11 @@ export interface TestFlightBetaReviewSubmission {
 export interface TestFlightDistributionPort {
   readAppBundleId(appId: string): Promise<string>;
   /** The build with this marketing version and build number, if App Store Connect has it. */
-  findBuild(appId: string, marketingVersion: string, buildNumber: string): Promise<TestFlightBuild | undefined>;
+  findBuild(
+    appId: string,
+    marketingVersion: string,
+    buildNumber: string,
+  ): Promise<TestFlightBuild | undefined>;
   listGroups(appId: string): Promise<readonly TestFlightGroup[]>;
   readBuildBetaState(buildId: string): Promise<TestFlightBuildBetaState>;
   /** IDs of the groups that contain the build; throws when the lookup is incomplete. */
@@ -75,7 +79,10 @@ export interface TestFlightDistributionPort {
   /** Creates or updates the "What to Test" text of one locale. */
   putWhatToTest(buildId: string, locale: string, text: string): Promise<void>;
   readBetaReviewDetail(appId: string): Promise<TestFlightBetaReviewDetail>;
-  updateBetaReviewDetail(detailId: string, changes: TestFlightBetaReviewDetailChanges): Promise<void>;
+  updateBetaReviewDetail(
+    detailId: string,
+    changes: TestFlightBetaReviewDetailChanges,
+  ): Promise<void>;
   listBetaReviewSubmissions(buildId: string): Promise<readonly TestFlightBetaReviewSubmission[]>;
   submitForBetaReview(buildId: string): Promise<TestFlightBetaReviewSubmission>;
 }

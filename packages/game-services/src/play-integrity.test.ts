@@ -73,7 +73,10 @@ interface Call {
   readonly init: RequestInit;
 }
 
-function clientAnswering(answer: (call: Call) => Response | Promise<Response>, dropped: string[] = []) {
+function clientAnswering(
+  answer: (call: Call) => Response | Promise<Response>,
+  dropped: string[] = [],
+) {
   const calls: Call[] = [];
   const client = createPlayIntegrityClient({
     getAccessToken: () => accessToken,
@@ -93,7 +96,11 @@ function decoding(payload: unknown): PlayIntegrityClient {
   return clientAnswering(() => Response.json({ tokenPayloadExternal: payload })).client;
 }
 
-function googleError(status: number, googleStatus: string, headers: Record<string, string> = {}): Response {
+function googleError(
+  status: number,
+  googleStatus: string,
+  headers: Record<string, string> = {},
+): Response {
   return Response.json(
     { error: { code: status, message: `Detail naming ${integrityToken}`, status: googleStatus } },
     { status, headers },

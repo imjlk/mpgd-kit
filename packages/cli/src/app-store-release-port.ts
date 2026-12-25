@@ -121,7 +121,9 @@ export interface AscReleasePort {
     readonly buildNumber?: string;
   }): Promise<AscReleaseBuild[]>;
   /** The build attached to the version, if any. */
-  readAttachedBuild(versionId: string): Promise<{ readonly id: string; readonly buildNumber?: string } | undefined>;
+  readAttachedBuild(
+    versionId: string,
+  ): Promise<{ readonly id: string; readonly buildNumber?: string } | undefined>;
   /** `undefined` when the version has no App Review information yet. */
   readReviewDetail(versionId: string): Promise<AscReviewDetail | undefined>;
   /** `undefined` when the version has no phased release. */
@@ -147,8 +149,12 @@ export interface AscReleasePort {
     readonly earliestReleaseDate?: string;
   }): Promise<void>;
   attachBuild(input: { readonly versionId: string; readonly buildId: string }): Promise<void>;
-  createReviewDetail(input: { readonly versionId: string; readonly fields: AscReviewDetailWrite }): Promise<void>;
-  updateReviewDetail(input: { readonly detailId: string; readonly fields: AscReviewDetailWrite }): Promise<void>;
+  createReviewDetail(
+    input: { readonly versionId: string; readonly fields: AscReviewDetailWrite },
+  ): Promise<void>;
+  updateReviewDetail(
+    input: { readonly detailId: string; readonly fields: AscReviewDetailWrite },
+  ): Promise<void>;
   /** A new phased release in INACTIVE: it starts when the version is released. */
   createPhasedRelease(versionId: string): Promise<void>;
   deletePhasedRelease(phasedReleaseId: string): Promise<void>;

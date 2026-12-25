@@ -85,7 +85,9 @@ export function createInlineBannerManager(input: InlineBannerOptions): InlineBan
       }
       const revision = ++acquisitionRevision;
       const parent = input.gameRoot.parentElement;
-      if (ownedParent !== null && ownedParent !== parent && parentManagers.get(ownedParent) === destroyManager) {
+      if (
+        ownedParent !== null && ownedParent !== parent && parentManagers.get(ownedParent) === destroyManager
+      ) {
         parentManagers.delete(ownedParent);
       }
       ownedParent = parent;

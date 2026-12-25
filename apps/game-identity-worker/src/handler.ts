@@ -72,7 +72,9 @@ export function resolveIdentityService(
           endNotificationSession: async (sessionId: string) => {
             const answer = await env.GAME_SERVICES?.endNotificationSession({ sessionId });
             // The game-services Worker answers notifications errors as `{ ok: false, error }`.
-            if (typeof answer === 'object' && answer !== null && 'ok' in answer && answer.ok === false) {
+            if (
+              typeof answer === 'object' && answer !== null && 'ok' in answer && answer.ok === false
+            ) {
               throw new Error('endNotificationSession answered an error');
             }
           },
@@ -192,7 +194,11 @@ export function createIdentityFetchHandler(
     }
     // The memory store keeps sessions in one isolate: a deployment left on it
     // would lose its guests at every isolate restart, so it serves local hosts only.
-    if (env.MPGD_STORE === 'memory' && overrides.store === undefined && !isLocalDevelopmentHost(url.hostname)) {
+    if (
+      env.MPGD_STORE === 'memory' &&
+      overrides.store === undefined &&
+      !isLocalDevelopmentHost(url.hostname)
+    ) {
       console.error(
         '[identity] MPGD_STORE = "memory" serves local development hosts only (loopback, *.localhost, '
           + '10.0.2.2); a device on the LAN or a deployment needs MPGD_STORE = "d1".',
@@ -267,7 +273,9 @@ function answer(
     : json({ error: result.error }, refusalStatus[result.error]);
 }
 
-async function readJsonBody(request: Request): Promise<Readonly<Record<string, unknown>> | undefined> {
+async function readJsonBody(
+  request: Request,
+): Promise<Readonly<Record<string, unknown>> | undefined> {
   const declared = Number(request.headers.get('Content-Length') ?? '0');
   if (declared > identityRequestBodyLimitBytes || request.body === null) {
     return undefined;
@@ -303,7 +311,11 @@ async function readJsonBody(request: Request): Promise<Readonly<Record<string, u
   }
 }
 
-function json(body: unknown, status: number, extraHeaders: Readonly<Record<string, string>> = {}): Response {
+function json(
+  body: unknown,
+  status: number,
+  extraHeaders: Readonly<Record<string, string>> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {

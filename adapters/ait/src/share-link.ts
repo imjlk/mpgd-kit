@@ -73,7 +73,10 @@ export interface AitShareRequest {
  * `undefined` when it has no `text` or no link the host would share. The host
  * and the sandbox bridge both use it, so they accept the same requests.
  */
-export function readAitShareRequest(payload: unknown, appName: string): AitShareRequest | undefined {
+export function readAitShareRequest(
+  payload: unknown,
+  appName: string,
+): AitShareRequest | undefined {
   const intent = typeof payload === 'object' && payload !== null && !Array.isArray(payload)
     ? payload as Readonly<Record<string, unknown>>
     : {};

@@ -108,7 +108,11 @@ const utf8 = (data: Uint8Array, start: number, end: number): string => {
     throw new ZipDecodeError('invalid-structure', 'ZIP entry name is not valid UTF-8');
   }
 };
-const assertControl = (control: Required<Pick<ZipDecodeControl, 'shouldStop'>>, clock: () => number, deadlineAt: number): void => {
+const assertControl = (
+  control: Required<Pick<ZipDecodeControl, 'shouldStop'>>,
+  clock: () => number,
+  deadlineAt: number,
+): void => {
   if (control.shouldStop()) {
     throw new ZipDecodeError('cancelled', 'ZIP decode cancelled');
   }
@@ -134,7 +138,11 @@ interface PlannedEntry {
 export const ZIP_ENTRY_COUNT_CEILING = 0xffff;
 
 /** Parse and cross-check the archive structure without inflating anything. */
-function parseZipV1Structure(archive: Uint8Array, expected: ExpectedZipArchive, limits: ZipDecodeLimits): PlannedEntry[] {
+function parseZipV1Structure(
+  archive: Uint8Array,
+  expected: ExpectedZipArchive,
+  limits: ZipDecodeLimits,
+): PlannedEntry[] {
   const zip = reader(archive);
   const fail = (code: ZipDecodeFailureCode, message: string): never => {
     throw new ZipDecodeError(code, message);
@@ -225,7 +233,11 @@ function parseZipV1Structure(archive: Uint8Array, expected: ExpectedZipArchive, 
     if (extraLength !== 0 || commentLength !== 0) {
       fail('invalid-structure', 'ZIP entry carries extra fields or comments');
     }
-    if (compressedSize === 0xffffffff || uncompressedSize === 0xffffffff || localOffset === 0xffffffff) {
+    if (
+      compressedSize === 0xffffffff ||
+      uncompressedSize === 0xffffffff ||
+      localOffset === 0xffffffff
+    ) {
       fail('unsupported-zip', 'ZIP entry uses ZIP64 sizes');
     }
     if (cursor + entryLength > endOffset) {

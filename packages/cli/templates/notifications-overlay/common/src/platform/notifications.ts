@@ -42,7 +42,9 @@ export const starterNotificationCatalog = notificationTopicsJson as Notification
 export const starterAdvertisingConsentTextVersion = '1';
 
 /** The topics this deployment target maps, each with its mapping, as providers read them. */
-export function starterNotificationTopics(configTarget: string): readonly NotificationTopicDeclaration[] {
+export function starterNotificationTopics(
+  configTarget: string,
+): readonly NotificationTopicDeclaration[] {
   try {
     return resolveNotificationTopicsForTarget(starterNotificationCatalog, configTarget);
   } catch (error) {
@@ -130,7 +132,9 @@ const agreements = new WeakMap<TargetConfiguredGateway, Set<string>>();
  * process. A gateway without one yet (no session set) is asked again on the
  * next use.
  */
-function starterNotificationBackend(platform: TargetConfiguredGateway): StarterNotificationBackend | undefined {
+function starterNotificationBackend(
+  platform: TargetConfiguredGateway,
+): StarterNotificationBackend | undefined {
   let backend = backends.get(platform);
   if (backend === undefined) {
     backend = createStarterNotificationBackend(platform);

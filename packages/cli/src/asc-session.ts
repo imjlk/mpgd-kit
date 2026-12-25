@@ -152,7 +152,10 @@ export function requiredString(value: unknown, label: string): string {
   return value;
 }
 
-export function optionalString<K extends string>(key: K, value: unknown): Partial<Record<K, string>> {
+export function optionalString<K extends string>(
+  key: K,
+  value: unknown,
+): Partial<Record<K, string>> {
   const result: Partial<Record<K, string>> = {};
   if (typeof value === 'string' && value !== '') {
     result[key] = value;

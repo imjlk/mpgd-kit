@@ -48,7 +48,10 @@ describe('Apps in Toss haptics', () => {
   it('checks the effect on both sides of the bridge', async () => {
     const sdk = createSdk();
     const bridge = createAitHostBridge({ dependencies: { haptics: sdk } });
-    for (const payload of [undefined, null, 'success', {}, { effect: 'wiggle' }, { type: 'success' }]) {
+    for (
+      const payload of
+      [undefined, null, 'success', {}, { effect: 'wiggle' }, { type: 'success' }]
+    ) {
       await expect(bridge.request({
         id: 'haptics-play',
         method: 'haptics.play',

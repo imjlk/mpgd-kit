@@ -815,7 +815,8 @@ function familyBackend() {
 {
   const native = credentialFixture();
   const server = familyBackend();
-  server.answers.issue = { sessionId: 'issued-session', sessionFamilyId: null as unknown as string };
+  server.answers.issue =
+    { sessionId: 'issued-session', sessionFamilyId: null as unknown as string };
   let failFamily = false;
   const credentials: SecureCredentialStore = {
     ...native.credentials,

@@ -66,7 +66,9 @@ export class AccountDeletion extends WorkerEntrypoint<GameIdentityWorkerEnv> {
     return bindingsOf(this.env).accountDeletion.deletePlayer(input);
   }
 
-  async verifyAccountDeletionConfirmation(input: { readonly playerId: string; readonly confirmation: string }) {
+  async verifyAccountDeletionConfirmation(
+    input: { readonly playerId: string; readonly confirmation: string },
+  ) {
     return bindingsOf(this.env).accountDeletion.verifyAccountDeletionConfirmation(input);
   }
 }

@@ -42,7 +42,10 @@ export type {
  */
 export interface ZipDecodeWorkerLike {
   postMessage(message: ArchiveWorkerRequest, transfer?: readonly Transferable[]): void;
-  addEventListener(type: 'message', listener: (event: MessageEvent<ArchiveWorkerResponse>) => void): void;
+  addEventListener(
+    type: 'message',
+    listener: (event: MessageEvent<ArchiveWorkerResponse>) => void,
+  ): void;
   addEventListener(type: 'error' | 'messageerror', listener: (event: Event) => void): void;
   terminate(): void;
 }
@@ -335,7 +338,9 @@ const copyBufferBytes = (source: ArrayBuffer, expectedLength: number): ArrayBuff
   return copy;
 };
 
-const copyArchiveMeta = (meta: ArchiveWorkerExpected['archive']): ArchiveWorkerExpected['archive'] => ({
+const copyArchiveMeta = (
+  meta: ArchiveWorkerExpected['archive'],
+): ArchiveWorkerExpected['archive'] => ({
   bytes: meta.bytes,
   sha256: meta.sha256,
 });
@@ -764,7 +769,11 @@ export function createBoundedZipDecoder(options: BoundedZipDecoderOptions): Boun
        * by the decided cause so the two cannot read as unrelated, captured
        * worker statistics ride along, and whatever buffer the failure
        * withheld is reported as lost by the settlement. */
-      const frameLateDetail = (detail: string | undefined, prefix: string, fallback: string): string =>
+      const frameLateDetail = (
+        detail: string | undefined,
+        prefix: string,
+        fallback: string,
+      ): string =>
         detail !== undefined ? `${prefix}; ${detail}` : fallback;
       const translateLateFailure = (
         failure: WorkerFailureStatus,

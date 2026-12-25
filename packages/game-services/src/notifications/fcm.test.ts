@@ -68,7 +68,9 @@ function decodeSegment(segment: string): unknown {
   return JSON.parse(atob(padded + '='.repeat((4 - (padded.length % 4)) % 4)));
 }
 
-async function verifyJwt(assertion: string): Promise<{ readonly header: unknown; readonly claims: unknown }> {
+async function verifyJwt(
+  assertion: string,
+): Promise<{ readonly header: unknown; readonly claims: unknown }> {
   const [header = '', claims = '', signature = ''] = assertion.split('.');
   const bytes = Uint8Array.from(
     atob(
@@ -99,9 +101,11 @@ function fakeGoogle(handlers: {
     exchanges.push(exchange);
     if (url === fcmTokenEndpoint) {
       tokens += 1;
-      return handlers.token?.(exchange) ?? Response.json({ access_token: `token-${tokens}`, expires_in: 3599, token_type: 'Bearer' });
+      return handlers.token?.(exchange) ??
+        Response.json({ access_token: `token-${tokens}`, expires_in: 3599, token_type: 'Bearer' });
     }
-    return handlers.send?.(exchange) ?? Response.json({ name: 'projects/mpgd-test-project/messages/1' });
+    return handlers.send?.(exchange) ??
+      Response.json({ name: 'projects/mpgd-test-project/messages/1' });
   };
   return { fetch, exchanges, tokenCount: () => tokens };
 }

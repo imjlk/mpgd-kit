@@ -54,7 +54,10 @@ import type {
 
 export interface CreateDevvitNotificationsBackendClientInput {
   /** Sends one server bridge request and returns its data; a bridge error rejects with its `code`, `message`, and `retryable`. */
-  readonly request: (method: BridgeNotificationsBackendMethod, payload: unknown) => Promise<unknown>;
+  readonly request: (
+    method: BridgeNotificationsBackendMethod,
+    payload: unknown,
+  ) => Promise<unknown>;
   /**
    * How long one request may take before the client stops waiting and
    * answers `NOTIFICATIONS_TEMPORARILY_UNAVAILABLE`; 15 seconds by default,
@@ -384,7 +387,10 @@ export function createDevvitNotificationsBackendClient(
   };
 }
 
-function toNotificationError(method: BridgeNotificationsBackendMethod, error: unknown): NotificationError {
+function toNotificationError(
+  method: BridgeNotificationsBackendMethod,
+  error: unknown,
+): NotificationError {
   if (isThrownInstance(error, NotificationError)) {
     return error;
   }

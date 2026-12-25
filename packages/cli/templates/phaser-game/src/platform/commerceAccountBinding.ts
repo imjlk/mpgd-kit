@@ -26,7 +26,9 @@ let serverPlayer: (() => string | undefined) | undefined;
  * session. While it is set, no server player (not signed in yet, or the
  * sign-in failed) binds nothing: the platform's local player never stands in.
  */
-export function setStarterCommerceServerPlayer(source: (() => string | undefined) | undefined): void {
+export function setStarterCommerceServerPlayer(
+  source: (() => string | undefined) | undefined,
+): void {
   serverPlayer = source;
 }
 

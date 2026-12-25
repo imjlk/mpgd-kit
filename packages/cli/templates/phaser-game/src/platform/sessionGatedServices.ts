@@ -109,7 +109,8 @@ export function createSessionGatedGameServices(input: {
   readonly onPlayerChanged?: (playerId: string) => void;
   readonly warn?: (message: string, error?: unknown) => void;
 }): StarterSessionGatedServices {
-  const warn = input.warn ?? ((message: string, error?: unknown) => console.warn(message, error ?? ''));
+  const warn = input.warn ??
+    ((message: string, error?: unknown) => console.warn(message, error ?? ''));
   let inner: GameServicesRuntime | undefined;
   let innerPlayer: string | undefined;
   /** Set once another player signed in, or the services were disposed: nothing comes up again. */
@@ -281,7 +282,8 @@ export function bindStarterServicesToPlayer(input: {
   readonly onDisposed?: () => void;
   readonly warn?: (message: string, error?: unknown) => void;
 }): GameServicesRuntime {
-  const warn = input.warn ?? ((message: string, error?: unknown) => console.warn(message, error ?? ''));
+  const warn = input.warn ??
+    ((message: string, error?: unknown) => console.warn(message, error ?? ''));
   const { services } = input;
   const current = input.session.current()?.playerId;
   const createdForAnother = current !== undefined && current !== input.playerId;

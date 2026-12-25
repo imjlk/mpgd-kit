@@ -2238,14 +2238,18 @@ describe('AIT production host bridge', () => {
     const values = new Map<string, string>();
     const ledger = new Map<string, { state: 'issued' | 'authorized' | 'granted'; receiptKey?: string }>();
     const grantPromotionReward = vi.fn(async () => ({ key: 'tower-native-receipt' }));
-    const authorizePromotionGrant = vi.fn(async (input: { campaignId: string; idempotencyKey: string }) => {
+    const authorizePromotionGrant = vi.fn(async (
+      input: { campaignId: string; idempotencyKey: string },
+    ) => {
       if (input.campaignId !== campaignId) { return { status: 'rejected' as const }; }
       const claim = ledger.get(input.idempotencyKey);
       if (claim?.state !== 'issued') { return { status: 'pending' as const }; }
       claim.state = 'authorized';
       return { status: 'authorized' as const };
     });
-    const resolvePendingPromotionGrant = vi.fn(async (input: { campaignId: string; idempotencyKey: string }) => {
+    const resolvePendingPromotionGrant = vi.fn(async (
+      input: { campaignId: string; idempotencyKey: string },
+    ) => {
       if (input.campaignId !== campaignId) { return { status: 'pending' as const }; }
       const claim = ledger.get(input.idempotencyKey);
       if (claim?.state === 'granted' && claim.receiptKey) {
@@ -2486,7 +2490,9 @@ describe('AIT production host bridge', () => {
     expect(grantPromotion).toHaveBeenCalledTimes(2);
   });
 
-  it.each(['cached', 'resolved'] as const)('replays %s successful receipts to a restarted observer without native payout', async (kind) => {
+  it.each(['cached', 'resolved'] as const)('replays %s successful receipts to a restarted observer without native payout', async (
+    kind,
+  ) => {
     const values = new Map<string, string>();
     const grantPromotionReward = vi.fn(async () => ({ key: 'observed-receipt' }));
     const storage = {
@@ -2571,7 +2577,10 @@ describe('AIT production host bridge', () => {
   it('does not lose a successful receipt when its observer rejects or stalls', async () => {
     vi.useFakeTimers();
     try {
-      for (const observer of [async () => { throw new Error('report offline'); }, () => new Promise<void>(() => {})]) {
+      for (
+        const observer of
+        [async () => { throw new Error('report offline'); }, () => new Promise<void>(() => {})]
+      ) {
         const observePromotionGrant = vi.fn(observer);
         const grantPromotionReward = vi.fn(async () => ({ key: 'safe-receipt' }));
         const bridge = createAitHostBridge({
@@ -5910,7 +5919,10 @@ describe('AIT IAP recovery hardening', () => {
   it('keeps an order unacknowledged when its linked attempt marker is corrupted', async () => {
     const linkKey = 'mpgd:ait:iap-order-attempt:v1:order-corrupt-marker';
     const attemptKey = 'mpgd:ait:iap-purchase-attempt:v1:COINS_100:corrupt-marker';
-    for (const corrupted of ['{not json', JSON.stringify({ status: 'pending', productId: 'GEMS_10' })]) {
+    for (
+      const corrupted of
+      ['{not json', JSON.stringify({ status: 'pending', productId: 'GEMS_10' })]
+    ) {
       const values = new Map<string, string>([
         [linkKey, JSON.stringify({ productId: 'COINS_100', idempotencyKey: 'corrupt-marker' })],
         [attemptKey, corrupted],
@@ -6062,7 +6074,9 @@ describe('AIT IAP recovery hardening', () => {
     let ackWrites = 0;
     let releaseStalledWrite: (() => void) | undefined;
     let pendingOrders: IapPendingOrdersResult = { orders: [pendingOrder('order-a')] };
-    const completeProductGrant = vi.fn(async ({ params }: { readonly params: { readonly orderId: string } }) => (
+    const completeProductGrant = vi.fn(async (
+      { params }: { readonly params: { readonly orderId: string } },
+    ) => (
       params.orderId === 'order-a' ? true : await new Promise<boolean>(() => {})
     ));
     const iap = createAitIapController({
@@ -7236,7 +7250,11 @@ async function releasedAdapterAit0201GrantDecision(input: {
       return 'stop';
     }
     const pendingSince = Reflect.get(state, 'pendingSince');
-    if (typeof pendingSince !== 'string' || pendingSince.length === 0 || !Number.isFinite(Date.parse(pendingSince))) {
+    if (
+      typeof pendingSince !== 'string' ||
+      pendingSince.length === 0 ||
+      !Number.isFinite(Date.parse(pendingSince))
+    ) {
       return 'stop';
     }
     if (input.resolver === undefined) {
@@ -7252,7 +7270,11 @@ async function releasedAdapterAit0201GrantDecision(input: {
     } catch {
       return 'stop';
     }
-    if (resolution.status === 'granted' && typeof resolution.receiptKey === 'string' && resolution.receiptKey.trim().length > 0) {
+    if (
+      resolution.status === 'granted' &&
+      typeof resolution.receiptKey === 'string' &&
+      resolution.receiptKey.trim().length > 0
+    ) {
       await input.storage.setItem(
         storageKey,
         JSON.stringify({
@@ -7354,7 +7376,9 @@ function createSupportedIap(input: {
   readonly getPendingOrders?: () => Promise<IapPendingOrdersResult>;
   readonly onPurchase?: (callbacks: IapPurchaseCallbacks) => void;
   readonly onCleanup?: () => void;
-  readonly completeProductGrant?: (input: { readonly params: { readonly orderId: string } }) => Promise<boolean>;
+  readonly completeProductGrant?: (
+    input: { readonly params: { readonly orderId: string } },
+  ) => Promise<boolean>;
 } = {}): AitHostDependencies['iap'] {
   const iap = {
     createOneTimePurchaseOrder: Object.assign((callbacks: IapPurchaseCallbacks) => {

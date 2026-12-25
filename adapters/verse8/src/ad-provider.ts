@@ -182,10 +182,16 @@ export function createVerse8AdProvider(input: {
     };
     try {
       unsubscribe = input.presentation?.subscribe((event) => {
-        if (!called || event.requestId !== request.invocationId || closed || !Number.isSafeInteger(event.sequence) || event.sequence <= nativeSequence) { return; }
+        if (
+          !called || event.requestId !== request.invocationId || closed || !Number.isSafeInteger(event.sequence) || event.sequence <= nativeSequence
+        ) { return; }
         if (!['open', 'closed', 'not-started', 'unknown'].includes(event.state)) { return; }
         nativeSequence = event.sequence;
-        if (event.state === 'open') { if (!started) { started = true; owner.state = 'open'; emit({ type: 'started' }); } } else if (event.state === 'closed') { close(); } else if (event.state === 'not-started') {
+        if (event.state === 'open') { if (!started) { started = true; owner.state = 'open'; emit({ type: 'started' }); } } else if (
+          event.state === 'closed'
+        ) { close(); } else if (
+          event.state === 'not-started'
+        ) {
           if (started || earned !== undefined) { unknown(); } else { closed = true; didNotStart = true; notEarned = true; release(); emit({ type: 'failed', reason: 'transient-failure' }); finish(negative('transient-failure', 'failed')); clean(); }
         } else { unknown(); }
       });
@@ -222,7 +228,9 @@ export function createVerse8AdProvider(input: {
         } else if (value.status === 'dismissed') {
           notEarned = earned === undefined;
           close();
-        } else if (value.status === 'failed' && !started && !closed && (value.error.code === 'unsupported_env' || value.error.code === 'busy')) {
+        } else if (
+          value.status === 'failed' && !started && !closed && (value.error.code === 'unsupported_env' || value.error.code === 'busy')
+        ) {
           closed = true;
           release();
           emit({ type: 'failed', reason: value.error.code === 'busy' ? 'busy' : 'unsupported' });

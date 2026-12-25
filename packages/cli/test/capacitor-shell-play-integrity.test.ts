@@ -374,7 +374,10 @@ try {
   {
     const root = createGame();
     roots.push(root);
-    const plan = (cliDevelopmentDependencies: Record<string, unknown>, capacitorVersion = '8.6.3') =>
+    const plan = (
+      cliDevelopmentDependencies: Record<string, unknown>,
+      capacitorVersion = '8.6.3',
+    ) =>
       planPlayIntegrityProvider({
         gameRoot: root,
         capacitorVersion,

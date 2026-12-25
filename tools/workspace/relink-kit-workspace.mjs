@@ -86,7 +86,11 @@ for (const group of kitPackageGlobs) {
     continue;
   }
   for (const entry of readdirSync(groupDir, { withFileTypes: true })) {
-    if (entry.isDirectory() && (workspacePackages === undefined || workspacePackages.has(realpathSync.native(join(groupDir, entry.name))))) {
+    if (
+      entry.isDirectory() &&
+      (workspacePackages === undefined ||
+      workspacePackages.has(realpathSync.native(join(groupDir, entry.name))))
+    ) {
       rmSync(join(groupDir, entry.name, 'node_modules'), { recursive: true, force: true });
     }
   }

@@ -186,7 +186,9 @@ export class LobbyScene extends Phaser.Scene {
     // No backend yet: read no session, which `once` would pin. A run whose guest sign-in
     // failed at boot gets the backend after a later sign-in (`onReady`); add the entry then.
     if (context.gameServices.accountDeletion === undefined) {
-      const onReady = (context.gameServices as { readonly onReady?: (listener: () => void) => () => void })
+      const onReady = (context.gameServices as { readonly onReady?: (
+        listener: () => void,
+      ) => () => void })
         .onReady;
       if (onReady !== undefined) {
         const stop = onReady(() => {

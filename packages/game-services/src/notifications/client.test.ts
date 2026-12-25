@@ -58,7 +58,11 @@ function identityOf(initial?: GameServicesNotificationSession) {
 }
 
 /** A fetch that records each request and answers from `answer`. */
-function fakeFetch(answer: (sent: Sent) => { status: number; body?: unknown; text?: string; headers?: Record<string, string> }) {
+function fakeFetch(
+  answer: (
+    sent: Sent,
+  ) => { status: number; body?: unknown; text?: string; headers?: Record<string, string> },
+) {
   const sent: Sent[] = [];
   const fetch: GameServicesNotificationsFetch = async (url, init) => {
     const request: Sent = {

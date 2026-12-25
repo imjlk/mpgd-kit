@@ -89,7 +89,10 @@ export interface PlistValue {
  * and is not read, and neither is one in a comment. `unknown` when the
  * document is not a dictionary of key and value pairs.
  */
-export function inspectPlistTopLevelValue(plist: string, key: string): NativeConfigReading<PlistValue> {
+export function inspectPlistTopLevelValue(
+  plist: string,
+  key: string,
+): NativeConfigReading<PlistValue> {
   const entry = readPlistRootEntry(plist, key);
   return entry.state === 'set'
     ? {
@@ -543,7 +546,8 @@ function locatePbxBuildSettings(project: string, id: string): PbxBuildSettings {
     throw new Error(`Xcode build configuration ${id} is missing.`);
   }
   const object = readBraced(project, project.indexOf('{', marker.index));
-  const name = /\bname\s*=\s*"?([^";]+)"?\s*;/u.exec(object.text.replace(/\bbuildSettings\s*=\s*\{[\s\S]*\}\s*;/u, ''))?.[1] ?? '';
+  const name = /\bname\s*=\s*"?([^";]+)"?\s*;/u.exec(object.text.replace(/\bbuildSettings\s*=\s*\{[\s\S]*\}\s*;/u, ''))?.[1] ??
+    '';
   const settingsMarker = /\bbuildSettings\s*=\s*\{/u.exec(object.text);
   if (settingsMarker === null) {
     throw new Error(`Xcode build configuration ${id} has no build settings.`);
@@ -556,7 +560,10 @@ function locatePbxBuildSettings(project: string, id: string): PbxBuildSettings {
 }
 
 /** The text between a `{` and its matching `}` (exclusive), skipping quoted strings and comments. */
-function readBraced(source: string, open: number): { readonly text: string; readonly start: number; readonly end: number } {
+function readBraced(
+  source: string,
+  open: number,
+): { readonly text: string; readonly start: number; readonly end: number } {
   let depth = 0;
   let quote = false;
   for (let index = open; index < source.length; index += 1) {
@@ -799,7 +806,7 @@ function readPbxList(
 
 /** A deterministic 24-hex object ID that the project does not use yet. */
 function uniquePbxId(project: string, seed: string): string {
-  for (let attempt = 0; ; attempt += 1) {
+  for (let attempt = 0;; attempt += 1) {
     let hash = 0x811c9dc5;
     const input = `mpgd:${seed}:${attempt}`;
     let hex = '';
@@ -2072,7 +2079,11 @@ function findSwiftClassClose(code: string, name: string, conformance: string): n
 }
 
 /** `lines` inserted before the class's closing brace, after one blank line. */
-function insertBeforeSwiftClassClose(source: string, close: number, lines: readonly string[]): string {
+function insertBeforeSwiftClassClose(
+  source: string,
+  close: number,
+  lines: readonly string[],
+): string {
   const newline = source.includes('\r\n') ? '\r\n' : '\n';
   const head = source.slice(0, close).replace(/\s*$/u, '');
   return `${head}${newline}${newline}${lines.join(newline)}${newline}${source.slice(close)}`;
@@ -2178,7 +2189,11 @@ export function applyIosSceneDelegateColdStartForwarding(source: string): string
   const lineStart = source.lastIndexOf('\n', call.index) + 1;
   const indentation = /^[ \t]*/u.exec(source.slice(lineStart))?.[0] ?? '';
   const lineEnd = code.indexOf('\n', call.index);
-  if (lineEnd === -1 || lineEnd > close || code.slice(call.index + call[0].length, lineEnd).trim() !== '') {
+  if (
+    lineEnd === -1 ||
+    lineEnd > close ||
+    code.slice(call.index + call[0].length, lineEnd).trim() !== ''
+  ) {
     return undefined;
   }
   const callEnd = source[lineEnd - 1] === '\r' ? lineEnd - 1 : lineEnd;
@@ -2199,7 +2214,10 @@ export function applyIosSceneDelegateColdStartForwarding(source: string): string
  * needs; a scene delegate that already connects scenes itself, or has other
  * members, is left to the game.
  */
-function applySwiftUiSceneDelegateColdStartForwarding(source: string, code: string): string | undefined {
+function applySwiftUiSceneDelegateColdStartForwarding(
+  source: string,
+  code: string,
+): string | undefined {
   if (/\bwillConnectTo\b|\bforwardColdStartNotification\b|\bdeliverColdStartNotification\b/u.test(
     code,
   )) {
@@ -2307,7 +2325,10 @@ function addIosProjectPushEntitlements(project: string): string | undefined {
       project.slice(settings.start, settings.end),
       'CODE_SIGN_ENTITLEMENTS',
     );
-    if (current !== undefined && resolveIosEntitlementsSetting(current) !== iosPushEntitlementsSetting) {
+    if (
+      current !== undefined &&
+      resolveIosEntitlementsSetting(current) !== iosPushEntitlementsSetting
+    ) {
       return undefined;
     }
   }

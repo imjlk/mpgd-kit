@@ -20,7 +20,10 @@ import type { StarterContext } from '../runtime/gameContext';
  * consent notice) opens the panel too, and the listed consent notices show
  * once per launch (`showStarterLaunchNotices`). Returns the disposer.
  */
-export function mountNotificationSettingsPanel(mount: HTMLElement, context: StarterContext): () => void {
+export function mountNotificationSettingsPanel(
+  mount: HTMLElement,
+  context: StarterContext,
+): () => void {
   if (context.platform.notificationsV2 === undefined) {
     // This target has no notifications: no button that opens an empty panel.
     return () => undefined;
@@ -71,7 +74,10 @@ export function mountNotificationSettingsPanel(mount: HTMLElement, context: Star
       busy = false;
     }
   };
-  const button = (label: string, run: () => Promise<StarterNotificationSettingsView>): HTMLButtonElement => {
+  const button = (
+    label: string,
+    run: () => Promise<StarterNotificationSettingsView>,
+  ): HTMLButtonElement => {
     const element = document.createElement('button');
     element.type = 'button';
     element.textContent = label;

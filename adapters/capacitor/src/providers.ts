@@ -104,7 +104,10 @@ export interface CapacitorNotificationsV2Service {
    * "Capabilities": an adapter that exposes both backs v1 with v2).
    */
   createGatewaySurface(input: {
-    readonly request: <TData>(method: BridgeNotificationsV2Method, payload: unknown) => Promise<TData>;
+    readonly request: <TData>(
+      method: BridgeNotificationsV2Method,
+      payload: unknown,
+    ) => Promise<TData>;
     readonly subscribe: (listener: (event: BridgeNotificationsEvent) => void) => () => void;
   }): {
     readonly notificationsV2: NotificationProvider;
@@ -443,7 +446,9 @@ export function createCapacitorProviderRegistry(
         return;
       }
 
-      const state = relevant.map((feature) => states[feature] ?? 'temporarily-unavailable').find((value) =>
+      const state = relevant.map((feature) => states[feature] ?? 'temporarily-unavailable').find((
+        value,
+      ) =>
         value !== 'unsupported' && value !== 'available') ?? 'unsupported';
       const code = {
         unsupported: 'NATIVE_PROVIDER_UNSUPPORTED',
@@ -568,7 +573,10 @@ function isString(value: unknown): value is string {
 }
 
 function isVoidData(value: unknown): boolean {
-  return value === undefined || value === null || (isRecord(value) && Object.keys(value).length === 0);
+  return value === undefined ||
+    value === null ||
+    (isRecord(value) &&
+    Object.keys(value).length === 0);
 }
 
 function isValidProviderData(

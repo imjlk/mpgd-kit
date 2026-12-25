@@ -130,7 +130,9 @@ function createConformanceDigitalGoods(
   const storage = new Map<string, string>();
   let purchaseUiOpened = 0;
 
-  const list = (fixture: CommerceConformancePurchaseFixture): MicrosoftStoreDigitalGoodsPurchase => {
+  const list = (
+    fixture: CommerceConformancePurchaseFixture,
+  ): MicrosoftStoreDigitalGoodsPurchase => {
     if (fixture.state === 'revoked') {
       throw new Error('Digital Goods never lists a revoked purchase; the ledger revokes.');
     }

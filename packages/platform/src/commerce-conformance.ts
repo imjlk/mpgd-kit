@@ -1324,7 +1324,9 @@ export function createCommerceConformanceRuntime(
     }
     if (
       purchase.state === 'purchased'
-      && (record.state === 'launched' || (record.state === 'pending' && record.request === undefined))
+      && (record.state === 'launched' ||
+        (record.state === 'pending' &&
+        record.request === undefined))
     ) {
       await write(record, 'purchased', { purchase });
     }
@@ -1406,7 +1408,11 @@ export function createCommerceConformanceRuntime(
           || (record.state === 'rejected' && record.reason !== undefined
             && revokedRejections.has(record.reason));
         if (!answered) {
-          if (record.state === 'rejected' || record.state === 'cancelled' || record.state === 'failed') {
+          if (
+            record.state === 'rejected' ||
+            record.state === 'cancelled' ||
+            record.state === 'failed'
+          ) {
             revokedReports.delete(transactionId);
           }
           continue;
@@ -1871,8 +1877,12 @@ export interface CommerceConformanceWallet
   /** Offers the wallet prices spends against; the provider registers the vector catalog when empty. */
   readonly offers: readonly CreditOffer[];
   addOffers(offers: readonly CreditOffer[]): void;
-  startMembership(input: CommerceConformanceMembershipStart): Promise<CommerceConformanceMembershipResult>;
-  getActiveSubscriptions(input?: { readonly titleId?: string }): Promise<readonly ActiveSubscription[]>;
+  startMembership(
+    input: CommerceConformanceMembershipStart,
+  ): Promise<CommerceConformanceMembershipResult>;
+  getActiveSubscriptions(
+    input?: { readonly titleId?: string },
+  ): Promise<readonly ActiveSubscription[]>;
   subscribe(
     listener: (event: CommerceEvent) => void,
     input?: CreditWalletSubscribeInput,
@@ -2152,7 +2162,9 @@ async function runVectorIn(
     playerId: options.playerId ?? commerceConformanceDefaultPlayerId,
     titleId: options.titleId ?? commerceConformanceDefaultTitleId,
   };
-  const failed = (failures: readonly CommerceConformanceFailure[]): CommerceConformanceVectorResult =>
+  const failed = (
+    failures: readonly CommerceConformanceFailure[],
+  ): CommerceConformanceVectorResult =>
     ({ vector: vector.vector, status: 'failed', passed: false, failures });
   const skipped = (reason: string): CommerceConformanceVectorResult =>
     ({ vector: vector.vector, status: 'skipped', passed: false, failures: [], reason });
@@ -2454,7 +2466,8 @@ function stepSkipReason(
     }
     if (
       !lifecycle.pending
-      && ((step.action === 'complete' || step.action === 'update') && step.purchase.state === 'pending'
+      && ((step.action === 'complete' ||
+        step.action === 'update') && step.purchase.state === 'pending'
         || (step.action === 'queueRequest'
           && step.result.outcome === 'purchased'
           && step.result.purchase.state === 'pending'))
@@ -2482,7 +2495,11 @@ function stepSkipReason(
           polled = true;
           break;
         }
-        if (later.actor === 'clock' || (later.actor === 'backend' && later.action === 'queueVerify')) {
+        if (
+          later.actor === 'clock' ||
+          (later.actor === 'backend' &&
+          later.action === 'queueVerify')
+        ) {
           continue;
         }
         return `${prefix} and ${later.actor}.${later.action} at steps[${String(index + 1 + offset)}] `
@@ -2748,7 +2765,10 @@ interface StepContext {
   switchPlayer(playerId: string): Promise<void>;
 }
 
-function storeActorOf(context: StepContext, step: CommerceConformanceStep): CommerceConformanceStoreActor {
+function storeActorOf(
+  context: StepContext,
+  step: CommerceConformanceStep,
+): CommerceConformanceStoreActor {
   if (context.harness.store === undefined) {
     throw new CommerceConformanceScriptError(
       `The harness has no store actor for ${step.actor}.${step.action}.`,

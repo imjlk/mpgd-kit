@@ -40,7 +40,12 @@ const reuseUnchanged = process.argv.includes('--reuse-unchanged')
   && process.env.MPGD_REBUILD_PACKAGES !== '1';
 const buildArgs = process.argv.slice(2).filter((arg) => arg !== '--reuse-unchanged');
 const shardArgs = buildArgs.filter((arg) => arg.startsWith('--shard='));
-if (shardArgs.length > 1 || (shardArgs.length > 0 && (buildArgs.length !== 1 || process.argv.includes('--reuse-unchanged')))) {
+if (
+  shardArgs.length > 1 ||
+  (shardArgs.length > 0 &&
+  (buildArgs.length !== 1 ||
+  process.argv.includes('--reuse-unchanged')))
+) {
   throw new Error('A package shard must build fresh and cannot be combined with package names.');
 }
 const availablePackages = discoverBuildablePackages();
@@ -110,7 +115,10 @@ for (const workspacePackage of sortByWorkspaceDependencies(packages)) {
 
   const inputFingerprint = inputFingerprints(workspacePackage.name);
   const distDir = join(workspacePackage.dir, 'dist');
-  if (reuseUnchanged && isReusableBuild(fingerprintFile(workspacePackage.name), inputFingerprint, distDir)) {
+  if (
+    reuseUnchanged &&
+    isReusableBuild(fingerprintFile(workspacePackage.name), inputFingerprint, distDir)
+  ) {
     reusedPackages.push(workspacePackage.name);
     console.log(`Reused ${workspacePackage.name}`);
   } else {
@@ -287,7 +295,10 @@ function buildPackagedNativeTarget(workspacePackage: WorkspacePackage, distDir: 
     if (imported.path.startsWith('@')) {
       dependency = segments.slice(0, 2).join('/');
     }
-    if (dependency === undefined || workspacePackage.packageJson.dependencies?.[dependency] === undefined) {
+    if (
+      dependency === undefined ||
+      workspacePackage.packageJson.dependencies?.[dependency] === undefined
+    ) {
       throw new Error(`Packaged native builder is missing CLI runtime dependency ${dependency}.`);
     }
   }

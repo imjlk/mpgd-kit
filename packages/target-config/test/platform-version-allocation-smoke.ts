@@ -264,7 +264,8 @@ const baseInput = {
   );
 
   const exhausted = createLegacyLedger();
-  (exhausted.platforms['microsoft-store'] as { packageVersion: string }).packageVersion = '1.1.65535.0';
+  (exhausted.platforms['microsoft-store'] as { packageVersion: string }).packageVersion =
+    '1.1.65535.0';
   assertThrows(
     () =>
       allocatePlatformVersions({
@@ -276,7 +277,8 @@ const baseInput = {
   );
 
   const nonzeroFourth = createLegacyLedger();
-  (nonzeroFourth.platforms['microsoft-store'] as { packageVersion: string }).packageVersion = '1.1.1.1';
+  (nonzeroFourth.platforms['microsoft-store'] as { packageVersion: string }).packageVersion =
+    '1.1.1.1';
   assertThrows(
     () =>
       allocatePlatformVersions({

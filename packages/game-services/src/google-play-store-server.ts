@@ -217,7 +217,8 @@ export async function sweepGooglePlayVoidedPurchases(
   if (!Number.isFinite(nowMillis)) {
     throw new RangeError('now() must return an ISO timestamp.');
   }
-  const oldest = nowMillis - googlePlayVoidedPurchasesWindowMs + googlePlayVoidedPurchasesWindowSlackMs;
+  const oldest = nowMillis - googlePlayVoidedPurchasesWindowMs +
+    googlePlayVoidedPurchasesWindowSlackMs;
   const startTimeMillis = Math.max(requestedStart, oldest);
   if (startTimeMillis > endTimeMillis) {
     throw new RangeError('The voided purchases window is empty or invalid.');

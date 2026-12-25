@@ -79,7 +79,9 @@ function resolveVectorsDir(directory: 'vectors' | 'reconciler-vectors'): string 
   throw new Error(`Cannot locate ${relative} from ${candidates.join(', ')}.`);
 }
 
-function readVectors(directory: 'vectors' | 'reconciler-vectors'): readonly CommerceConformanceVector[] {
+function readVectors(
+  directory: 'vectors' | 'reconciler-vectors',
+): readonly CommerceConformanceVector[] {
   const vectorsDir = resolveVectorsDir(directory);
   return readdirSync(vectorsDir)
     .filter((file) => file.endsWith('.json'))
@@ -95,7 +97,9 @@ const reconcilerVectors = readVectors('reconciler-vectors');
 const ledgerTarget = 'android';
 
 /** The operation-store key of a reference journal record: shared, or player-scoped. */
-function storeKeyOf(record: Pick<CommerceJournalRecord, 'key' | 'idempotencyKey' | 'playerId'>): string {
+function storeKeyOf(
+  record: Pick<CommerceJournalRecord, 'key' | 'idempotencyKey' | 'playerId'>,
+): string {
   return record.idempotencyKey === undefined
     ? createCommercePurchaseOperationKey(ledgerTarget, record.key)
     : createCommercePurchaseOperationKey(ledgerTarget, record.idempotencyKey, record.playerId);

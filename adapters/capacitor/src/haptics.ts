@@ -73,7 +73,9 @@ export function createCapacitorHapticsProvider(input: {
     ?? ((name: string) => Capacitor.isPluginAvailable(name));
   let available = false;
   try {
-    available = isPluginAvailable(capacitorHapticsPluginName) && !(input.target === 'ios' && isIpad());
+    available =
+      isPluginAvailable(capacitorHapticsPluginName) && !(input.target === 'ios' &&
+      isIpad());
   } catch {
     // A runtime that cannot say is one without the plugin.
   }

@@ -272,7 +272,9 @@ function providersHint(status: number): string | undefined {
  * the Worker RPC's wrapper around it (`{ ok: true, value }` or
  * `{ ok: false, error: { code } }`).
  */
-function deliveryAnswer(result: unknown): { readonly status: unknown; readonly alreadyProcessed: boolean } {
+function deliveryAnswer(
+  result: unknown,
+): { readonly status: unknown; readonly alreadyProcessed: boolean } {
   const record = typeof result === 'object' && result !== null ? result as JsonObject : {};
   if (record['ok'] === false) {
     const error = record['error'] as JsonObject | undefined;
@@ -363,7 +365,11 @@ export async function runNotificationsLiveDriver(
   const print = (line: string): void => dependencies.log(redact(line));
   const steps: LiveDriverStep[] = [];
   /** Records a step that passed, warned, or was skipped. */
-  const record = (name: string, result: Exclude<LiveDriverStepResult, 'fail'>, detail: string): void => {
+  const record = (
+    name: string,
+    result: Exclude<LiveDriverStepResult, 'fail'>,
+    detail: string,
+  ): void => {
     steps.push({ name, result, detail: redact(detail) });
     print(`${result.toUpperCase().padEnd(4)} ${name}: ${detail}`);
   };
@@ -564,7 +570,10 @@ export async function runNotificationsLiveDriver(
     });
     expectStatus('topic-preference', preference, 200);
     const preferenceRecord = preference.body?.['record'] as JsonObject | undefined;
-    if (preferenceRecord?.['kind'] !== 'topic-preference' || preferenceRecord['state'] !== 'granted') {
+    if (
+      preferenceRecord?.['kind'] !== 'topic-preference' ||
+      preferenceRecord['state'] !== 'granted'
+    ) {
       fail('topic-preference', 'the answer is not the granted topic-preference record.');
     }
     record('topic-preference', 'pass', `${options.topic} is on for this player`);

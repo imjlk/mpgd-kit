@@ -144,7 +144,11 @@ function assertPlatformTargetConfigShape(
   if (input.adapter === 'crazygames' && (input.kind !== 'web' || input.installable !== false)) {
     throw new Error('CrazyGames requires a web target with installable: false.');
   }
-  if (input.crazyGamesLaunch !== undefined && (input.adapter !== 'crazygames' || !['basic', 'full'].includes(input.crazyGamesLaunch as string))) {
+  if (
+    input.crazyGamesLaunch !== undefined &&
+    (input.adapter !== 'crazygames' ||
+    !['basic', 'full'].includes(input.crazyGamesLaunch as string))
+  ) {
     throw new Error('crazyGamesLaunch must be basic or full on a CrazyGames target.');
   }
   switch (input.kind) {
@@ -409,7 +413,10 @@ function assertPositiveSafeInteger(input: unknown, label: string): asserts input
   }
 }
 
-function assertTargetKind(input: unknown, target: string): asserts input is PlatformTargetConfig['kind'] {
+function assertTargetKind(
+  input: unknown,
+  target: string,
+): asserts input is PlatformTargetConfig['kind'] {
   if (
     input !== 'web'
     && input !== 'capacitor-android'

@@ -67,7 +67,9 @@ const topic = {
   mapping: { title: 'New challenge', body: '{{friend}} sent you a challenge.', link: 't3_daily' },
 } as const;
 
-function request(overrides: Partial<NotificationRemoteDeliveryRequest> = {}): NotificationRemoteDeliveryRequest {
+function request(
+  overrides: Partial<NotificationRemoteDeliveryRequest> = {},
+): NotificationRemoteDeliveryRequest {
   return {
     idempotencyKey: 'k-1',
     sendKey: 'k-1',
@@ -382,7 +384,11 @@ const catalogFile = {
 };
 
 describe('createDevvitNotificationService', () => {
-  const setup = (now: { value: string }, redis = createFakeNotificationRedis(), plugin = createFakePlugin()) => ({
+  const setup = (
+    now: { value: string },
+    redis = createFakeNotificationRedis(),
+    plugin = createFakePlugin(),
+  ) => ({
     redis,
     plugin,
     ...createDevvitNotificationService({

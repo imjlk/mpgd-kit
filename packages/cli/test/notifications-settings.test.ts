@@ -28,7 +28,11 @@ const topics: readonly NotificationTopicDeclaration[] = [
   { id: 'events', purpose: 'advertising', channels: ['remote'], route: '/', optOutRoute: '/' },
 ];
 
-function capabilities(scope: 'app' | 'topic', prompt: 'os' | 'host' | 'game', settings = true): NotificationCapabilities {
+function capabilities(
+  scope: 'app' | 'topic',
+  prompt: 'os' | 'host' | 'game',
+  settings = true,
+): NotificationCapabilities {
   return {
     availability: 'available',
     permission: {

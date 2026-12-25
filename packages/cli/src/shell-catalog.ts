@@ -217,7 +217,10 @@ function catalogEntry(
         + '(ERR_PNPM_CATALOG_ENTRY_INVALID_RECURSIVE_DEFINITION)',
     };
   }
-  if (/^(?:workspace|file|link):/u.test(version) || /^(?:\.{1,2}(?:[/\\]|$)|[/\\]|~[/\\])/u.test(version)) {
+  if (
+    /^(?:workspace|file|link):/u.test(version) ||
+    /^(?:\.{1,2}(?:[/\\]|$)|[/\\]|~[/\\])/u.test(version)
+  ) {
     return {
       problem: `${where} is ${JSON.stringify(version)}, a location in the game's workspace, which the shell's own `
         + 'install cannot resolve from its directory',
@@ -239,7 +242,12 @@ export interface ShellCatalogResolution {
   readonly problems: readonly string[];
 }
 
-function addTo(map: Map<string, Map<string, string>>, catalog: string, name: string, value: string): void {
+function addTo(
+  map: Map<string, Map<string, string>>,
+  catalog: string,
+  name: string,
+  value: string,
+): void {
   const entries = map.get(catalog) ?? new Map<string, string>();
   entries.set(name, value);
   map.set(catalog, entries);
@@ -249,7 +257,10 @@ function addTo(map: Map<string, Map<string, string>>, catalog: string, name: str
  * Resolves the catalog dependencies of a shell manifest from `workspaceFile`,
  * the `pnpm-workspace.yaml` that installs the game.
  */
-export function resolveShellCatalog(manifest: unknown, workspaceFile: string | undefined): ShellCatalogResolution {
+export function resolveShellCatalog(
+  manifest: unknown,
+  workspaceFile: string | undefined,
+): ShellCatalogResolution {
   const references = catalogReferences(manifest);
   const resolved = new Map<string, Map<string, string>>();
   const unresolved = new Map<string, Map<string, string>>();
@@ -257,9 +268,12 @@ export function resolveShellCatalog(manifest: unknown, workspaceFile: string | u
   if (references.length === 0) {
     return { workspaceFile, references, resolved, unresolved, problems };
   }
-  let lookup: (reference: CatalogReference) => { readonly version: string } | { readonly problem: string };
+  let lookup: (
+    reference: CatalogReference,
+  ) => { readonly version: string } | { readonly problem: string };
   if (workspaceFile === undefined) {
-    lookup = () => ({ problem: 'no pnpm-workspace.yaml governs this game, so no catalog defines it' });
+    lookup =
+      () => ({ problem: 'no pnpm-workspace.yaml governs this game, so no catalog defines it' });
   } else {
     let content: string | undefined;
     let failure = '';
@@ -360,7 +374,10 @@ export function shellCatalogFailure(resolution: ShellCatalogResolution, shellPat
 }
 
 /** Why the install cannot write its catalog file: the shell already has a workspace file that is not the CLI's. */
-export function foreignShellWorkspaceFileMessage(resolution: ShellCatalogResolution, shellPath: string): string {
+export function foreignShellWorkspaceFileMessage(
+  resolution: ShellCatalogResolution,
+  shellPath: string,
+): string {
   const names = [...new Set(resolution.references.map((reference) => reference.name))].join(', ');
   return `${shellPath}/${workspaceFileName} exists and was not written by mpgd. The shell names catalog `
     + `entries (${names}), and its own install reads them from a ${workspaceFileName} in the shell that `
@@ -370,7 +387,10 @@ export function foreignShellWorkspaceFileMessage(resolution: ShellCatalogResolut
 }
 
 /** The content of the shell's temporary workspace file: the marker line and the entries the shell uses. */
-export function shellCatalogWorkspaceContent(resolution: ShellCatalogResolution, shellDirectory: string): string {
+export function shellCatalogWorkspaceContent(
+  resolution: ShellCatalogResolution,
+  shellDirectory: string,
+): string {
   // JSON strings are YAML double-quoted scalars; the resolver refused control characters.
   const quote = (value: string): string => JSON.stringify(value);
   const source = resolution.workspaceFile === undefined
@@ -413,7 +433,9 @@ export function shellHasForeignWorkspaceFile(shellDirectory: string): boolean {
 }
 
 /** The environment that keeps pnpm on the shell's own workspace file, whatever the caller's environment names. */
-export function shellWorkspaceRootEnvironment(shellDirectory: string): Readonly<Record<string, string>> {
+export function shellWorkspaceRootEnvironment(
+  shellDirectory: string,
+): Readonly<Record<string, string>> {
   return {
     PNPM_CONFIG_WORKSPACE_DIR: shellDirectory,
     pnpm_config_workspace_dir: shellDirectory,
@@ -440,7 +462,9 @@ export type ShellCatalogFileRemoval =
  * the shell has no such file. It never throws, so it cannot replace the
  * error of a failed install.
  */
-export function removeShellCatalogWorkspaceFile(shellDirectory: string): ShellCatalogFileRemoval | undefined {
+export function removeShellCatalogWorkspaceFile(
+  shellDirectory: string,
+): ShellCatalogFileRemoval | undefined {
   const file = path.join(shellDirectory, workspaceFileName);
   let content: string;
   try {
@@ -509,7 +533,10 @@ export function shellCatalogFileNotice(
  * Writes the shell's temporary workspace file, only where none exists.
  * Returns `false` when the shell already has one.
  */
-export function writeShellCatalogWorkspaceFile(resolution: ShellCatalogResolution, shellDirectory: string): boolean {
+export function writeShellCatalogWorkspaceFile(
+  resolution: ShellCatalogResolution,
+  shellDirectory: string,
+): boolean {
   try {
     writeFileSync(
       path.join(shellDirectory, workspaceFileName),

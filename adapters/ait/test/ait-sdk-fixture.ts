@@ -15,7 +15,9 @@ export async function flush(): Promise<void> {
     await Promise.resolve();
   }
 }
-export function fixture(options: { configured?: boolean; supported?: boolean; canShow?: () => boolean; deadlineMs?: number } = {}) {
+export function fixture(
+  options: { configured?: boolean; supported?: boolean; canShow?: () => boolean; deadlineMs?: number } = {},
+) {
   const callbacks: ShowCallbacks[] = [];
   const cleanups: Mock<() => void>[] = [];
   const show: Mock<(callback: ShowCallbacks) => () => void> & { isSupported(): boolean } = Object.assign(

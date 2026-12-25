@@ -1854,7 +1854,11 @@ function validatePhaserTemplateDevvitBridge(): void {
     'packages/cli/templates/phaser-game/apps/target-devvit/src/server/notificationTasks.ts',
     'examples/lite-starter/apps/target-devvit/src/server/notificationTasks.ts',
   ]) {
-    if (!existsSync(copyPath) || !existsSync(kitTasksPath) || readText(copyPath) !== readText(kitTasksPath)) {
+    if (
+      !existsSync(copyPath) ||
+      !existsSync(kitTasksPath) ||
+      readText(copyPath) !== readText(kitTasksPath)
+    ) {
       failures.push(`${copyPath}: must stay in parity with ${kitTasksPath}.`);
     }
   }
@@ -3112,7 +3116,9 @@ function stripYamlComment(line: string): string {
   return commentIndex === -1 ? line : line.slice(0, commentIndex);
 }
 
-function parseYamlMapping(line: string): { readonly key: string; readonly value: string } | undefined {
+function parseYamlMapping(
+  line: string,
+): { readonly key: string; readonly value: string } | undefined {
   const separatorIndex = findFirstUnquotedCharacter(line, ':');
 
   if (separatorIndex === -1) {

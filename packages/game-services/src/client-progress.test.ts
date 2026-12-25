@@ -49,7 +49,10 @@ const completedReward: RewardedAdResult = {
 };
 
 /** The store's answer for a platform result the way the fixtures spell it. */
-function storeAnswer(request: RequestPurchaseInput, platform: PurchaseResult): RequestPurchaseResult {
+function storeAnswer(
+  request: RequestPurchaseInput,
+  platform: PurchaseResult,
+): RequestPurchaseResult {
   switch (platform.status) {
     case 'completed':
       return {

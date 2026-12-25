@@ -288,7 +288,9 @@ function createVectorProvider(context: CommerceConformanceContext): CommerceConf
 }
 
 /** The gateway path: the provider `createVerse8PlatformGateway` installs from the `vxShop` options. */
-function createGatewayVectorProvider(context: CommerceConformanceContext): CommerceConformanceHarness {
+function createGatewayVectorProvider(
+  context: CommerceConformanceContext,
+): CommerceConformanceHarness {
   const verse8 = createConformanceVerse8(context);
   if (storeOf(context).store !== undefined) {
     // The gateway provider is always `verse8`; the profile-specific vector

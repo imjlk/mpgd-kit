@@ -144,7 +144,10 @@ export function readXmlDocument(source: string): XmlElementNode | undefined {
     }
     if (source[tag + 1] === '/') {
       const name = matchAt(namePattern, source, tag + 2);
-      const close = tag + 2 + name.length + matchAt(whitespacePattern, source, tag + 2 + name.length).length;
+      const close = tag +
+        2 +
+        name.length +
+        matchAt(whitespacePattern, source, tag + 2 + name.length).length;
       if (parent === undefined || name !== parent.name || source[close] !== '>') {
         return undefined;
       }
@@ -243,7 +246,9 @@ export type NativeConfigReading<Value> =
   | { readonly state: 'unknown' };
 
 /** The `<application>` element of an Android manifest; `undefined` without one, `'unknown'` when unreadable. */
-export function readAndroidManifestApplication(manifest: string): XmlElementNode | 'unknown' | undefined {
+export function readAndroidManifestApplication(
+  manifest: string,
+): XmlElementNode | 'unknown' | undefined {
   const root = readXmlDocument(manifest);
   if (root === undefined || root.name !== 'manifest') {
     return 'unknown';
@@ -259,7 +264,10 @@ export function readAndroidManifestApplication(manifest: string): XmlElementNode
  * with the same name is that component's, not the application's, and does not
  * count. An entry without a value reads as an empty string.
  */
-export function readAndroidApplicationMetaData(manifest: string, name: string): NativeConfigReading<string> {
+export function readAndroidApplicationMetaData(
+  manifest: string,
+  name: string,
+): NativeConfigReading<string> {
   const application = readAndroidManifestApplication(manifest);
   if (application === 'unknown') {
     return { state: 'unknown' };
@@ -287,7 +295,10 @@ export function readPlistRootDictionary(plist: string): XmlElementNode | undefin
  * that value and does not count. `unknown` when the document is not a
  * dictionary of key and value pairs.
  */
-export function readPlistRootEntry(plist: string, key: string): NativeConfigReading<XmlElementNode> {
+export function readPlistRootEntry(
+  plist: string,
+  key: string,
+): NativeConfigReading<XmlElementNode> {
   const dictionary = readPlistRootDictionary(plist);
   if (dictionary === undefined || dictionary.children.length % 2 !== 0) {
     return { state: 'unknown' };

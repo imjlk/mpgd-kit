@@ -61,7 +61,11 @@ function assertEqual<T>(actual: T, expected: T, message: string): void {
   }
 }
 
-async function assertRejects(operation: () => Promise<unknown>, pattern: RegExp, message: string): Promise<void> {
+async function assertRejects(
+  operation: () => Promise<unknown>,
+  pattern: RegExp,
+  message: string,
+): Promise<void> {
   try {
     await operation();
   } catch (error) {
@@ -1638,7 +1642,9 @@ for (const [availability, code] of [
         };
       },
     },
-    async requestPurchase(request: Parameters<CommerceProvider['requestPurchase']>[0]): Promise<RequestPurchaseResult> {
+    async requestPurchase(
+      request: Parameters<CommerceProvider['requestPurchase']>[0],
+    ): Promise<RequestPurchaseResult> {
       if (offline) {
         presentationListener?.({
           idempotencyKey: request.idempotencyKey,

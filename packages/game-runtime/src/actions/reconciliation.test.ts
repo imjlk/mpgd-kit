@@ -72,7 +72,9 @@ describe('authoritative grant reconciliation', () => {
   it.each([
     { playerId: 'other' }, { source: 'ad_reward' }, { grantId: 'other' },
     { idempotencyKey: 'other' }, { ledgerEntryId: '' },
-  ])('rejects mismatched ledger identity %j and preserves the unresolved operation', async (change) => {
+  ])('rejects mismatched ledger identity %j and preserves the unresolved operation', async (
+    change,
+  ) => {
     const { coordinator, purchase } = setup(async () => ({ ...recovered, transaction: { ...transaction, ...change } }) as typeof recovered);
     await purchase.execute(input);
     const before = coordinator.getPendingOperation();
@@ -80,7 +82,9 @@ describe('authoritative grant reconciliation', () => {
     expect(coordinator.getPendingOperation()).toBe(before);
     expect(coordinator.getAvailability()).toBe('reconciliation-required');
   });
-  it.each([null, { ...recovered, operationId: 2 }, { operationId: 1 }])('rejects a malformed or stale recovery envelope', async (value) => {
+  it.each([null, { ...recovered, operationId: 2 }, { operationId: 1 }])('rejects a malformed or stale recovery envelope', async (
+    value,
+  ) => {
     const { coordinator, purchase } = setup(async () => value as typeof recovered);
     await purchase.execute(input);
     await expect(coordinator.reconcile()).rejects.toMatchObject({ code: 'invalid-reconciliation' });
@@ -119,7 +123,9 @@ describe('authoritative grant reconciliation', () => {
     expect(execution.getSnapshot().blocks).toEqual([block.info]);
     block.release();
   });
-  it.each(['coordinator', 'execution'])('does not apply late recovery after %s teardown', async (target) => {
+  it.each(['coordinator', 'execution'])('does not apply late recovery after %s teardown', async (
+    target,
+  ) => {
     const gate = deferred<typeof recovered>();
     const { coordinator, purchase, execution } = setup(() => gate.promise);
     await purchase.execute(input);

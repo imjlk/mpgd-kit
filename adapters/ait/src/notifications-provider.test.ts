@@ -367,7 +367,9 @@ describe('Apps in Toss notifications provider', () => {
       const throwingCleanup = createAitNotificationProvider({
         sdk: {
           requestAgreement: Object.assign(
-            (request: Parameters<ReturnType<typeof createFakeAitNotificationHost>['sdk']['requestAgreement']>[0]) => {
+            (
+              request: Parameters<ReturnType<typeof createFakeAitNotificationHost>['sdk']['requestAgreement']>[0],
+            ) => {
               queueMicrotask(() => request.onEvent({ type: 'newAgreement' }));
               return () => {
                 throw new Error('cleanup failed');

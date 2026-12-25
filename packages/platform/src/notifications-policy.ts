@@ -921,7 +921,9 @@ export function evaluateNotificationDelivery(
           || !entry.actions
           // Fails closed: a device endpoint must be known to show the action.
           // An unresolved recipient goes on to answer `no-endpoint`.
-          || (entry.addressing === 'device' && input.recipientResolved && input.endpointShowsActions !== true)
+          || (entry.addressing === 'device' &&
+            input.recipientResolved &&
+            input.endpointShowsActions !== true)
         ))
       )
     )
@@ -1312,7 +1314,10 @@ export function readNotificationTemplate(text: string): {
 }
 
 /** Fills `{{name}}` placeholders from `data`; a placeholder without a value is a caller error. */
-export function fillNotificationTemplate(text: string, data: NotificationTemplateData = {}): string {
+export function fillNotificationTemplate(
+  text: string,
+  data: NotificationTemplateData = {},
+): string {
   return text.replace(placeholderPattern, (_match, name: string) => {
     const value = Object.prototype.hasOwnProperty.call(data, name) ? data[name] : undefined;
     if (value === undefined) {
@@ -1488,7 +1493,11 @@ export function renderNotificationAdvertisement(
   };
 }
 
-function assertRootRelativeRoute(topic: string, field: 'route' | 'optOutRoute', route: string): void {
+function assertRootRelativeRoute(
+  topic: string,
+  field: 'route' | 'optOutRoute',
+  route: string,
+): void {
   const error = notificationRouteError(`Topic ${topic} has a ${field} that`, route);
   if (error !== undefined) {
     throw new TypeError(error);
@@ -1541,7 +1550,11 @@ export function notificationTemplateDataIssue(
     return `at most ${notificationInputBounds.entries} entries`;
   }
   for (const [name, value] of entries) {
-    if (name.length === 0 || name.length > notificationInputBounds.keyLength || hasControlCharacter(name)) {
+    if (
+      name.length === 0 ||
+      name.length > notificationInputBounds.keyLength ||
+      hasControlCharacter(name)
+    ) {
       return `entry name ${JSON.stringify(name)} is not valid`;
     }
     if (typeof value === 'string') {
@@ -2455,7 +2468,10 @@ export function notificationNoticeCopyIssues(
  * its copy resolver answered by these rules, as `notificationNoticeCopyIssues`
  * checks each text of `notices.copy`.
  */
-export function notificationNoticeTextIssues(text: unknown, path = 'notice'): NotificationTopicIssue[] {
+export function notificationNoticeTextIssues(
+  text: unknown,
+  path = 'notice',
+): NotificationTopicIssue[] {
   return noticeTextIssues(text, path);
 }
 
@@ -2619,7 +2635,11 @@ export function notificationConsentRefreshDueBy(
   if (!Number.isInteger(ordinal) || ordinal < 1) {
     throw new TypeError('A re-confirmation ordinal is a whole number from 1.');
   }
-  if (!Number.isInteger(rule.intervalMonths) || rule.intervalMonths < 1 || rule.intervalMonths > 120) {
+  if (
+    !Number.isInteger(rule.intervalMonths) ||
+    rule.intervalMonths < 1 ||
+    rule.intervalMonths > 120
+  ) {
     throw new TypeError('A consent refresh interval is a whole number of months from 1 to 120.');
   }
   return refreshDueByOf(parseInstant(at), rule.intervalMonths, ordinal);
@@ -2789,7 +2809,7 @@ function refreshSeriesOf(
 ): { readonly overdue: readonly string[]; readonly next: string } {
   const overdue: string[] = [];
   // Ends at the first one not given that is not past due: the given notices are finite.
-  for (let ordinal = 1; ; ordinal += 1) {
+  for (let ordinal = 1;; ordinal += 1) {
     const dueBy = refreshDueByOf(instant, rule.intervalMonths, ordinal);
     if (givenNames.has(noticeNameOf('reconfirmation', kind, instant, dueBy))) {
       continue;
@@ -2818,7 +2838,9 @@ export function notificationUpcomingReconfirmations(
   return notificationRefreshedConsentKinds.flatMap((kind): NotificationNotice[] => {
     const rule = policy.refresh[kind];
     const latest = rule === undefined ? undefined : latestNotificationConsent(records, kind);
-    if (rule === undefined || latest === undefined || latest.kind !== kind || latest.state !== 'granted') {
+    if (
+      rule === undefined || latest === undefined || latest.kind !== kind || latest.state !== 'granted'
+    ) {
       return [];
     }
     const instant = parseInstant(latest.at);

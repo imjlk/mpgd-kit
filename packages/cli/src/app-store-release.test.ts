@@ -878,7 +878,10 @@ try {
 
   // Fail closed: what App Review would refuse is a blocker, and apply refuses a plan with any.
   {
-    const blockers = async (change: (asc: FakeAsc) => void, file = presenceFile()): Promise<string> => {
+    const blockers = async (
+      change: (asc: FakeAsc) => void,
+      file = presenceFile(),
+    ): Promise<string> => {
       const asc = fakeAsc();
       change(asc);
       const plan = await planAppStoreRelease(input({ presence: file }), asc.ports);
@@ -1077,7 +1080,8 @@ try {
     });
     assert.equal(asc.state.passwords.get('v2'), 'sup3r-secret');
     // Re-planned on the same version: nothing to send, the password is kept.
-    asc.state.versions[1] = { ...asc.state.versions[1] as AscReleaseVersion, state: 'PREPARE_FOR_SUBMISSION' };
+    asc.state.versions[1] =
+      { ...asc.state.versions[1] as AscReleaseVersion, state: 'PREPARE_FOR_SUBMISSION' };
     asc.state.submissions = [];
     const kept = await planAppStoreRelease(input({ presence: file, demoAccount }), asc.ports);
     assert.equal(kept.reviewDetail.action, 'unchanged');
@@ -1622,7 +1626,10 @@ try {
     const sessions: { secrets: readonly string[]; closed: boolean }[] = [];
     const statusReads: string[] = [];
     const ports = {
-      appStore: async (_credential: unknown, options: { readonly secretValues?: readonly string[] }) => {
+      appStore: async (
+        _credential: unknown,
+        options: { readonly secretValues?: readonly string[] },
+      ) => {
         const session = { secrets: options.secretValues ?? [], closed: false };
         sessions.push(session);
         return {

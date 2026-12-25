@@ -79,7 +79,12 @@ function writeJson(file: string, value: unknown): void {
   writeFileSync(file, JSON.stringify(value));
 }
 
-function installPackage(root: string, name: string, version: string, extra: Record<string, unknown> = {}): void {
+function installPackage(
+  root: string,
+  name: string,
+  version: string,
+  extra: Record<string, unknown> = {},
+): void {
   writeJson(path.join(root, 'node_modules', name, 'package.json'), { name, version, ...extra });
 }
 

@@ -493,5 +493,6 @@ function sendIndexOf(send: NotificationStoredSend): {
 
 /** Only the sequence collision is retried; a CHECK or NOT NULL failure is a bug and throws at once. */
 function isConstraintError(error: unknown): boolean {
-  return error instanceof Error && /UNIQUE constraint failed|SQLITE_CONSTRAINT_PRIMARYKEY/u.test(error.message);
+  return error instanceof Error &&
+    /UNIQUE constraint failed|SQLITE_CONSTRAINT_PRIMARYKEY/u.test(error.message);
 }

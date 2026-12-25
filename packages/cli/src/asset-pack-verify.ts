@@ -458,7 +458,8 @@ const readManifestCapped = async (
       // A writer can open and close between read polls without ever yielding
       // EAGAIN. Bound the initial connection wait so that empty EOF cannot
       // consume the default two-minute verification budget.
-      const writerGraceUntil = performance.now() + Math.min(FIFO_WRITER_GRACE_MS, deadline.remainingMs());
+      const writerGraceUntil = performance.now() +
+        Math.min(FIFO_WRITER_GRACE_MS, deadline.remainingMs());
       let writerObserved = false;
       while (true) {
         deadline.sample();

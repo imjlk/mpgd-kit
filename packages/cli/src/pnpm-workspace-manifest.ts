@@ -144,7 +144,10 @@ function readFlowScalar(
  * sequence, two items without a comma, a key twice, no closing bracket, or
  * text after it on its line.
  */
-function readFlow(text: string, open: number): { readonly node: WorkspaceYamlNode; readonly end: number } | undefined {
+function readFlow(
+  text: string,
+  open: number,
+): { readonly node: WorkspaceYamlNode; readonly end: number } | undefined {
   const mapping = text[open] === '{';
   const close = mapping ? '}' : ']';
   const items: WorkspaceYamlNode[] = [];
@@ -222,7 +225,9 @@ function readFlow(text: string, open: number): { readonly node: WorkspaceYamlNod
 }
 
 /** A block-mapping key at the start of `content`, and the column after its `:`. */
-function readKey(content: string): { readonly key: string; readonly after: number } | { readonly error: string } {
+function readKey(
+  content: string,
+): { readonly key: string; readonly after: number } | { readonly error: string } {
   let key: string;
   let end: number;
   const first = content[0] ?? '';
@@ -548,7 +553,10 @@ export function readWorkspaceYaml(content: string): WorkspaceYamlDocument {
  * file has no such key; `unknown` when the file may hold it in a form this
  * reader does not follow.
  */
-export function workspaceSetting(document: WorkspaceYamlDocument, key: string): WorkspaceYamlNode | undefined {
+export function workspaceSetting(
+  document: WorkspaceYamlDocument,
+  key: string,
+): WorkspaceYamlNode | undefined {
   const value = document.entries.get(key);
   if (value !== undefined) {
     return value;

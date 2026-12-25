@@ -56,7 +56,12 @@ export interface PlayPublisher {
     signal?: AbortSignal,
   ): Promise<PlayTrack>;
   /** Updates the track named by `track.track`. */
-  updateTrack(packageName: string, editId: string, track: PlayTrack, signal?: AbortSignal): Promise<void>;
+  updateTrack(
+    packageName: string,
+    editId: string,
+    track: PlayTrack,
+    signal?: AbortSignal,
+  ): Promise<void>;
   validateEdit(packageName: string, editId: string, signal?: AbortSignal): Promise<void>;
   commitEdit(packageName: string, editId: string, signal?: AbortSignal): Promise<void>;
   /** Discards an uncommitted edit (`edits.delete`), used after a read-only dry run. */

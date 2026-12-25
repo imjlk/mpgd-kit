@@ -149,7 +149,9 @@ export function waitForAdaptiveShellViewport(
  * Mount the full-viewport shell around `gameRoot` and keep stage/rail bounds in sync.
  * An existing ancestor with the shell id is reused when it already contains both rails.
  */
-export function mountAdaptiveGameShell(input: MountAdaptiveGameShellInput): AdaptiveGameShellController {
+export function mountAdaptiveGameShell(
+  input: MountAdaptiveGameShellInput,
+): AdaptiveGameShellController {
   const view = requireWindow(input.gameRoot);
   const ownedInput = { ...input, policy: structuredClone(input.policy) };
   const providedRailSlots = input.railSlots ?? [];
@@ -299,7 +301,10 @@ export function mountAdaptiveGameShell(input: MountAdaptiveGameShellInput): Adap
           clearRailSlot(elements.shell, slot);
         }
       }
-      for (const element of [elements.shell, elements.gameRoot, elements.leftRail, elements.rightRail]) {
+      for (
+        const element of
+        [elements.shell, elements.gameRoot, elements.leftRail, elements.rightRail]
+      ) {
         releaseInlineStyles(styleOwner, element);
       }
     },
@@ -368,7 +373,10 @@ function measureContainer(container: HTMLElement): TargetViewportMeasurement | n
     ?? measureTargetViewport({ container });
 }
 
-function ensureShellElements(gameRoot: HTMLElement, names: AdaptiveShellElementNames): ShellElements {
+function ensureShellElements(
+  gameRoot: HTMLElement,
+  names: AdaptiveShellElementNames,
+): ShellElements {
   const shellId = names.shellId ?? defaultAdaptiveShellId;
   const existingShell = findAncestorById(gameRoot, shellId);
 
@@ -427,7 +435,11 @@ function requireRail(shell: HTMLElement, side: AdaptiveShellRailSide): HTMLEleme
   return rail;
 }
 
-function createRail(doc: Document, side: AdaptiveShellRailSide, className: string | undefined): HTMLElement {
+function createRail(
+  doc: Document,
+  side: AdaptiveShellRailSide,
+  className: string | undefined,
+): HTMLElement {
   const rail = doc.createElement('aside');
   if (className !== undefined) {
     rail.className = className;
@@ -541,7 +553,12 @@ function applyOptionalBounds(
 }
 
 /** Write an inline property, remembering the value it replaced on first write. */
-function writeInlineStyle(owner: object, element: HTMLElement, property: string, value: string): void {
+function writeInlineStyle(
+  owner: object,
+  element: HTMLElement,
+  property: string,
+  value: string,
+): void {
   let claim = inlineStyleClaims.get(element);
   if (claim === undefined) {
     claim = { owners: new Set(), authored: element.getAttribute('style'), entries: new Map() };
@@ -628,7 +645,11 @@ function requireWindow(element: HTMLElement): Window & typeof globalThis {
 
 function visualViewportOffset(element: HTMLElement): { readonly x: number; readonly y: number } {
   const viewport = requireWindow(element).visualViewport;
-  if ((viewport === null || viewport === undefined) || measureTargetViewport({ visualViewport: viewport }) === null) {
+  if (
+    (viewport === null ||
+    viewport === undefined) ||
+    measureTargetViewport({ visualViewport: viewport }) === null
+  ) {
     return { x: 0, y: 0 };
   }
   return {

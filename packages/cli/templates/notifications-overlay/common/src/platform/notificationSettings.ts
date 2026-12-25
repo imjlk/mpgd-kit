@@ -159,7 +159,9 @@ export interface StarterNotificationSettings {
    * granted in the same change), and withdrawing advertising consent also
    * withdraws a granted night consent, in one call.
    */
-  setAdvertising(change: { readonly advertising?: boolean; readonly night?: boolean }): Promise<StarterNotificationSettingsView>;
+  setAdvertising(
+    change: { readonly advertising?: boolean; readonly night?: boolean },
+  ): Promise<StarterNotificationSettingsView>;
   /**
    * Call once the screen shows `view.notices`: records each shown notice as
    * given in the game, so the server does not push it as well. Only notices
@@ -354,7 +356,9 @@ export function createStarterNotificationSettings(
       ? provider.getPermission({ topics })
       : input.runtime.getPermission({ topics });
 
-  const buildView = async (provider: NotificationProvider): Promise<StarterNotificationSettingsView> => {
+  const buildView = async (
+    provider: NotificationProvider,
+  ): Promise<StarterNotificationSettingsView> => {
     capabilities ??= await provider.getCapabilities();
     const perTopic = capabilities.permission.scope === 'topic';
     const gameRendered = capabilities.permission.prompt === 'game';
@@ -374,7 +378,9 @@ export function createStarterNotificationSettings(
     const choices = available ? await readChoices() : 'no-server';
     const recording = choices === 'records';
     const granted = (kind: 'topic-preference' | 'advertising' | 'night', topic?: string): boolean =>
-      recording && records !== undefined && latestNotificationConsent(records, kind, topic)?.state === 'granted';
+      recording &&
+        records !== undefined &&
+        latestNotificationConsent(records, kind, topic)?.state === 'granted';
     const advertising = granted('advertising');
     // Night consent counts only alongside advertising consent: one an older
     // client left standing after advertising was withdrawn is shown as off,
@@ -486,7 +492,9 @@ export function createStarterNotificationSettings(
   const latestState = (kind: 'advertising' | 'night'): string | undefined =>
     records === undefined ? undefined : latestNotificationConsent(records, kind)?.state;
 
-  const run = async (action: () => Promise<string | undefined>): Promise<StarterNotificationSettingsView> => {
+  const run = async (
+    action: () => Promise<string | undefined>,
+  ): Promise<StarterNotificationSettingsView> => {
     try {
       message = await action();
     } catch (error) {
@@ -643,7 +651,9 @@ export function createStarterNotificationSettings(
         if (input.runtime === undefined) {
           return strings.noRecording;
         }
-        if (advertisingTopics.length === 0 || (change.advertising === undefined && change.night === undefined)) {
+        if (
+          advertisingTopics.length === 0 || (change.advertising === undefined && change.night === undefined)
+        ) {
           return strings.unavailable;
         }
         // Decide from the records as they are now, not as the screen last
@@ -710,7 +720,10 @@ export function createStarterNotificationSettings(
 }
 
 function isRequestable(state: NotificationPermissionState): boolean {
-  return state === 'prompt' || state === 'prompt-with-rationale' || state === 'denied' || state === 'unknown';
+  return state === 'prompt' ||
+    state === 'prompt-with-rationale' ||
+    state === 'denied' ||
+    state === 'unknown';
 }
 
 /** A per-topic host's state for the screen: granted when every reminder is, else the first other state. */

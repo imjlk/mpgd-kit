@@ -23,7 +23,9 @@ import { installStarterPlatform } from './platform/installStarterPlatform';
 import { installMicrosoftStorePwa } from './platform/microsoftStorePwa';
 
 /** Install target services, resolve viewport state, and start the example game. */
-export async function bootstrapStarter(options: { readonly monetization?: StarterMonetizationPorts } = {}): Promise<void> {
+export async function bootstrapStarter(
+  options: { readonly monetization?: StarterMonetizationPorts } = {},
+): Promise<void> {
   let gameRuntime: GamePlatformRuntime | undefined;
   let runtimeTarget: PlatformTarget | undefined;
   let disposeMicrosoftStorePwa: () => void = () => undefined;

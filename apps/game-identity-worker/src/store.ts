@@ -193,7 +193,9 @@ export function createMemoryIdentityStore(): IdentityStore {
     },
     async addAccessToken({ now, currentRefreshHash, access }) {
       const family = families.get(access.familyId);
-      if (family === undefined || !live(family, now) || family.currentRefreshHash !== currentRefreshHash) {
+      if (
+        family === undefined || !live(family, now) || family.currentRefreshHash !== currentRefreshHash
+      ) {
         return false;
       }
       accessTokens.set(access.tokenHash, access);

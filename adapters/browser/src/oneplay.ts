@@ -56,7 +56,9 @@ export interface OnePlayGatewayOptions {
   readonly products?: readonly OnePlayCommerceProduct[];
   readonly commerceServer?: OnePlayCommerceServerPort;
 }
-export async function createOnePlayPlatformGateway(options: OnePlayGatewayOptions = {}): Promise<PlatformGateway> {
+export async function createOnePlayPlatformGateway(
+  options: OnePlayGatewayOptions = {},
+): Promise<PlatformGateway> {
   let sdk: OnePlaySdk | undefined;
   let environment: OnePlayEnvironment | undefined;
   let paused = false;
@@ -285,7 +287,9 @@ export async function createOnePlayPlatformGateway(options: OnePlayGatewayOption
           if (complete === undefined) {
             const attempt = Promise.resolve().then(async () => {
               const result = await host.startGameAsync();
-              if (disposed || exited || typeof result === 'object' && result !== null && 'err' in result) { throw new Error('ONE play game start was not acknowledged.'); }
+              if (
+                disposed || exited || typeof result === 'object' && result !== null && 'err' in result
+              ) { throw new Error('ONE play game start was not acknowledged.'); }
             });
             complete = attempt;
             void attempt.catch(() => { if (complete === attempt) { complete = undefined; } });
@@ -313,7 +317,9 @@ export async function createOnePlayPlatformGateway(options: OnePlayGatewayOption
       },
     }),
     async getCapabilities() {
-      const interstitialAds = host?.ads.isSupported('interstitial') === true && Object.values(placementIds).some((placement) => placement.format === 'interstitial' && placement.platformId.trim() !== '');
+      const interstitialAds = host?.ads.isSupported('interstitial') === true && Object.values(placementIds).some((
+        placement,
+      ) => placement.format === 'interstitial' && placement.platformId.trim() !== '');
       const rewardedAds = host?.ads.isSupported('rewarded') === true && rewardRequests !== undefined
         && Object.values(placementIds).some((placement) => placement.format === 'rewarded' && placement.platformId.trim() !== '');
       return { ...createUnsupportedCapabilities(), commerce: await commerce.getCapabilities(), nativeAds: interstitialAds || rewardedAds, interstitialAds, rewardedAds,

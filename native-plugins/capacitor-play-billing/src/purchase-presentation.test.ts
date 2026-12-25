@@ -183,7 +183,10 @@ describe('Play Billing sheet facts (SDK)', () => {
 });
 
 describe('Play Billing sheet facts (commerce provider)', () => {
-  function createProvider(options: FakePlayBillingPluginOptions = {}, purchasePresentation?: boolean) {
+  function createProvider(
+    options: FakePlayBillingPluginOptions = {},
+    purchasePresentation?: boolean,
+  ) {
     const plugin = createPlugin(options);
     const provider = createCapacitorPlayBillingCommerceProvider({
       plugin,

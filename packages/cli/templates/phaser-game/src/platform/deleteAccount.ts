@@ -49,7 +49,10 @@ export function starterAccountDeletionConfirmation(
       if (error instanceof GuestSessionCoordinatorError && error.code === 'GUEST_SESSION_REJECTED') {
         throw new AccountDeletionError('UNAUTHORIZED', { cause: error });
       }
-      if (error instanceof GuestSessionCoordinatorError && error.code === 'GUEST_SESSION_UNSUPPORTED') {
+      if (
+        error instanceof GuestSessionCoordinatorError &&
+        error.code === 'GUEST_SESSION_UNSUPPORTED'
+      ) {
         throw new AccountDeletionError('ACCOUNT_DELETION_NOT_CONFIGURED', { cause: error });
       }
       throw error;
@@ -209,7 +212,10 @@ export function createStarterAccountDeletion(input: {
           }
           return { outcome: 'needs-session' };
         }
-        if (error instanceof AccountDeletionError && error.code === 'ACCOUNT_DELETION_NOT_CONFIGURED') {
+        if (
+          error instanceof AccountDeletionError &&
+          error.code === 'ACCOUNT_DELETION_NOT_CONFIGURED'
+        ) {
           return { outcome: 'unavailable' };
         }
         console.error('[delete-account] confirmation', error);

@@ -228,7 +228,9 @@ function makeFixture(): Fixture {
 
 const longDescription = `${'Stack blocks with friends. '.repeat(10)}\nEvery week a new puzzle.`;
 
-function presence(overrides: Partial<NonNullable<StorePresence['googlePlay']>> = {}): StorePresence {
+function presence(
+  overrides: Partial<NonNullable<StorePresence['googlePlay']>> = {},
+): StorePresence {
   return assertStorePresence({
     version: '2026-10-27',
     privacyPolicyUrl: 'https://example.com/privacy',
@@ -388,7 +390,10 @@ function seededPlay(fixture: Fixture, phone: readonly string[], extra: PlayImage
   });
 }
 
-const onlyEnglish = (graphics: Record<string, unknown>, contact?: Record<string, string>): StorePresence =>
+const onlyEnglish = (
+  graphics: Record<string, unknown>,
+  contact?: Record<string, string>,
+): StorePresence =>
   assertStorePresence({
     version: '1',
     googlePlay: {
@@ -1009,7 +1014,10 @@ assert.equal(
       fullDescription: longDescription,
     };
     const digest = (name: string): string => sha256(fixture.images[name] as Buffer);
-    const playWith = (images: Record<string, readonly string[]>, defaultLanguage = 'en-US'): FakePlay =>
+    const playWith = (
+      images: Record<string, readonly string[]>,
+      defaultLanguage = 'en-US',
+    ): FakePlay =>
       fakePlay({
         listings: new Map([['en-US', { ...englishListing }]]),
         images: new Map(
@@ -1020,7 +1028,10 @@ assert.equal(
         ),
         details: { defaultLanguage },
       });
-    const warningsOf = async (play: FakePlay, graphics: Record<string, unknown>): Promise<readonly string[]> =>
+    const warningsOf = async (
+      play: FakePlay,
+      graphics: Record<string, unknown>,
+    ): Promise<readonly string[]> =>
       (await planPlayPresence(input(fixture, onlyEnglish(graphics)), play.port)).warnings;
     // Play's state as slot -> image names; the same shape as graphics for the screenshot sets.
     const complete = {

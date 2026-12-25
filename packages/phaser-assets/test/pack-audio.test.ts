@@ -136,7 +136,9 @@ describe('owned audio pack resources', () => {
     expect(f.values.size).toBe(1);
     lease.release();
   });
-  it.each([{ samples: 100, channels: 2, duration: 1, message: 'sample-byte' }, { samples: 16, channels: 2, duration: 301, message: 'duration' }])('rejects audio outside $message bounds before caching', async ({ samples, channels, duration, message }) => {
+  it.each([{ samples: 100, channels: 2, duration: 1, message: 'sample-byte' }, { samples: 16, channels: 2, duration: 301, message: 'duration' }])('rejects audio outside $message bounds before caching', async (
+    { samples, channels, duration, message },
+  ) => {
     const f = fixture(vi.fn(async () => buffer(samples, channels, duration)));
     const loader = createPhaserAssetPackLoader(f.scene, catalog, { maxDecodedAudioBytes: 128 });
     await expect(loader.acquire('sound')).rejects.toThrow(message);

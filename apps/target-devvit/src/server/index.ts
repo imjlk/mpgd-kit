@@ -231,7 +231,10 @@ async function* readRequestBodyChunks(
 }
 
 /** Drains a bounded internal request body; answers 413 and false when it is too large. */
-async function drainOrRejectBody(request: IncomingMessage, response: ServerResponse): Promise<boolean> {
+async function drainOrRejectBody(
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<boolean> {
   try {
     await drainRequestBody(request, maxRequestBodySize);
     return true;

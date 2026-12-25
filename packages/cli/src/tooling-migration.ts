@@ -47,7 +47,10 @@ export interface ToolingMigrationPlan {
 const defaultTemplateRoot = fileURLToPath(new URL('../templates/phaser-game/', import.meta.url));
 
 /** Plans only known generated-tool changes; custom scripts and source stay untouched. */
-export function planToolingMigration(gameDirectory: string, templateRoot = defaultTemplateRoot): ToolingMigrationPlan {
+export function planToolingMigration(
+  gameDirectory: string,
+  templateRoot = defaultTemplateRoot,
+): ToolingMigrationPlan {
   const gameRoot = realpathSync(path.resolve(gameDirectory));
   const snapshots = Object.fromEntries(
     snapshotPaths.map((file) => [file, readOwnedFile(gameRoot, file)]),
@@ -85,7 +88,11 @@ export function planToolingMigration(gameDirectory: string, templateRoot = defau
     if (typeof desired !== 'string') {
       throw new Error(`Template script ${name} is missing.`);
     }
-    if (scripts[name] === undefined || scripts[name] === desired || old.includes(String(scripts[name]))) {
+    if (
+      scripts[name] === undefined ||
+      scripts[name] === desired ||
+      old.includes(String(scripts[name]))
+    ) {
       scripts[name] = desired;
     } else {
       blockers.push(`Custom scripts.${name}: preserve it and migrate that command manually.`);
@@ -179,7 +186,13 @@ export function planToolingMigration(gameDirectory: string, templateRoot = defau
     if (dev[name] !== undefined && existing === null) {
       blockers.push(`Custom ${name} declaration: update it manually first.`);
     }
-    if ((name === 'ttsc' || existing === null || (minimum !== null && !gte(existing, minimum))) && dev[name] !== desired) {
+    if (
+      (name === 'ttsc' ||
+      existing === null ||
+      (minimum !== null &&
+      !gte(existing, minimum))) &&
+      dev[name] !== desired
+    ) {
       dev[name] = desired;
       updateLockfile = true;
     }
@@ -191,7 +204,11 @@ export function planToolingMigration(gameDirectory: string, templateRoot = defau
         continue;
       }
       if (dependencies[name] !== compilerVersion) {
-        if (typeof dependencies[name] !== 'string' || !valid(dependencies[name]) || gte(dependencies[name], compilerVersion)) {
+        if (
+          typeof dependencies[name] !== 'string' ||
+          !valid(dependencies[name]) ||
+          gte(dependencies[name], compilerVersion)
+        ) {
           blockers.push(`Custom or newer ${section}.${name}: align it with ttsc manually first.`);
         } else {
           dependencies[name] = compilerVersion;
@@ -253,7 +270,10 @@ export function planToolingMigration(gameDirectory: string, templateRoot = defau
 }
 
 /** Applies a fresh local plan, rolling back managed files and the game lockfile on failure. */
-export function applyToolingMigration(plan: ToolingMigrationPlan, updateLockfile = refreshLockfile): readonly string[] {
+export function applyToolingMigration(
+  plan: ToolingMigrationPlan,
+  updateLockfile = refreshLockfile,
+): readonly string[] {
   if (plan.blockers.length) {
     throw new Error(`Tooling migration blocked:\n${plan.blockers.join('\n')}`);
   }
@@ -441,7 +461,11 @@ function migrateKnownRunner(source: string, template: string): string | undefine
           walk(entry);
         }
       } else if (isObject(value)) {
-        if (value.type === 'ConditionalExpression' && isObject(value.consequent) && typeof value.consequent.value === 'string') {
+        if (
+          value.type === 'ConditionalExpression' &&
+          isObject(value.consequent) &&
+          typeof value.consequent.value === 'string'
+        ) {
           defaults.push(value.consequent.value);
         }
         for (const entry of Object.values(value)) {
@@ -508,7 +532,7 @@ function hasAncestorWorkspace(root: string): boolean {
   if (existsSync(path.join(root, 'pnpm-workspace.yaml'))) {
     return false;
   }
-  for (let parent = path.dirname(root); ; parent = path.dirname(parent)) {
+  for (let parent = path.dirname(root);; parent = path.dirname(parent)) {
     if (existsSync(path.join(parent, 'pnpm-workspace.yaml'))) {
       return true;
     }

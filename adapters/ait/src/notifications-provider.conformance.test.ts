@@ -100,7 +100,9 @@ afterAll(() => {
 });
 
 /** The catalog's Apps in Toss mappings, as a game passes them to the host bridge. */
-function topicsOf(context: NotificationConformanceContext): Record<string, AitNotificationTopicMapping> {
+function topicsOf(
+  context: NotificationConformanceContext,
+): Record<string, AitNotificationTopicMapping> {
   const topics: Record<string, AitNotificationTopicMapping> = {};
   for (const topic of context.catalog) {
     const templateSetCode = topic.mapping?.['templateSetCode'];

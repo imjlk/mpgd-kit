@@ -404,7 +404,11 @@ describe('purchase coordination without an ad provider', () => {
   const request = { logicalId: 'COINS', source: 'shop', idempotencyKey: 'p' } as const;
   // The standard Capacitor gateway without an ads plugin: no `ads.provider`,
   // and a commerce provider that offers sheet facts only when its SDK does.
-  function noAds(options: { readonly facts: boolean; readonly purchase?: (input: { idempotencyKey: string }) => Promise<Outcome> }) {
+  function noAds(
+    options: { readonly facts: boolean; readonly purchase?: (
+      input: { idempotencyKey: string },
+    ) => Promise<Outcome> },
+  ) {
     const f = fixture();
     const listeners = new Set<(event: PlatformPurchasePresentationEvent) => void>();
     let sequence = 0;
@@ -573,7 +577,9 @@ describe('purchase coordination without an ad provider', () => {
       initialLifecycleState: 'active',
       createServices: (gateway) => ({
         client: {
-          async purchase(input: { readonly productId: string; readonly source: 'shop'; readonly idempotencyKey: string }) {
+          async purchase(
+            input: { readonly productId: string; readonly source: 'shop'; readonly idempotencyKey: string },
+          ) {
             await gateway.commerce?.requestPurchase({ logicalId: input.productId, source: input.source, idempotencyKey: input.idempotencyKey });
             return { status: 'pending', purchase: { status: 'pending', entitlementIds: [] } } as unknown as GameServicesPurchaseResult;
           },
@@ -613,7 +619,9 @@ describe('purchase coordination without an ad provider', () => {
       initialLifecycleState: 'active',
       createServices: (gateway) => ({
         client: {
-          async purchase(input: { readonly productId: string; readonly source: 'shop'; readonly idempotencyKey: string }) {
+          async purchase(
+            input: { readonly productId: string; readonly source: 'shop'; readonly idempotencyKey: string },
+          ) {
             await gateway.commerce?.requestPurchase({ logicalId: input.productId, source: input.source, idempotencyKey: input.idempotencyKey });
             return new Promise<GameServicesPurchaseResult>((done) => {
               settle = done;
@@ -647,7 +655,9 @@ describe('purchase coordination without an ad provider', () => {
         return { outcome: 'launched' };
       },
     });
-    const purchase = vi.fn(async (input: { readonly productId: string; readonly source: 'shop'; readonly idempotencyKey: string }) => {
+    const purchase = vi.fn(async (
+      input: { readonly productId: string; readonly source: 'shop'; readonly idempotencyKey: string },
+    ) => {
       const outcome = await runtime.gateway.commerce?.requestPurchase({ logicalId: input.productId, source: input.source, idempotencyKey: input.idempotencyKey });
       return { status: outcome?.outcome === 'failed' ? 'failed' : 'granted', purchase: { status: 'purchased', entitlementIds: [] } } as unknown as GameServicesPurchaseResult;
     });
@@ -664,7 +674,9 @@ describe('purchase coordination without an ad provider', () => {
   }
   const action = { productId: 'GEMS', source: 'shop', idempotencyKey: 'action' } as const;
 
-  it.each([false, true])('reports busy while an outside purchase holds the scope (ads: %s)', async (ads) => {
+  it.each([false, true])('reports busy while an outside purchase holds the scope (ads: %s)', async (
+    ads,
+  ) => {
     const { store, runtime, purchase, seen } = outsidePurchase({ ads });
     expect(runtime.gateway.ads.provider === undefined).toBe(!ads);
     await runtime.gateway.commerce?.requestPurchase(request);
@@ -742,7 +754,9 @@ describe('purchase coordination without an ad provider', () => {
       open = done;
     });
     let reconciler!: ReturnType<typeof createCommerceReconciler>;
-    const purchase = vi.fn(async (input: { readonly productId: string; readonly source: 'shop'; readonly idempotencyKey: string }) => {
+    const purchase = vi.fn(async (
+      input: { readonly productId: string; readonly source: 'shop'; readonly idempotencyKey: string },
+    ) => {
       await gate;
       await reconciler.requestPurchase({ logicalId: input.productId, source: input.source, idempotencyKey: input.idempotencyKey });
       const record = await reconciler.read(input.idempotencyKey);
@@ -775,7 +789,9 @@ describe('purchase coordination without an ad provider', () => {
     };
   }
 
-  it.each([false, true])('answers busy and keeps the key when an outside purchase wins the window (ads: %s)', async (ads) => {
+  it.each([false, true])('answers busy and keeps the key when an outside purchase wins the window (ads: %s)', async (
+    ads,
+  ) => {
     const { store, runtime, purchase, reconciler, release } = await raceRuntime({ ads });
     const controller = runtime.actions?.createPurchaseController();
     // Reserved while the screen is free; its store call waits.

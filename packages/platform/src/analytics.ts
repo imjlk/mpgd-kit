@@ -156,7 +156,9 @@ const opaqueTokenPattern = /[a-z0-9_-]{32,}/giu;
  *
  * The result is a fresh frozen copy that always has `params`.
  */
-export function readPlatformAnalyticsLog(value: unknown): Required<PlatformAnalyticsLog> | undefined {
+export function readPlatformAnalyticsLog(
+  value: unknown,
+): Required<PlatformAnalyticsLog> | undefined {
   try {
     if (!isPlainRecord(value)) {
       return undefined;
@@ -275,7 +277,8 @@ function containsIdentifierRun(value: string): boolean {
 }
 
 function isLogType(value: unknown): value is PlatformAnalyticsLogType {
-  return typeof value === 'string' && (platformAnalyticsLogTypes as readonly string[]).includes(value);
+  return typeof value === 'string' &&
+    (platformAnalyticsLogTypes as readonly string[]).includes(value);
 }
 
 function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>> {

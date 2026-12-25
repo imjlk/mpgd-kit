@@ -137,7 +137,9 @@ const advertising: NotificationTopicDeclaration = {
 const optIn = record('topic-preference', 'granted', { topic: 'energy-full' });
 const optOut = record('topic-preference', 'withdrawn', { topic: 'energy-full' });
 
-function input(patch: Partial<EvaluateNotificationDeliveryInput> = {}): EvaluateNotificationDeliveryInput {
+function input(
+  patch: Partial<EvaluateNotificationDeliveryInput> = {},
+): EvaluateNotificationDeliveryInput {
   return {
     entry: fcm,
     deployment: kr,
@@ -245,7 +247,10 @@ describe('evaluateNotificationDelivery', () => {
     expect(evaluateNotificationDelivery(input({
       consent: [record('delivery-permission', 'denied')],
     })).status).toBe('allowed');
-    for (const state of ['denied', 'blocked', 'prompt-with-rationale', 'prompt', 'unknown'] as const) {
+    for (
+      const state of
+      ['denied', 'blocked', 'prompt-with-rationale', 'prompt', 'unknown'] as const
+    ) {
       expect(evaluateNotificationDelivery(input({ endpointPermission: state })))
         .toEqual({ status: 'suppressed', reason: 'permission-denied' });
     }
@@ -685,7 +690,10 @@ describe('evaluateNotificationDelivery', () => {
     const second = sent('2026-10-12T02:59:40Z', 'other');
     const decided = evaluateNotificationDelivery(input({ entry: minute, history: [dayAgo, first, second] }));
     expect(decided).toEqual({ status: 'deferred', reason: 'provider-limit', until: '2026-10-12T03:00:10Z' });
-    for (const history of [[second, dayAgo, first], [first, second, dayAgo], [second, first, dayAgo]]) {
+    for (
+      const history of
+      [[second, dayAgo, first], [first, second, dayAgo], [second, first, dayAgo]]
+    ) {
       expect(evaluateNotificationDelivery(input({ entry: minute, history }))).toEqual(decided);
     }
   });
@@ -730,7 +738,10 @@ describe('evaluateNotificationDelivery', () => {
     // From 08:00 the expiry is the next 21:00.
     expect(evaluateNotificationDelivery(input({ topic: advertising, consent, at: '2026-10-12T23:00:00Z' })))
       .toMatchObject({ status: 'allowed', expiresAt: '2026-10-13T12:00:00Z' });
-    for (const deployment of [{ advertisingRules: 'kr' }, { ...kr, advertisingSender: { contact: ' ' } }] as const) {
+    for (
+      const deployment of
+      [{ advertisingRules: 'kr' }, { ...kr, advertisingSender: { contact: ' ' } }] as const
+    ) {
       expect(evaluateNotificationDelivery(input({ topic: advertising, consent, deployment })))
         .toEqual({ status: 'suppressed', reason: 'advertising-sender-missing' });
     }
@@ -802,7 +813,10 @@ describe('notification topic routes', () => {
   });
 
   it('refuses a route a client that decodes the path would open on another host', () => {
-    for (const route of ['/%2F%2Fevil.example/x', '/%2fevil.example', '/%5Cevil.example', '/%09/evil.example']) {
+    for (
+      const route of
+      ['/%2F%2Fevil.example/x', '/%2fevil.example', '/%5Cevil.example', '/%09/evil.example']
+    ) {
       // A URL parser keeps the encoded path on the game's origin...
       const resolved = new URL(route, base);
       expect(resolved.origin).toBe(base);
@@ -1086,7 +1100,9 @@ describe('notification time windows', () => {
     const counting = new Proxy(DateTimeFormat, {
       construct(target, args: unknown[], newTarget: Function): object {
         const options = args[1];
-        if (typeof options === 'object' && options !== null && 'timeZone' in options && options.timeZone === kept) {
+        if (
+          typeof options === 'object' && options !== null && 'timeZone' in options && options.timeZone === kept
+        ) {
           rebuilt += 1;
         }
         return Reflect.construct(target, args, newTarget) as object;
@@ -1095,7 +1111,10 @@ describe('notification time windows', () => {
     Object.defineProperty(Intl, 'DateTimeFormat', { configurable: true, writable: true, value: counting });
     try {
       // More zones than the cache holds, with the kept zone read between each.
-      for (const zone of Intl.supportedValuesOf('timeZone').filter((name) => name !== kept).slice(0, 100)) {
+      for (
+        const zone of
+        Intl.supportedValuesOf('timeZone').filter((name) => name !== kept).slice(0, 100)
+      ) {
         checkNotificationQuietHours(noon, quiet, zone);
         checkNotificationQuietHours(noon, quiet, kept);
       }
@@ -1322,7 +1341,10 @@ describe('notification consent notices', () => {
   });
 
   it('dates a consent refresh of any interval, the Korean one as before', () => {
-    for (const [at, ordinal] of [[noon, 1], [noon, 3], ['2028-02-29T03:00:00Z', 2], ['2026-03-01T03:00:00Z', 1]] as const) {
+    for (
+      const [at, ordinal] of
+      [[noon, 1], [noon, 3], ['2028-02-29T03:00:00Z', 2], ['2026-03-01T03:00:00Z', 1]] as const
+    ) {
       expect(notificationConsentRefreshDueBy(at, { intervalMonths: 24 }, ordinal))
         .toBe(notificationReconfirmationDueBy(at, ordinal));
     }

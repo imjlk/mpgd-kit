@@ -654,7 +654,9 @@ function lookupRequest(verificationId: string) {
   } as const;
 }
 
-function pick(result: { readonly status: number; readonly body: { status: string; reason?: string } }) {
+function pick(
+  result: { readonly status: number; readonly body: { status: string; reason?: string } },
+) {
   return { status: result.status, outcome: result.body.status, reason: result.body.reason };
 }
 

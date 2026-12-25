@@ -186,7 +186,9 @@ describe('createDevvitServerNotificationProvider', () => {
       topics,
     });
     plugin.optInAnswers.push({ success: false, message: 'App is not approved for notifications' });
-    const refused = await provider.requestPermission({ topics: ['friend-challenge'] }).catch((error: unknown) => error);
+    const refused = await provider.requestPermission({ topics: ['friend-challenge'] }).catch((
+      error: unknown,
+    ) => error);
     expect(refused).toBeInstanceOf(NotificationError);
     expect(refused).toMatchObject({
       code: 'NOTIFICATIONS_CONFIGURATION_REQUIRED',
@@ -405,7 +407,10 @@ describe('createDevvitNotificationsV2BridgeHandler', () => {
 
   it('reads host codes with the pattern devvitHostCodeCharacters names', () => {
     const devvit = new RegExp(`^${devvitHostCodeCharacters}$`, 'u');
-    for (const code of ['DEVVIT_OPT_IN_REFUSED', 'a.b:c-d_9', 'x'.repeat(128), 'x'.repeat(129), 'bad code', '']) {
+    for (
+      const code of
+      ['DEVVIT_OPT_IN_REFUSED', 'a.b:c-d_9', 'x'.repeat(128), 'x'.repeat(129), 'bad code', '']
+    ) {
       expect(readBridgeNotificationsHostCode(`refused (host code ${code})`)).toBe(
         devvit.test(code) ? code : undefined,
       );

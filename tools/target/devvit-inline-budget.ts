@@ -72,7 +72,11 @@ function walkInlineGraph(
   const externalReferences = new Set<string>();
   const dataSeen = new Set<string>();
   const allContents: { path: string; content: string }[] = [];
-  const enqueue = (references: readonly InlineReference[], fromFile: string, fromData = false): void => {
+  const enqueue = (
+    references: readonly InlineReference[],
+    fromFile: string,
+    fromData = false,
+  ): void => {
     const fromDir = dirname(fromFile);
     for (const edge of references) {
       const { url, scriptKind } = edge;
@@ -145,7 +149,12 @@ function walkInlineGraph(
   allContents.push({ path: entryName, content: html });
   while (queue.length > 0) {
     const edge = queue.shift();
-    if (edge === undefined || (seen.has(edge.key) && (edge.traverse === false || traversed.has(edge.key)))) {
+    if (
+      edge === undefined ||
+      (seen.has(edge.key) &&
+      (edge.traverse === false ||
+      traversed.has(edge.key)))
+    ) {
       continue;
     }
     assertClientPath(root, edge.file);
@@ -215,7 +224,10 @@ export function assertDevvitInlineBudget(input: {
     const namePattern = new RegExp(`(?:^|[/._-])${escapeRegExp(moduleName)}(?:[._-]|$)`, 'i');
     for (const file of contents) {
       const pathname = file.path.split('?')[0] ?? file.path;
-      if (namePattern.test(pathname.replace(/\.[a-z0-9]+$/i, '')) || signature?.test(file.content) === true) {
+      if (
+        namePattern.test(pathname.replace(/\.[a-z0-9]+$/i, '')) ||
+        signature?.test(file.content) === true
+      ) {
         hits.push({ module: moduleName, file: file.path });
       }
     }

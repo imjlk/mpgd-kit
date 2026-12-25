@@ -30,7 +30,9 @@ export function stripAgentTextFromDiff(diff: string): string {
     : `${text}\n[omitted from this view: changes to ${dropped.join(', ')}]\n`;
 }
 
-export function buildJudgePrompt(input: { readonly submissionId: string; readonly task: EvalTask; readonly diff: string }): string {
+export function buildJudgePrompt(
+  input: { readonly submissionId: string; readonly task: EvalTask; readonly diff: string },
+): string {
   const rubric = input.task.rubric.map((item) => `- ${item.id}: ${item.text}`).join('\n');
   return [
     'You are grading one code change made by a coding agent in a TypeScript monorepo for Phaser games.',
@@ -82,7 +84,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Read the CLI's JSON result and turn rubric scores into a 0 to 10 score. */
-export function scoreJudgement(task: EvalTask, cliOutput: string): { items: Record<string, number>; score: number; notes: string } {
+export function scoreJudgement(
+  task: EvalTask,
+  cliOutput: string,
+): { items: Record<string, number>; score: number; notes: string } {
   const parsed: unknown = JSON.parse(cliOutput);
   if (!isRecord(parsed)) {
     throw new Error('Judge output is not an object.');

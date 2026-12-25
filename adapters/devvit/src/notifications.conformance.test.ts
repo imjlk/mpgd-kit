@@ -277,7 +277,10 @@ function createDevvitServiceBackend(
     random: () => 0,
     claimLeaseSeconds: notificationConformanceLeaseSeconds,
   });
-  const sessionOf = (session: NotificationConformanceSession, player = session.player): NotificationSession => ({
+  const sessionOf = (
+    session: NotificationConformanceSession,
+    player = session.player,
+  ): NotificationSession => ({
     player,
     sessionId: session.id,
     installationId: session.installationId,
@@ -288,7 +291,12 @@ function createDevvitServiceBackend(
     }
     return current;
   };
-  const record = (outcome: NotificationDeliveryOutcome, key: string, topic: string, player: string): void => {
+  const record = (
+    outcome: NotificationDeliveryOutcome,
+    key: string,
+    topic: string,
+    player: string,
+  ): void => {
     deliveries.push({ ...outcome, idempotencyKey: key, topic, player, at: clock.now() });
   };
   const consent: (Awaited<ReturnType<typeof service.listConsent>>[number] & { player: string })[] = [];
@@ -497,7 +505,12 @@ function createDevvitClientBackend(
     session === undefined ? undefined : { ...session, installationId: session.id };
   const serverSession = (userId: string): NotificationSession =>
     ({ player: userId, sessionId: `devvit:${userId}`, installationId: `devvit:${userId}` });
-  const record = (outcome: NotificationDeliveryOutcome, key: string, topic: string, player: string): void => {
+  const record = (
+    outcome: NotificationDeliveryOutcome,
+    key: string,
+    topic: string,
+    player: string,
+  ): void => {
     deliveries.push({ ...outcome, idempotencyKey: key, topic, player, at: clock.now() });
   };
   const consent: (Awaited<ReturnType<typeof service.listConsent>>[number] & { player: string })[] = [];

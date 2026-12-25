@@ -31,12 +31,18 @@ export interface CrazyGamesAdCallbacks {
 export interface CrazyGamesSdk {
   init(): Promise<void>;
   readonly environment: 'local' | 'crazygames' | 'disabled';
-  readonly ad: { requestAd(type: 'midgame' | 'rewarded', callbacks: CrazyGamesAdCallbacks): void | Promise<void> };
+  readonly ad: { requestAd(
+    type: 'midgame' | 'rewarded',
+    callbacks: CrazyGamesAdCallbacks,
+  ): void | Promise<void>
+  };
   readonly game: {
     loadingStart(): void; loadingStop(): void; gameplayStart(): void; gameplayStop(): void;
     readonly settings: { readonly muteAudio: boolean };
     addSettingsChangeListener(listener: (settings: { readonly muteAudio: boolean }) => void): void;
-    removeSettingsChangeListener(listener: (settings: { readonly muteAudio: boolean }) => void): void;
+    removeSettingsChangeListener(
+      listener: (settings: { readonly muteAudio: boolean }) => void,
+    ): void;
   };
 }
 export interface CrazyGamesGatewayOptions {
@@ -57,7 +63,9 @@ const nativeOwners = new WeakMap<CrazyGamesSdk['ad'], NativeOwner>();
 const defaultRequestTimeoutMs = 60_000;
 
 /** Load only the platform-owned SDK. Game code and assets remain bundled and relative. */
-export function loadCrazyGamesSdk(document: Document = globalThis.document): Promise<CrazyGamesSdk> {
+export function loadCrazyGamesSdk(
+  document: Document = globalThis.document,
+): Promise<CrazyGamesSdk> {
   const read = () => {
     const view = document.defaultView as (Window & { CrazyGames?: { SDK?: CrazyGamesSdk } }) | null;
     return view?.CrazyGames?.SDK;
@@ -108,7 +116,9 @@ export function loadCrazyGamesSdk(document: Document = globalThis.document): Pro
   return promise;
 }
 
-export async function createCrazyGamesPlatformGateway(options: CrazyGamesGatewayOptions = {}): Promise<PlatformGateway> {
+export async function createCrazyGamesPlatformGateway(
+  options: CrazyGamesGatewayOptions = {},
+): Promise<PlatformGateway> {
   const launch = options.launch ?? 'basic';
   if (launch !== 'basic' && launch !== 'full') {
     throw new TypeError('CrazyGames launch must be basic or full.');
@@ -262,7 +272,11 @@ export function createCrazyGamesAdProvider(options: {
 }): AdProvider {
   const sdk = options.sdk;
   const requestTimeoutMs = options.requestTimeoutMs ?? defaultRequestTimeoutMs;
-  if (!Number.isSafeInteger(requestTimeoutMs) || requestTimeoutMs < 1 || requestTimeoutMs > 2_147_483_647) {
+  if (
+    !Number.isSafeInteger(requestTimeoutMs) ||
+    requestTimeoutMs < 1 ||
+    requestTimeoutMs > 2_147_483_647
+  ) {
     throw new RangeError('CrazyGames ad request timeout must be a positive timer duration.');
   }
   const id = 'crazygames-ads';
@@ -334,7 +348,9 @@ export function createCrazyGamesAdProvider(options: {
       let delivered = false;
       let sequence = 0;
       const deadline = { id: undefined as ReturnType<typeof setTimeout> | undefined };
-      const emit = (event: { type: 'requested' | 'started' | 'closed' | 'unknown' } | { type: 'failed'; reason: AdReason }) => {
+      const emit = (
+        event: { type: 'requested' | 'started' | 'closed' | 'unknown' } | { type: 'failed'; reason: AdReason },
+      ) => {
         const observation = Object.freeze({ providerId: id, invocationId: input.invocationId, sequence: ++sequence, ...event });
         for (const listener of listeners) {
           try { listener(observation); } catch (error) { try { options.onError?.(error); } catch { /* Preserve native ownership. */ } }

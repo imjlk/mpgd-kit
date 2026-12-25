@@ -62,7 +62,9 @@ export interface FakeAitIapHost {
   /** Lists a paid order the way the provider does and signals the change with that order. */
   addPendingOrder(order: FakeAitIapOrder): void;
   /** The pending-order change signal, in the shape `createAitCommerceProvider` subscribes with. */
-  onPendingOrdersChanged(listener: (change?: { readonly orders?: readonly FakeAitIapOrder[] }) => void): () => void;
+  onPendingOrdersChanged(
+    listener: (change?: { readonly orders?: readonly FakeAitIapOrder[] }) => void,
+  ): () => void;
   signalPendingOrdersChanged(change?: { readonly orders?: readonly FakeAitIapOrder[] }): void;
   /** Whether the four native methods report support. */
   supported: boolean;
@@ -99,7 +101,9 @@ export function createFakeAitIapHost(input: CreateFakeAitIapHostInput): FakeAitI
   };
 
   const iap: AitIapDependencies = {
-    createOneTimePurchaseOrder: Object.assign((params: Parameters<AitIapDependencies['createOneTimePurchaseOrder']>[0]) => {
+    createOneTimePurchaseOrder: Object.assign((
+      params: Parameters<AitIapDependencies['createOneTimePurchaseOrder']>[0],
+    ) => {
       checkoutCalls.push({ sku: params.options.sku ?? params.options.productId ?? '' });
       const outcome = checkoutQueue.shift() ?? defaultCheckout;
       let cancelled = false;
@@ -185,7 +189,9 @@ export function createFakeAitIapHost(input: CreateFakeAitIapHostInput): FakeAitI
       }
       return { orders: pendingOrders.map((order) => ({ ...order })) };
     }, probe),
-    completeProductGrant: Object.assign(async ({ params }: { readonly params: { readonly orderId: string } }) => {
+    completeProductGrant: Object.assign(async (
+      { params }: { readonly params: { readonly orderId: string } },
+    ) => {
       const queued = completeQueue.shift();
       if (queued !== undefined && 'throws' in queued) {
         const code = readCode(queued.throws);
@@ -241,7 +247,12 @@ export function createFakeAitIapHost(input: CreateFakeAitIapHostInput): FakeAitI
 }
 
 function readCode(error: unknown): string {
-  if (typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string') {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string'
+  ) {
     return error.code;
   }
   return 'UNKNOWN';

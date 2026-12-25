@@ -556,7 +556,10 @@ describe('adapter-ait', () => {
   it('fails closed for commerce v2 methods and serves no removed commerce method without the sandbox build id', async () => {
     const bridge = createAitSandboxBridge({ storage: null });
 
-    for (const method of ['commerce.getProducts', 'commerce.purchase', 'commerce.restore', 'commerce.getEntitlements']) {
+    for (
+      const method of
+      ['commerce.getProducts', 'commerce.purchase', 'commerce.restore', 'commerce.getEntitlements']
+    ) {
       await expect(bridge.request({
         id: `removed-${method}`,
         method: method as BridgeRequest['method'],

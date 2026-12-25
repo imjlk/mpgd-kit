@@ -11,8 +11,12 @@ export interface OnePlayPurchaseClient {
   readonly environment: OnePlayPurchaseEnvironment;
   readonly marketCode: OnePlayMarketCode;
   getPurchaseDetails(input: OnePlayPurchaseApiInput): Promise<unknown>;
-  consumePurchase(input: OnePlayPurchaseApiInput & { readonly developerPayload: string }): Promise<void>;
-  acknowledgePurchase(input: OnePlayPurchaseApiInput & { readonly developerPayload: string }): Promise<void>;
+  consumePurchase(
+    input: OnePlayPurchaseApiInput & { readonly developerPayload: string },
+  ): Promise<void>;
+  acknowledgePurchase(
+    input: OnePlayPurchaseApiInput & { readonly developerPayload: string },
+  ): Promise<void>;
 }
 export function createOnePlayPurchaseClient(input: {
   readonly clientId: string;
@@ -26,7 +30,10 @@ export function createOnePlayPurchaseClient(input: {
   const clientSecret = onePlayIdentifier(input.clientSecret, 4096);
   const environment = input.environment;
   const marketCode = input.marketCode ?? 'MKT_ONE';
-  if (!['SANDBOX', 'COMMERCIAL'].includes(environment) || !['MKT_ONE', 'MKT_GLB'].includes(marketCode)) {
+  if (
+    !['SANDBOX', 'COMMERCIAL'].includes(environment) ||
+    !['MKT_ONE', 'MKT_GLB'].includes(marketCode)
+  ) {
     throw new TypeError('ONE play purchase environment is invalid.');
   }
   const origin = environment === 'SANDBOX'
@@ -35,7 +42,11 @@ export function createOnePlayPurchaseClient(input: {
   const requestFetch = input.fetch ?? globalThis.fetch;
   const now = input.now ?? Date.now;
   let cached: { readonly token: string; readonly expiresAt: number } | undefined;
-  async function jsonRequest(path: string, init: RequestInit, signal: AbortSignal): Promise<unknown> {
+  async function jsonRequest(
+    path: string,
+    init: RequestInit,
+    signal: AbortSignal,
+  ): Promise<unknown> {
     signal.throwIfAborted();
     try {
       const response = await requestFetch(`${origin}${path}`, {
@@ -89,7 +100,10 @@ export function createOnePlayPurchaseClient(input: {
     cached = { token: raw.access_token, expiresAt: now() + raw.expires_in * 1000 };
     return cached.token;
   }
-  async function request(operation: 'get' | 'consume' | 'acknowledge', request: OnePlayPurchaseApiInput & { readonly developerPayload?: string }): Promise<unknown> {
+  async function request(
+    operation: 'get' | 'consume' | 'acknowledge',
+    request: OnePlayPurchaseApiInput & { readonly developerPayload?: string },
+  ): Promise<unknown> {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]);
     const type = operation === 'acknowledge' ? 'all' : 'inapp';
     const path = `/v7/apps/${pathPart(clientId)}/purchases/${type}/products/${pathPart(request.productId)}/${pathPart(request.purchaseToken)}${operation === 'get' ? '' : `/${operation}`}`;
@@ -113,7 +127,12 @@ export function createOnePlayPurchaseClient(input: {
       },
       signal,
     );
-    if (operation !== 'get' && (!onePlayRecord(result) || !onePlayRecord(result.result) || result.result.code !== 'Success')) {
+    if (
+      operation !== 'get' &&
+      (!onePlayRecord(result) ||
+      !onePlayRecord(result.result) ||
+      result.result.code !== 'Success')
+    ) {
       throw new Error('ONE play purchase finalization was not confirmed.');
     }
     return result;
@@ -135,7 +154,11 @@ export function onePlayRecord(value: unknown): value is Record<string, unknown> 
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 export function onePlayIsIdentifier(value: unknown, max = 256): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= max && value.trim() === value && !/[\u0000-\u001f\u007f]/u.test(value);
+  return typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= max &&
+    value.trim() === value &&
+    !/[\u0000-\u001f\u007f]/u.test(value);
 }
 export function onePlayIdentifier(value: unknown, max = 256): string {
   if (!onePlayIsIdentifier(value, max)) {

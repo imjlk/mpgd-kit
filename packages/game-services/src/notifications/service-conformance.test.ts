@@ -73,7 +73,9 @@ const skipped: Readonly<Record<string, string>> = {
   'per-send-allowance': 'per-send providers are refused by the registry',
 };
 
-function createServiceBackend(input: CreateNotificationConformanceBackendInput): NotificationConformanceBackend {
+function createServiceBackend(
+  input: CreateNotificationConformanceBackendInput,
+): NotificationConformanceBackend {
   const { entry, clock } = input;
   const store = createInMemoryNotificationStore();
   const answers: NotificationConformanceProviderResult[] = [];
@@ -129,7 +131,10 @@ function createServiceBackend(input: CreateNotificationConformanceBackendInput):
     random: () => 0,
     claimLeaseSeconds: notificationConformanceLeaseSeconds,
   });
-  const sessionOf = (session: NotificationConformanceSession, player = session.player): NotificationSession => ({
+  const sessionOf = (
+    session: NotificationConformanceSession,
+    player = session.player,
+  ): NotificationSession => ({
     player,
     sessionId: session.id,
     installationId: session.installationId,
@@ -140,7 +145,12 @@ function createServiceBackend(input: CreateNotificationConformanceBackendInput):
     }
     return current;
   };
-  const record = (outcome: NotificationDeliveryOutcome, key: string, topic: string, player: string): void => {
+  const record = (
+    outcome: NotificationDeliveryOutcome,
+    key: string,
+    topic: string,
+    player: string,
+  ): void => {
     deliveries.push({ ...outcome, idempotencyKey: key, topic, player, at: clock.now() });
   };
   const noticePolicy = resolveNotificationNoticePolicy(input.deployment);
@@ -292,7 +302,9 @@ function createServiceBackend(input: CreateNotificationConformanceBackendInput):
         if (request !== undefined || before.has(sendKey)) {
           const previous = [...deliveries].reverse().find((delivered) => delivered.idempotencyKey === sendKey);
           // As the fake backend: a scheduler item or a replay records the send's result when it changed.
-          if (previous === undefined || JSON.stringify(stripMeta(previous)) !== JSON.stringify(outcome)) {
+          if (
+            previous === undefined || JSON.stringify(stripMeta(previous)) !== JSON.stringify(outcome)
+          ) {
             record(outcome, sendKey, request?.topic ?? previous?.topic ?? '', request?.player ?? previous?.player ?? '');
           }
         }

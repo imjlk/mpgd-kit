@@ -43,13 +43,22 @@ const nativeFixture: AdConformanceFixture = {
     return {
       async step(step) {
         if (step.actor === 'game') {
-          if (step.action === 'prepare') { preparation = (await f.ads.preload({ placementId: String(step.placementId), format: 'rewarded' })).status; } else if (step.action === 'start') {
+          if (step.action === 'prepare') { preparation = (await f.ads.preload({ placementId: String(step.placementId), format: 'rewarded' })).status; } else if (
+            step.action === 'start'
+          ) {
             const id = String(step.invocationId);
             last = id;
             if (step.format === 'purchase') {
               const commerce = f.gateway.commerce;
               if (commerce === undefined) { throw new Error('The coordinated gateway must expose the commerce provider.'); }
-              void commerce.requestPurchase({ logicalId: String(step.placementId), source: 'shop', idempotencyKey: id }).then((result) => { if (result.outcome === 'failed' && result.error.storeCode?.startsWith('PRESENTATION_') === true) { outcomes.set(id, 'unavailable'); reasons.set(id, result.error.storeCode === 'PRESENTATION_BUSY' ? 'busy' : result.error.storeCode.slice('PRESENTATION_'.length).toLowerCase()); return; } throw new Error('Purchase must be blocked before the SDK.'); }, (error: unknown) => {
+              void commerce.requestPurchase({ logicalId: String(step.placementId), source: 'shop', idempotencyKey: id }).then((
+                result,
+              ) => { if (
+                result.outcome === 'failed' && result.error.storeCode?.startsWith('PRESENTATION_') === true
+              ) { outcomes.set(id, 'unavailable'); reasons.set(id, result.error.storeCode === 'PRESENTATION_BUSY' ? 'busy' : result.error.storeCode.slice('PRESENTATION_'.length).toLowerCase()); return; }
+                throw new Error('Purchase must be blocked before the SDK.'); }, (
+                error: unknown,
+              ) => {
                 if (!(error instanceof Error) || !('code' in error)) { throw error; }
                 outcomes.set(id, 'unavailable');
                 reasons.set(id, String(error.code));
@@ -58,18 +67,32 @@ const nativeFixture: AdConformanceFixture = {
               const format = step.format === 'interstitial' ? 'interstitial' : 'rewarded';
               sessions.set(id, createAdSession({ providerId: f.ads.id, invocationId: id, format, rewardSignal: f.ads.rewardSignal }));
               const count = f.callbacks.length;
-              void f.ads.show({ placementId: String(step.placementId), format, invocationId: id, idempotencyKey: id }).then((result) => { outcomes.set(id, result.outcome); if (result.reason !== undefined) { reasons.set(id, result.reason); } });
+              void f.ads.show({ placementId: String(step.placementId), format, invocationId: id, idempotencyKey: id }).then((
+                result,
+              ) => { outcomes.set(id, result.outcome); if (
+                result.reason !== undefined
+              ) { reasons.set(id, result.reason); } });
               await flush();
-              if (f.callbacks.length > count) { const callback = f.callbacks.at(-1); if (callback !== undefined) { callbacks.set(id, callback); } }
+              if (f.callbacks.length > count) { const callback = f.callbacks.at(-1); if (
+                callback !== undefined
+              ) { callbacks.set(id, callback); } }
             }
           } else { throw new Error('View disposal requires the separate recovery fixture.'); }
         } else if (step.actor === 'sdk') {
           const callback = callbacks.get(String(step.invocationId));
           if (callback === undefined) { throw new Error('SDK event without a native invocation callback.'); }
-          if (step.action === 'started') { callback.onEvent({ type: 'show' }); } else if (step.action === 'closed') { callback.onEvent({ type: 'dismissed' }); } else if (step.action === 'rewardEarned') { callback.onEvent({ type: 'userEarnedReward', data: { unitType: 'coin', unitAmount: 1 } }); } else { callback.onEvent({ type: 'failedToShow' }); }
-        } else if (step.actor === 'clock') { await vi.advanceTimersByTimeAsync(Number(step.milliseconds)); } else if (step.actor === 'runtime') {
+          if (step.action === 'started') { callback.onEvent({ type: 'show' }); } else if (
+            step.action === 'closed'
+          ) { callback.onEvent({ type: 'dismissed' }); } else if (
+            step.action === 'rewardEarned'
+          ) { callback.onEvent({ type: 'userEarnedReward', data: { unitType: 'coin', unitAmount: 1 } }); } else { callback.onEvent({ type: 'failedToShow' }); }
+        } else if (step.actor === 'clock') { await vi.advanceTimersByTimeAsync(Number(step.milliseconds)); } else if (
+          step.actor === 'runtime'
+        ) {
           const owner = String(step.owner);
-          if (step.action === 'block') { blocks.set(owner, f.execution.acquireBlock({ reason: owner, channels: ['simulation', 'gameplay-input', 'audio'] })); } else if (step.action === 'release') { blocks.get(owner)?.release(); blocks.delete(owner); } else { throw new Error('Recovery requires the separate ledger fixture.'); }
+          if (step.action === 'block') { blocks.set(owner, f.execution.acquireBlock({ reason: owner, channels: ['simulation', 'gameplay-input', 'audio'] })); } else if (
+            step.action === 'release'
+          ) { blocks.get(owner)?.release(); blocks.delete(owner); } else { throw new Error('Recovery requires the separate ledger fixture.'); }
         } else { throw new Error('This fixture has no backend verification or grant port.'); }
         await flush();
       },

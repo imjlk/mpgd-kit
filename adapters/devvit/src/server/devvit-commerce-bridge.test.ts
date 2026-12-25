@@ -32,7 +32,9 @@ const products = [
   { productId: 'EMBER_THEME', sku: 'ember_theme' },
 ] as const;
 
-function order(input: Partial<DevvitPaymentsOrderLike> & { readonly id: string }): DevvitPaymentsOrderLike {
+function order(
+  input: Partial<DevvitPaymentsOrderLike> & { readonly id: string },
+): DevvitPaymentsOrderLike {
   return {
     status: 3,
     createdAt: '2026-10-12T00:00:00Z',

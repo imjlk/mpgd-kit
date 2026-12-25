@@ -175,8 +175,10 @@ export function createRecoverableMonetizationClient(
   input: CreateRecoverableMonetizationClientInput,
 ): RecoverableMonetizationClient {
   const store = input.operationStore;
-  const rewardEvidenceRegistry = input.rewardEvidenceRegistry ?? createDefaultClientRewardEvidenceRegistry();
-  const allowLegacyRewardCompletion = input.rewardEvidenceRegistry === undefined && input.gateway.ads.provider === undefined;
+  const rewardEvidenceRegistry = input.rewardEvidenceRegistry ??
+    createDefaultClientRewardEvidenceRegistry();
+  const allowLegacyRewardCompletion = input.rewardEvidenceRegistry === undefined &&
+    input.gateway.ads.provider === undefined;
   const observedAt = (): string => input.now?.() ?? new Date().toISOString();
   const inFlight = new Map<string, Promise<unknown>>();
   const unjournaledRewards = new Map<string, {
@@ -469,7 +471,11 @@ export function createRecoverableMonetizationClient(
     });
   }
 
-  function canAdvanceReward(previous: RewardedAdResult, next: RewardedAdResult, hasRequest: boolean): boolean {
+  function canAdvanceReward(
+    previous: RewardedAdResult,
+    next: RewardedAdResult,
+    hasRequest: boolean,
+  ): boolean {
     if (previous.status !== 'pending') {
       return false;
     }
@@ -478,7 +484,8 @@ export function createRecoverableMonetizationClient(
     // Once a candidate is recorded, its correlation cannot be replaced even
     // when dispatch has not yet reached the server or its journal write failed.
     if (previous.evidence !== undefined && (!sameRewardEvidence(previous.evidence, next.evidence)
-      || !legacyUpgrade && (previous.rewardGranted !== next.rewardGranted || previous.ledgerEntryId !== next.ledgerEntryId))) {
+      || !legacyUpgrade && (previous.rewardGranted !== next.rewardGranted ||
+        previous.ledgerEntryId !== next.ledgerEntryId))) {
       return false;
     }
     if (previous.ledgerEntryId !== undefined && previous.ledgerEntryId !== next.ledgerEntryId) {

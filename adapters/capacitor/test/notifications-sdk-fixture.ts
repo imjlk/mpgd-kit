@@ -125,8 +125,14 @@ export interface FakeNotificationSdks extends NotificationConformanceHostActor {
   /** Holds `createChannel` until `releaseChannels`. */
   holdChannels(): void;
   releaseChannels(): void;
-  emitPush(eventName: 'tokenReceived' | 'notificationReceived' | 'notificationActionPerformed', event: unknown): void;
-  emitLocal(eventName: 'localNotificationReceived' | 'localNotificationActionPerformed', event: unknown): void;
+  emitPush(
+    eventName: 'tokenReceived' | 'notificationReceived' | 'notificationActionPerformed',
+    event: unknown,
+  ): void;
+  emitLocal(
+    eventName: 'localNotificationReceived' | 'localNotificationActionPerformed',
+    event: unknown,
+  ): void;
   /** Rejects the next call of `method` with `error`. */
   failNext(method: string, error: unknown): void;
   /** A process restart: native listeners go, OS state stays. */
@@ -327,7 +333,10 @@ export function createFakeNotificationSdks(input: FakeNotificationSdksInput): Fa
   };
 
   const app: FakeNotificationSdks['app'] = {
-    addListener: ((eventName: string, listener: (state: { readonly isActive: boolean }) => void) => {
+    addListener: ((
+      eventName: string,
+      listener: (state: { readonly isActive: boolean }) => void,
+    ) => {
       if (eventName === 'appStateChange') {
         appListeners.add(listener);
       }

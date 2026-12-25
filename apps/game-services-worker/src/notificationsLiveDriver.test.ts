@@ -92,7 +92,7 @@ function readEnvFileAsWrangler(text: string, expand = true): Record<string, stri
 
 /** Whether a directory is inside a git checkout, where the env file refuses to go. */
 function insideGitCheckout(directory: string): boolean {
-  for (let current = directory; ; current = dirname(current)) {
+  for (let current = directory;; current = dirname(current)) {
     if (existsSync(join(current, '.git'))) {
       return true;
     }
@@ -168,7 +168,8 @@ try {
   ) as { topics: { id: string; quietHours?: unknown; frequency?: unknown; copy: Record<string, { body: string }> }[] };
   const reminderBody = "It's ready: $HOME and ${HOME} stay literal.";
   // The send goes out in the catalog's default locale.
-  const challengeBody = catalog.topics.find((topic) => topic.id === 'friend-challenge')?.copy['ko']?.body ?? '';
+  const challengeBody = catalog.topics.find((topic) => topic.id === 'friend-challenge')?.copy['ko']?.body ??
+    '';
   assert.match(challengeBody, /\{\{friend\}\}/u);
   for (const topic of catalog.topics) {
     delete topic.quietHours;

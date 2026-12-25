@@ -481,7 +481,11 @@ export function createAitFunctionalMessageDeliveryProvider(
         group.contexts.push({ [bulkKey]: key, context });
       });
       for (const [templateSetCode, group] of groups) {
-        for (let start = 0; start < group.contexts.length; start += aitFunctionalBulkMessageMaxRecipients) {
+        for (
+          let start = 0;
+          start < group.contexts.length;
+          start += aitFunctionalBulkMessageMaxRecipients
+        ) {
           const contexts = group.contexts.slice(start, start + aitFunctionalBulkMessageMaxRecipients);
           const late = batchOptions.startWithinMs !== undefined
             && globalThis.performance.now() - startedAt >= batchOptions.startWithinMs;
@@ -657,7 +661,9 @@ function readBulkSuccess(success: unknown, recipients: number): AitFunctionalMes
   };
   const channelNames = Object.keys(channelFields) as AitFunctionalMessageChannel[];
   /** A channel's sent list: its entries, and how many name their message (a string `contentId`). */
-  const listedOn = (channel: AitFunctionalMessageChannel): { readonly entries: number; readonly valid: number } | undefined => {
+  const listedOn = (
+    channel: AitFunctionalMessageChannel,
+  ): { readonly entries: number; readonly valid: number } | undefined => {
     const listed = isRecord(detail) ? detail[channelFields[channel]] : undefined;
     if (!Array.isArray(listed)) {
       return undefined;

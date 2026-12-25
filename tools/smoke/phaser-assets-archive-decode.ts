@@ -68,7 +68,10 @@ function createInProcessWorker(): ZipDecodeWorkerLike & { terminated: boolean } 
       }
       dispatch(message);
     },
-    addEventListener(type: 'message' | 'error' | 'messageerror', listener: (event: never) => void): void {
+    addEventListener(
+      type: 'message' | 'error' | 'messageerror',
+      listener: (event: never) => void,
+    ): void {
       if (type === 'message') {
         messageListeners.push(listener as (event: MessageEvent<ArchiveWorkerResponse>) => void);
       } else {

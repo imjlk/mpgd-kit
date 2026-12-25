@@ -26,7 +26,11 @@ export function createMockPublisher(accessToken: string, rootUrl: string): PlayP
 
 type Publisher = ReturnType<typeof androidpublisher>;
 
-async function insertEdit(publisher: Publisher, packageName: string, signal?: AbortSignal): Promise<string> {
+async function insertEdit(
+  publisher: Publisher,
+  packageName: string,
+  signal?: AbortSignal,
+): Promise<string> {
   const response = await publisher.edits.insert(
     { packageName },
     { retry: false, signal: signal as never },
@@ -111,19 +115,26 @@ function wrapPublisher(publisher: Publisher): PlayPublisher {
 }
 
 /** Production one-time product catalog port (`monetization.onetimeproducts`). */
-export function createServiceAccountProductCatalog(serviceAccountFile: string): PlayProductCatalogPort {
+export function createServiceAccountProductCatalog(
+  serviceAccountFile: string,
+): PlayProductCatalogPort {
   const googleAuth = new auth.GoogleAuth({ keyFile: serviceAccountFile, scopes: [scope] });
   return wrapProductCatalog(androidpublisher({ version: 'v3', auth: googleAuth }));
 }
 
 /** Test-only product catalog port for a mock HTTP server with a fixture OAuth token. */
-export function createMockProductCatalog(accessToken: string, rootUrl: string): PlayProductCatalogPort {
+export function createMockProductCatalog(
+  accessToken: string,
+  rootUrl: string,
+): PlayProductCatalogPort {
   const oauth = new auth.OAuth2();
   oauth.setCredentials({ access_token: accessToken });
   return wrapProductCatalog(androidpublisher({ version: 'v3', auth: oauth, rootUrl }));
 }
 
-function wrapProductCatalog(publisher: ReturnType<typeof androidpublisher>): PlayProductCatalogPort {
+function wrapProductCatalog(
+  publisher: ReturnType<typeof androidpublisher>,
+): PlayProductCatalogPort {
   const products = publisher.monetization.onetimeproducts;
   return {
     async listOneTimeProducts(packageName, signal) {

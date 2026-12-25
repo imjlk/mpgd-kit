@@ -456,7 +456,10 @@ export class ArtifactCache implements PhaserPackPersistentCache {
   /** Public acquisition-boundary storage. The package re-checks the payload
    * digest; this adapter also rejects records whose stored metadata no longer
    * matches the requested identity. */
-  async get(key: PhaserPackCacheKey, context: PhaserPackCacheContext = {}): Promise<ArrayBuffer | undefined> {
+  async get(
+    key: PhaserPackCacheKey,
+    context: PhaserPackCacheContext = {},
+  ): Promise<ArrayBuffer | undefined> {
     context.signal?.throwIfAborted();
     if (this.faults.dbUnavailableOnce) {
       this.faults.dbUnavailableOnce = false;
@@ -510,7 +513,11 @@ export class ArtifactCache implements PhaserPackPersistentCache {
   }
 
   /** Persist one verified artifact or reject with a bounded store failure. */
-  async put(key: PhaserPackCacheKey, bytes: ArrayBuffer, context: PhaserPackCacheContext = {}): Promise<void> {
+  async put(
+    key: PhaserPackCacheKey,
+    bytes: ArrayBuffer,
+    context: PhaserPackCacheContext = {},
+  ): Promise<void> {
     context.signal?.throwIfAborted();
     if (bytes.byteLength !== key.bytes) {
       throw new Error('artifact cache store bytes do not match the declared key');
@@ -555,7 +562,10 @@ export class ArtifactCache implements PhaserPackPersistentCache {
   }
 
   /** Recompute public usage from owned identity keys. */
-  async usage(namespace: string, context: PhaserPackCacheContext = {}): Promise<PhaserPackCacheUsage> {
+  async usage(
+    namespace: string,
+    context: PhaserPackCacheContext = {},
+  ): Promise<PhaserPackCacheUsage> {
     context.signal?.throwIfAborted();
     const usage = await withDeadline<PhaserPackCacheUsage>((finish, fail, registerAbort) => {
       const tx = this.db.transaction(STORE_NAME, 'readonly');

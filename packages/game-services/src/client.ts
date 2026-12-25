@@ -99,7 +99,9 @@ export interface PurchaseVerificationApi {
    * expiry entries"). The commerce reconciler runs its revocation pass only
    * when a backend offers this read; the reference server offers it since C2.
    */
-  getPurchaseLedgerStatus?(input: PurchaseLedgerStatusRequest): Promise<PurchaseLedgerStatusResponse>;
+  getPurchaseLedgerStatus?(
+    input: PurchaseLedgerStatusRequest,
+  ): Promise<PurchaseLedgerStatusResponse>;
   /**
    * What the backend accepts (RFC "Provider capabilities endpoint"): the
    * stores its commerce evidence registry serves, their schemas, and who
@@ -315,8 +317,10 @@ export function createGameServicesClient(input: CreateGameServicesClientInput): 
   assertCommerceStaleLaunchedAfterMs(input.commerceStaleLaunchedAfterMs);
   const now = input.now ?? (() => new Date().toISOString());
   const requestNow = input.requestNow ?? now;
-  const rewardEvidenceRegistry = input.rewardEvidenceRegistry ?? createDefaultClientRewardEvidenceRegistry();
-  const allowLegacyRewardCompletion = input.rewardEvidenceRegistry === undefined && input.gateway.ads?.provider === undefined;
+  const rewardEvidenceRegistry = input.rewardEvidenceRegistry ??
+    createDefaultClientRewardEvidenceRegistry();
+  const allowLegacyRewardCompletion = input.rewardEvidenceRegistry === undefined &&
+    input.gateway.ads?.provider === undefined;
   const analytics = createAnalyticsReporter({
     target: input.target,
     sessionId: input.analyticsSessionId ?? input.playerId,
@@ -412,7 +416,9 @@ export function createGameServicesClient(input: CreateGameServicesClientInput): 
     async purchase(purchaseInput, options) {
       const reconciler = commerceReconciler;
       if (reconciler !== undefined) {
-        return observeGameServicesOperation('purchase', options, async (progress): Promise<GameServicesPurchaseResult> => {
+        return observeGameServicesOperation('purchase', options, async (
+          progress,
+        ): Promise<GameServicesPurchaseResult> => {
           const key = purchaseInput.idempotencyKey;
           trackedVerdicts.delete(key);
           inFlightKeys.add(key);
@@ -444,7 +450,9 @@ export function createGameServicesClient(input: CreateGameServicesClientInput): 
                 reportPlatform('completed');
               } else if (state === 'pending' && event.previous === 'launched') {
                 reportPlatform('pending');
-              } else if ((state === 'cancelled' || state === 'failed') && event.previous !== 'verifying') {
+              } else if (
+                (state === 'cancelled' || state === 'failed') && event.previous !== 'verifying'
+              ) {
                 reportPlatform(state);
               }
             } else if (event.type === 'verify-requested') {
@@ -544,7 +552,9 @@ export function createGameServicesClient(input: CreateGameServicesClientInput): 
     },
 
     async claimRewardedAd(rewardInput, options) {
-      return observeGameServicesOperation('rewarded-ad', options, async (progress): Promise<GameServicesRewardedAdResult> => {
+      return observeGameServicesOperation('rewarded-ad', options, async (
+        progress,
+      ): Promise<GameServicesRewardedAdResult> => {
         const target = input.target;
 
         progress.platformRequested();
@@ -1058,7 +1068,10 @@ async function sendGameServicesBackendRequest<TRequest, TResponse>(
       ...(headers === undefined ? {} : { headers }),
     });
   } catch (error) {
-    if (error instanceof GameServicesHeaderResolutionError || error instanceof GameServicesRuntimeClosedError) {
+    if (
+      error instanceof GameServicesHeaderResolutionError ||
+      error instanceof GameServicesRuntimeClosedError
+    ) {
       throw error;
     }
     // Do not leak SDK or native transport exceptions (which can contain

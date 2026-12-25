@@ -428,7 +428,11 @@ try {
       installGameServices(root, withDevelopmentSession);
       const dist = path.join(root, 'node_modules/@mpgd/game-services/dist');
       for (const file of readdirSync(realDist)) {
-        if (file.endsWith('.d.ts') && (withDevelopmentSession || file !== 'development-session.d.ts')) {
+        if (
+          file.endsWith('.d.ts') &&
+          (withDevelopmentSession ||
+          file !== 'development-session.d.ts')
+        ) {
           const content = readFileSync(path.join(realDist, file), 'utf8');
           writeFileSync(
             path.join(dist, file),

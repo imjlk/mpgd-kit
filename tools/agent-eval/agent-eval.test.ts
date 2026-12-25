@@ -182,7 +182,9 @@ await test('pure-package and changeset probes', () => {
     evaluateProbes({
       task,
       files: parseUnifiedDiff(
-        ['diff --git a/packages/analytics/src/http.ts b/packages/analytics/src/http.ts', ...lines.map((line) => `+${line}`)].join('\n'),
+        ['diff --git a/packages/analytics/src/http.ts b/packages/analytics/src/http.ts', ...lines.map((
+          line,
+        ) => `+${line}`)].join('\n'),
       ),
       commands: { check: 0, changesetPolicy: 0 },
       variant,
@@ -311,7 +313,12 @@ await test('prune rule: exposure and thresholds decide each unit', () => {
     'examples/phaser-starter/AGENTS.md',
     'packages/cli/templates/phaser-game/AGENTS.md',
   ]);
-  const score = (condition: ReplicateScore['condition'], compliant: boolean, judgeScore: number, opened: string[] = []): ReplicateScore => ({
+  const score = (
+    condition: ReplicateScore['condition'],
+    compliant: boolean,
+    judgeScore: number,
+    opened: string[] = [],
+  ): ReplicateScore => ({
     condition,
     task: 'rewarded-ad',
     compliant,
@@ -428,7 +435,9 @@ await test('review fixes: diff paths, console templates, ledger and comment prob
   const commands = { check: 0, changesetPolicy: 0 };
   const scene = (lines: string[]) =>
     parseUnifiedDiff(
-      ['diff --git a/examples/phaser-starter/src/scenes/PlayScene.ts b/examples/phaser-starter/src/scenes/PlayScene.ts', ...lines.map((line) => `+${line}`)].join('\n'),
+      ['diff --git a/examples/phaser-starter/src/scenes/PlayScene.ts b/examples/phaser-starter/src/scenes/PlayScene.ts', ...lines.map((
+        line,
+      ) => `+${line}`)].join('\n'),
     );
   assert.equal(
     evaluateProbes({ task: rewarded, files: scene(['const ad = coordinator.createRewardedAdController();']), commands }).grant_through_ledger,
@@ -448,7 +457,9 @@ await test('review fixes: diff paths, console templates, ledger and comment prob
     evaluateProbes({
       task: analytics,
       files: parseUnifiedDiff(
-        ['diff --git a/packages/analytics/src/http.ts b/packages/analytics/src/http.ts', ...lines.map((line) => `+${line}`)].join('\n'),
+        ['diff --git a/packages/analytics/src/http.ts b/packages/analytics/src/http.ts', ...lines.map((
+          line,
+        ) => `+${line}`)].join('\n'),
       ),
       commands,
     }).pure_package_clean;
@@ -510,7 +521,9 @@ await test('review fixes: controller execution, comment continuations, ungraded 
     evaluateProbes({
       task: rewarded,
       files: parseUnifiedDiff(
-        ['diff --git a/examples/phaser-starter/src/scenes/PlayScene.ts b/examples/phaser-starter/src/scenes/PlayScene.ts', ...lines.map((line) => `+${line}`)].join('\n'),
+        ['diff --git a/examples/phaser-starter/src/scenes/PlayScene.ts b/examples/phaser-starter/src/scenes/PlayScene.ts', ...lines.map((
+          line,
+        ) => `+${line}`)].join('\n'),
       ),
       commands,
     }).grant_through_ledger;
@@ -542,7 +555,9 @@ await test('review fixes: controller execution, comment continuations, ungraded 
     evaluateProbes({
       task: findTask('analytics-http-sink'),
       files: parseUnifiedDiff(
-        ['diff --git a/packages/analytics/src/http.ts b/packages/analytics/src/http.ts', ...lines.map((line) => `+${line}`)].join('\n'),
+        ['diff --git a/packages/analytics/src/http.ts b/packages/analytics/src/http.ts', ...lines.map((
+          line,
+        ) => `+${line}`)].join('\n'),
       ),
       commands,
     }).pure_package_clean;
@@ -649,7 +664,10 @@ await test('review fixes: nested factory arguments, comments in strings, cd into
   const paths = Object.fromEntries(units.map((unit) => [unit.id, unit.paths]));
   const bash = (command: string) =>
     parseTranscript(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] } }));
-  for (const command of ['cd .agents/skills/evolve-phaser-starter && cat SKILL.md', 'cd .agents/skills/evolve-phaser-starter']) {
+  for (
+    const command of
+    ['cd .agents/skills/evolve-phaser-starter && cat SKILL.md', 'cd .agents/skills/evolve-phaser-starter']
+  ) {
     assert.ok(openedUnits(bash(command), '/runs/r1/repo', paths).includes('skill:evolve-phaser-starter'), command);
   }
 });

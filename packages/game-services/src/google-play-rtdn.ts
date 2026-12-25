@@ -339,10 +339,18 @@ export async function verifyGooglePubSubPushToken(
     return rejectedToken('GOOGLE_PUBSUB_PUSH_TOKEN_EMAIL_UNVERIFIED');
   }
   const nowMs = (input.now ?? Date.now)();
-  if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp * 1000 + skewMs <= nowMs) {
+  if (
+    typeof claims.exp !== 'number' ||
+    !Number.isFinite(claims.exp) ||
+    claims.exp * 1000 + skewMs <= nowMs
+  ) {
     return rejectedToken('GOOGLE_PUBSUB_PUSH_TOKEN_EXPIRED');
   }
-  if (typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) || claims.iat * 1000 - skewMs > nowMs) {
+  if (
+    typeof claims.iat !== 'number' ||
+    !Number.isFinite(claims.iat) ||
+    claims.iat * 1000 - skewMs > nowMs
+  ) {
     return rejectedToken('GOOGLE_PUBSUB_PUSH_TOKEN_NOT_YET_VALID');
   }
   return { status: 'verified' };

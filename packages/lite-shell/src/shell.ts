@@ -112,7 +112,12 @@ export function createLiteShell<Surface>(options: LiteShellOptions<Surface>): Li
       }
     }
     const dpr = currentDpr();
-    if (measuredSize !== undefined && width === measuredSize.width && height === measuredSize.height && dpr === measuredSize.dpr) {
+    if (
+      measuredSize !== undefined &&
+      width === measuredSize.width &&
+      height === measuredSize.height &&
+      dpr === measuredSize.dpr
+    ) {
       return; // no change: avoid clearing the backing store twice
     }
     measuredSize = { width, height, dpr };

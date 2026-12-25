@@ -49,7 +49,9 @@ export function renderReport(input: ReportInput): string {
   const lines: string[] = [];
   const graded = input.results.filter((result) => {
     const audit = input.audits.find((entry) => entry.id === result.slot.id);
-    return audit !== undefined && !audit.leaked && audit.infrastructure.length === 0 && input.judgements.some((judgement) => judgement.runId === result.slot.id);
+    return audit !== undefined && !audit.leaked && audit.infrastructure.length === 0 && input.judgements.some((
+      judgement,
+    ) => judgement.runId === result.slot.id);
   });
   // A planned replicate that was not leaked but has no graded result (never
   // run, cut off, or not judged) enters with no judge score, so its

@@ -146,7 +146,11 @@ const set = (id: string, extra: Partial<PhaserResidencyGroup> = {}): PhaserResid
   ...extra,
 });
 
-function setup(groups: readonly PhaserResidencyGroup[], options: Partial<PhaserResidencyOptions> = {}, settings: Parameters<typeof fixture>[0] = {}) {
+function setup(
+  groups: readonly PhaserResidencyGroup[],
+  options: Partial<PhaserResidencyOptions> = {},
+  settings: Parameters<typeof fixture>[0] = {},
+) {
   const f = fixture(settings);
   const residency = createPhaserResidency(f.game, groups, { budgetBytes: 32 * MiB, ...options });
   return { ...f, residency };

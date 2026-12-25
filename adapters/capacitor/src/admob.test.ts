@@ -13,7 +13,10 @@ import { createAdMobSdkFixture as createSdk } from '../test/admob-sdk-fixture.js
 
 const unit = 'ca-app-pub-1234567890123456/1234567890';
 
-function bridgeRequest(method: 'ads.preload' | 'ads.showRewarded', payload: unknown): BridgeRequest {
+function bridgeRequest(
+  method: 'ads.preload' | 'ads.showRewarded',
+  payload: unknown,
+): BridgeRequest {
   return {
     id: 'request-1',
     method,
@@ -113,7 +116,10 @@ describe('Capacitor AdMob rewarded provider', () => {
     const execution = createGameExecutionController();
     const presentation = createFullScreenPresentationScope({ execution });
     const background = execution.acquireBlock({ reason: 'background', channels: ['simulation', 'gameplay-input', 'audio'] });
-    const ads = createCoordinatedAdProvider({ provider: provider.adProvider, presentation, deadline: { milliseconds: 30, schedule(callback, milliseconds) { const timer = setTimeout(callback, milliseconds); return () => clearTimeout(timer); } } });
+    const ads = createCoordinatedAdProvider({ provider: provider.adProvider, presentation, deadline: { milliseconds: 30, schedule(
+      callback,
+      milliseconds,
+    ) { const timer = setTimeout(callback, milliseconds); return () => clearTimeout(timer); } } });
     vi.useFakeTimers();
     try {
       const result = ads.show({ placementId: 'CONTINUE', format: 'rewarded', invocationId: 'native-instance', idempotencyKey: 'original-journal-key' });
@@ -129,7 +135,9 @@ describe('Capacitor AdMob rewarded provider', () => {
       expect(fake.listenerCount()).toBe(0);
     } finally { background.release(); vi.useRealTimers(); }
   });
-  it.each([{ target: 'android', code: 3 }, { target: 'android', code: 9 }, { target: 'ios', code: 1 }] as const)('distinguishes native no-fill from a display deadline without calling show ($target/$code)', async ({ target, code }) => {
+  it.each([{ target: 'android', code: 3 }, { target: 'android', code: 9 }, { target: 'ios', code: 1 }] as const)('distinguishes native no-fill from a display deadline without calling show ($target/$code)', async (
+    { target, code },
+  ) => {
     const fake = createSdk();
     fake.prepare.mockImplementation(async () => { fake.emit(RewardAdPluginEvents.FailedToLoad, { code, message: 'No fill' }); throw new Error('no fill'); });
     const provider = createCapacitorAdMobRewardedProvider({ sdk: fake.sdk, target, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1' });
@@ -377,7 +385,9 @@ describe('Capacitor AdMob rewarded provider', () => {
       underAge: false,
       nonPersonalized: false,
     },
-  ])('tags consent, configuration and the ad request for a $audience audience', async (expected) => {
+  ])('tags consent, configuration and the ad request for a $audience audience', async (
+    expected,
+  ) => {
     const fake = createSdk();
     const provider = createCapacitorAdMobRewardedProvider({
       sdk: fake.sdk, adUnits: { CONTINUE: unit }, getPlayerId: () => 'player-1',
@@ -1159,7 +1169,11 @@ describe('Capacitor AdMob rewarded provider', () => {
 
   // Plugin 8.3.2+ settles an unrewarded or failed show by rejecting the show
   // promise just before it emits Dismissed or FailedToShow.
-  function rejectingShow(fake: ReturnType<typeof createSdk>, code: string | undefined, then: 'dismissed' | 'failed' | 'none') {
+  function rejectingShow(
+    fake: ReturnType<typeof createSdk>,
+    code: string | undefined,
+    then: 'dismissed' | 'failed' | 'none',
+  ) {
     fake.show.mockImplementation(() => new Promise((_resolve, reject) => {
       setTimeout(() => {
         reject(Object.assign(new Error(code ?? 'No ad prepared'), code === undefined ? {} : { code }));
@@ -1171,7 +1185,10 @@ describe('Capacitor AdMob rewarded provider', () => {
       }, 10);
     }));
   }
-  async function showOnce(provider: ReturnType<typeof createCapacitorAdMobRewardedProvider>, idempotencyKey: string) {
+  async function showOnce(
+    provider: ReturnType<typeof createCapacitorAdMobRewardedProvider>,
+    idempotencyKey: string,
+  ) {
     return provider.adProvider.show({ placementId: 'CONTINUE', format: 'rewarded', invocationId: idempotencyKey, idempotencyKey });
   }
 

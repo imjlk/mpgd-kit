@@ -217,7 +217,9 @@ interface FakeBackend {
   readonly transport: GameServicesBackendTransport;
   readonly sent: GameServicesBackendTransportRequest[];
   capabilities: unknown;
-  answer: (request: GameServicesBackendTransportRequest) => Promise<GameServicesBackendTransportResponse>;
+  answer: (
+    request: GameServicesBackendTransportRequest,
+  ) => Promise<GameServicesBackendTransportResponse>;
 }
 
 function fakeBackend(capabilities: unknown = capabilitiesWith(['google-play'])): FakeBackend {
@@ -240,7 +242,9 @@ function fakeBackend(capabilities: unknown = capabilitiesWith(['google-play'])):
 }
 
 function fakeProvider(
-  answer: (requestHash: string) => Promise<PlatformIntegrityTokenResult> | PlatformIntegrityTokenResult,
+  answer: (
+    requestHash: string,
+  ) => Promise<PlatformIntegrityTokenResult> | PlatformIntegrityTokenResult,
 ) {
   const hashes: string[] = [];
   let prepares = 0;

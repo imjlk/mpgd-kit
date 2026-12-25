@@ -48,11 +48,19 @@ function requireStableVersion(name: string, latest: unknown): string {
   return latest;
 }
 export function assertLatestDevvitSdk(entries: readonly DevvitSdkVersion[]): void {
-  if (!entries.some((e) => e.name === 'devvit' || e.name === '@devvit/cli') || !entries.some((e) => e.name === '@devvit/web' || e.name === '@devvit/public-api')) {
+  if (
+    !entries.some((e) => e.name === 'devvit' || e.name === '@devvit/cli') ||
+    !entries.some((e) => e.name === '@devvit/web' || e.name === '@devvit/public-api')
+  ) {
     throw new Error('Devvit upload needs both an installed CLI and SDK in this project.');
   }
   for (const entry of entries) {
-    if (!stable.test(entry.latest) || (entry.source !== 'adapter' && entry.declared !== entry.latest) || entry.installed !== entry.latest) {
+    if (
+      !stable.test(entry.latest) ||
+      (entry.source !== 'adapter' &&
+      entry.declared !== entry.latest) ||
+      entry.installed !== entry.latest
+    ) {
       throw new Error(
         `${entry.name}: declared=${entry.declared}, installed=${entry.installed}, latest=${entry.latest}. Update exact SDK/CLI pins and lockfile, rebuild and test, then retry upload.`,
       );
@@ -111,7 +119,9 @@ export async function checkDevvitSdk(
       });
     }
   }
-  const entries = await Promise.all(subjects.map(async ({ name, declared, directory, transitive }) => {
+  const entries = await Promise.all(subjects.map(async (
+    { name, declared, directory, transitive },
+  ) => {
     if (typeof declared !== 'string') { throw new Error('Invalid Devvit dependency: ' + name); }
     const resolved = await installedPackage(directory, name);
     const installed = resolved.metadata.version;

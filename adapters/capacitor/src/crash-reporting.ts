@@ -163,7 +163,9 @@ const collections = new WeakMap<object, CrashCollection>();
  * each reporter's own: it holds that reporter's JavaScript reports while
  * there is no choice.
  */
-export function createCapacitorCrashReporter(options: CapacitorCrashReporterOptions): CrashReporter {
+export function createCapacitorCrashReporter(
+  options: CapacitorCrashReporterOptions,
+): CrashReporter {
   const isPluginAvailable = options.isPluginAvailable
     ?? ((name: string) => Capacitor.isPluginAvailable(name));
   if (!isPluginAvailable(capacitorCrashlyticsPluginName)) {

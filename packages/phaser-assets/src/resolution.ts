@@ -35,7 +35,10 @@ function dimension(value: unknown): value is number {
   return bounded(value, 1, MAX_INPUT_DIMENSION);
 }
 function identifier(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+  return typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 64 &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 }
 function validateQuality(value: unknown): RenderQualityPreset {
   if (!hasKeys(value, [

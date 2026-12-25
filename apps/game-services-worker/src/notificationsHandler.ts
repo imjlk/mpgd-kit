@@ -359,8 +359,13 @@ export function isLocalDevelopmentHost(hostname: string): boolean {
  * they answer `NOTIFICATIONS_CONFIGURATION_REQUIRED`, retry, or skip, as for
  * any misconfiguration.
  */
-export function assertDevelopmentNotificationSessionsAllowed(env: GameServicesNotificationsEnv): void {
-  if (env.MPGD_ALLOW_INSECURE_DEVELOPMENT_NOTIFICATION_SESSIONS === 'true' && env.MPGD_STORE === 'd1') {
+export function assertDevelopmentNotificationSessionsAllowed(
+  env: GameServicesNotificationsEnv,
+): void {
+  if (
+    env.MPGD_ALLOW_INSECURE_DEVELOPMENT_NOTIFICATION_SESSIONS === 'true' &&
+    env.MPGD_STORE === 'd1'
+  ) {
     // Anyone can write a development session header: with a durable store, a leaked flag
     // would let any client bind devices and write consent records for any player.
     throw new Error(
@@ -512,7 +517,9 @@ export function workerNotificationProviders(
 }
 
 /** `MPGD_AIT_NOTIFICATIONS`, checked field by field: a typo fails at startup, not at the first send. */
-function aitProviderSettings(value: unknown): Omit<CreateAitFunctionalMessageDeliveryProviderOptions, 'mtls'> {
+function aitProviderSettings(
+  value: unknown,
+): Omit<CreateAitFunctionalMessageDeliveryProviderOptions, 'mtls'> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('MPGD_AIT_NOTIFICATIONS must be an object.');
   }
@@ -735,7 +742,10 @@ export function createNotificationsFetchHandler(
   const sessions = notificationSessionAuthOf(env);
   return async (request) => {
     const { pathname } = new URL(request.url);
-    if (pathname !== notificationsRoutePrefix && !pathname.startsWith(`${notificationsRoutePrefix}/`)) {
+    if (
+      pathname !== notificationsRoutePrefix &&
+      !pathname.startsWith(`${notificationsRoutePrefix}/`)
+    ) {
       return undefined;
     }
     if (request.method === 'OPTIONS') {
@@ -772,7 +782,11 @@ export function createNotificationsFetchHandler(
     };
     const methods = allowed[route];
     const auth = sessions?.auth;
-    if (methods !== undefined && sessions?.development === true && firstReport(env, 'development-sessions')) {
+    if (
+      methods !== undefined &&
+      sessions?.development === true &&
+      firstReport(env, 'development-sessions')
+    ) {
       console.warn(
         'Notifications: MPGD_ALLOW_INSECURE_DEVELOPMENT_NOTIFICATION_SESSIONS is on, so the session routes '
           + 'accept mpgd-dev bearer headers that anyone can write: sessions are not authenticated. '
@@ -912,7 +926,10 @@ export function createNotificationsFetchHandler(
 }
 
 /** The send a game server makes through the service binding. */
-export async function deliverWorkerNotification(env: GameServicesNotificationsEnv, input: unknown): Promise<unknown> {
+export async function deliverWorkerNotification(
+  env: GameServicesNotificationsEnv,
+  input: unknown,
+): Promise<unknown> {
   return readyService(env).deliver(input);
 }
 
@@ -1149,7 +1166,8 @@ export const defaultNotificationCronSubrequestBudget = 1_000;
  */
 const estimatedStoreOperationsPerDueItem = 12;
 const maxProviderFetchesPerSend = 4;
-const estimatedOperationsPerDueItem = estimatedStoreOperationsPerDueItem + maxProviderFetchesPerSend;
+const estimatedOperationsPerDueItem = estimatedStoreOperationsPerDueItem +
+  maxProviderFetchesPerSend;
 /**
  * Copy binding calls one due item may make. The service keeps one answer
  * per topic, provider, target, locale, notice variant, and template data for
@@ -1474,7 +1492,9 @@ async function authenticate(
     || !text(record.sessionId)
     || !text(record.installationId)
     || (record.expiresAt !== undefined
-      && !(text(record.expiresAt) && record.expiresAt.length <= 64 && isNotificationTimestamp(record.expiresAt)))
+      && !(text(record.expiresAt) &&
+        record.expiresAt.length <= 64 &&
+        isNotificationTimestamp(record.expiresAt)))
   ) {
     console.error('Notifications session binding answered no valid session.');
     return json({ error: 'AUTHENTICATION_FAILED' }, 500, {});

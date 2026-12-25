@@ -146,7 +146,8 @@ export async function runAppStoreRevocationRegistryConformance(
   input: RunAppStoreRevocationRegistryConformanceInput,
 ): Promise<AppStoreRevocationRegistryConformanceReport> {
   const signal = input.signal ?? new AbortController().signal;
-  const runId = input.runId ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  const runId = input.runId ??
+    `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
   const writer = input.registry;
   const readers = input.reopen === undefined ? [writer] : [writer, input.reopen()];
   let sequence = 0;

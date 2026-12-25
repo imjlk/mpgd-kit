@@ -279,7 +279,9 @@ export function inspectNativeShell(input: {
     workspaceFile,
   );
   const initializer = initializerOf(shell.gameRoot);
-  const { migration, storeRelease, storeReleaseFailures, settledNotes } = withStage(shell, (stage) => {
+  const { migration, storeRelease, storeReleaseFailures, settledNotes } = withStage(shell, (
+    stage,
+  ) => {
     // Each platform is read on its own: one that cannot be read does not
     // hide what the other reports.
     const found = readStoreRelease(shell.gameRoot, shell);
@@ -1025,7 +1027,8 @@ function rebaseTargetPaths(file: string, gameRoot: string, stageRoot: string): v
       if (within.startsWith('..') || path.isAbsolute(within)) {
         continue;
       }
-      (target as Record<string, unknown>)[key] = within === '' ? stageRoot : path.join(stageRoot, within);
+      (target as Record<string, unknown>)[key] =
+        within === '' ? stageRoot : path.join(stageRoot, within);
       changed = true;
     }
   }
@@ -1045,7 +1048,12 @@ interface MutableStage extends Stage {
  * is copied as a file, so a step reads what a build reads; a directory behind
  * one is left out, since following it could leave the game.
  */
-function stageEntry(source: string, destination: string, relative: string, stage: MutableStage): void {
+function stageEntry(
+  source: string,
+  destination: string,
+  relative: string,
+  stage: MutableStage,
+): void {
   const entry = lstatIfPresent(source);
   if (entry === undefined) {
     return;

@@ -54,7 +54,9 @@ export async function openAscTestFlightDistributionSession(
 }
 
 /** The port over any runner; the tests drive it with recorded asc output. */
-export function createAscTestFlightDistributionPort(run: AscCommandRunner): TestFlightDistributionPort {
+export function createAscTestFlightDistributionPort(
+  run: AscCommandRunner,
+): TestFlightDistributionPort {
   return {
     async readAppBundleId(appId) {
       const app = single(await run(['apps', 'view', '--id', appId], ascLookupTimeoutMs), 'apps view');
@@ -191,7 +193,9 @@ export function createAscTestFlightDistributionPort(run: AscCommandRunner): Test
   };
 }
 
-function readSubmission(resource: { readonly id: string; readonly attributes: Record<string, unknown> }): TestFlightBetaReviewSubmission {
+function readSubmission(
+  resource: { readonly id: string; readonly attributes: Record<string, unknown> },
+): TestFlightBetaReviewSubmission {
   return {
     id: resource.id,
     betaReviewState: requiredString(resource.attributes.betaReviewState, 'beta review state'),

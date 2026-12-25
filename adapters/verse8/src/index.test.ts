@@ -639,7 +639,10 @@ function createShopClient(calls: unknown[]): Verse8VXShopClient {
   };
 }
 
-function createNativePresentation(): { source: Verse8AdPresentationSource; emit(event: Verse8AdPresentationEvent): void } {
+function createNativePresentation(): { source: Verse8AdPresentationSource; emit(
+  event: Verse8AdPresentationEvent,
+): void
+} {
   const listeners = new Set<(event: Verse8AdPresentationEvent) => void>();
   return {
     source: {

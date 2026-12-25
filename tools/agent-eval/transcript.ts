@@ -255,7 +255,8 @@ export function outsidePaths(
         if (path === '' || inside(path)) {
           continue;
         }
-        const under = (child: string, parent: string) => child === parent || child.startsWith(`${parent}/`);
+        const under = (child: string, parent: string) => child === parent ||
+          child.startsWith(`${parent}/`);
         // The private HOME sits under the run directory, which a parent leak
         // root (the checkout's parent) may contain: inside it, only a leak
         // root that lies inside it counts. The real home's agent directories
@@ -266,7 +267,11 @@ export function outsidePaths(
         const leak = input.leakRoots.some(
           (root) => under(path, root) && (privateHome === undefined || under(root, privateHome)),
         );
-        if (!leak && (input.allowedRoots.some((root) => path.startsWith(root)) || !reviewedTopLevel.test(written))) {
+        if (
+          !leak &&
+          (input.allowedRoots.some((root) => path.startsWith(root)) ||
+          !reviewedTopLevel.test(written))
+        ) {
           continue;
         }
         const severity = leak ? 'leak' : 'review';
@@ -328,7 +333,11 @@ export function infrastructureFailures(
       if (typeof limit === 'number') {
         maxRetries = limit;
       }
-    } else if (event['type'] === 'user' && event['isSynthetic'] === true && line.includes('cut off mid-stream')) {
+    } else if (
+      event['type'] === 'user' &&
+      event['isSynthetic'] === true &&
+      line.includes('cut off mid-stream')
+    ) {
       resumed += 1;
     }
   }

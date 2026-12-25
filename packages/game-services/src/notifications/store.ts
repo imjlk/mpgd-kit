@@ -322,7 +322,9 @@ export interface NotificationStore {
    * ends on its own (`expiresAt` absent). An endpoint without an end keeps
    * none, and no end moves earlier. Answers how many changed.
    */
-  extendSessionEndpoints(input: { readonly sessionId: string; readonly expiresAt?: string }): Promise<number>;
+  extendSessionEndpoints(
+    input: { readonly sessionId: string; readonly expiresAt?: string },
+  ): Promise<number>;
 
   putPlatformRegistration(registration: NotificationPlatformRegistration): Promise<void>;
   getPlatformRegistration(input: {
@@ -549,7 +551,11 @@ function dueOf(entry: NotificationScheduleEntry): number | undefined {
 }
 
 /** The entry as a JSON store keeps it: under its key's player and id, without an undefined `dueAt`. */
-function storedEntry(entry: NotificationScheduleEntry, player: string, id: string): NotificationScheduleEntry {
+function storedEntry(
+  entry: NotificationScheduleEntry,
+  player: string,
+  id: string,
+): NotificationScheduleEntry {
   const { dueAt, ...rest } = structuredClone(entry);
   return { ...rest, player, id, ...(dueAt === undefined ? {} : { dueAt }) };
 }
@@ -713,7 +719,9 @@ export function createInMemoryNotificationStore(): InMemoryNotificationStore {
       }
       for (let index = noticesGiven.length - 1; index >= 0; index -= 1) {
         const given = noticesGiven[index];
-        if (given !== undefined && given.player === player && instants.has(Date.parse(given.record.at))) {
+        if (
+          given !== undefined && given.player === player && instants.has(Date.parse(given.record.at))
+        ) {
           noticesGiven.splice(index, 1);
         }
       }
@@ -869,7 +877,9 @@ export function createInMemoryNotificationStore(): InMemoryNotificationStore {
     },
     async addHistory(entry) {
       instantOf(entry.at);
-      if (!history.some((sent) => sent.sendKey === entry.sendKey && sent.provider === entry.provider)) {
+      if (
+        !history.some((sent) => sent.sendKey === entry.sendKey && sent.provider === entry.provider)
+      ) {
         history.push(copy(entry));
         history.sort((left, right) => Date.parse(left.at) - Date.parse(right.at));
       }

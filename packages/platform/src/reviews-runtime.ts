@@ -22,7 +22,9 @@ function parseState(value: unknown): ReviewState {
   const { visits, plays, lastRequestAt } = value;
   if (typeof visits !== 'number' || !Number.isSafeInteger(visits) || visits < 0 || visits > maximumCount
     || typeof plays !== 'number' || !Number.isSafeInteger(plays) || plays < 0 || plays > maximumCount
-    || lastRequestAt !== null && (typeof lastRequestAt !== 'number' || !Number.isSafeInteger(lastRequestAt) || lastRequestAt < 0)) {
+    || lastRequestAt !== null && (typeof lastRequestAt !== 'number' ||
+      !Number.isSafeInteger(lastRequestAt) ||
+      lastRequestAt < 0)) {
     throw new Error('Invalid review state');
   }
   return { version: 1, visits, plays, lastRequestAt };
@@ -104,7 +106,9 @@ export function createReviewController(input: {
   return {
     ready,
     completedPlay(attemptId: string): Promise<void> {
-      if (disposed || !enabledAtStart || !provider.getCapabilities().nativePrompt || !attemptId || attemptId.length > 128 || completed.has(attemptId)) { return Promise.resolve(); }
+      if (
+        disposed || !enabledAtStart || !provider.getCapabilities().nativePrompt || !attemptId || attemptId.length > 128 || completed.has(attemptId)
+      ) { return Promise.resolve(); }
       // A bounded lifetime set prevents duplicate result renders and retry calls from counting twice.
       if (completed.size >= 10_000) { return Promise.resolve(); }
       completed.add(attemptId);
@@ -120,7 +124,9 @@ export function createReviewController(input: {
         if (disposed || !enabledAtStart || !healthy || requested || !provider.getCapabilities().nativePrompt || !isSafe()
           || state.visits < policy.minimumVisits || state.plays < policy.minimumCompletedPlays) { return false; }
         const at = now();
-        if (!Number.isSafeInteger(at) || at < 0 || state.lastRequestAt !== null && at - state.lastRequestAt < policy.cooldownMs) {
+        if (
+          !Number.isSafeInteger(at) || at < 0 || state.lastRequestAt !== null && at - state.lastRequestAt < policy.cooldownMs
+        ) {
           return false;
         }
         requested = true;
@@ -132,7 +138,9 @@ export function createReviewController(input: {
       // Host UI promises may remain pending: keep them outside the persistence queue.
       try {
         const outcome = await provider.requestNative();
-        if (outcome.status === 'requested') { observe('requested'); } else if (outcome.status === 'failed') { observe('failed'); }
+        if (outcome.status === 'requested') { observe('requested'); } else if (
+          outcome.status === 'failed'
+        ) { observe('failed'); }
         return outcome;
       } catch {
         observe('failed');

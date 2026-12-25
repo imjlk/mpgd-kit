@@ -218,7 +218,7 @@ export async function applyTestFlightDistribution(
       // App Store Connect can list a new membership a moment late: read it a
       // few times before treating the assignment as unconfirmed.
       let missing: readonly PlannedGroup[] = toAdd;
-      for (let attempt = 0; ; attempt += 1) {
+      for (let attempt = 0;; attempt += 1) {
         const present = new Set(await port.listBuildGroupIds(request.appStoreAppId, plan.build.id));
         missing = toAdd.filter((group) => !present.has(group.group.id));
         const delay = membershipRetryDelaysMs[attempt];
@@ -250,7 +250,8 @@ export async function applyTestFlightDistribution(
     );
     if (after.kind !== 'status' || after.status !== 'not-submitted') {
       submit = false;
-      betaReview = after.kind === 'status' ? { status: after.status } : { status: 'action-required' };
+      betaReview =
+        after.kind === 'status' ? { status: after.status } : { status: 'action-required' };
       detail = after.kind === 'status' ? detail : after.detail;
     }
   }
@@ -425,12 +426,18 @@ export function parseTestFlightBetaReview(
     }
     result[key] = text.trim();
   }
-  if (typeof result.notes === 'string' && [...result.notes].length > maximumBetaReviewNotesCharacters) {
+  if (
+    typeof result.notes === 'string' &&
+    [...result.notes].length > maximumBetaReviewNotesCharacters
+  ) {
     throw new Error(
       `TestFlight review notes allow ${maximumBetaReviewNotesCharacters} characters.`,
     );
   }
-  if (typeof result.contactEmail === 'string' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(result.contactEmail)) {
+  if (
+    typeof result.contactEmail === 'string' &&
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(result.contactEmail)
+  ) {
     throw new Error('TestFlight review detail contactEmail is not an email address.');
   }
   const demo = value.demoAccount;
@@ -451,7 +458,9 @@ export function parseTestFlightBetaReview(
       result.demoAccount = { required: false };
     } else {
       const unresolved: string[] = [];
-      const read = (key: 'nameEnv' | 'passwordEnv'): { readonly env: string; readonly value?: string } => {
+      const read = (
+        key: 'nameEnv' | 'passwordEnv',
+      ): { readonly env: string; readonly value?: string } => {
         const name = demo[key];
         if (typeof name !== 'string' || !environmentNamePattern.test(name)) {
           throw new Error(
@@ -537,7 +546,10 @@ async function planDistribution(
         + 'reports testflight-ready, then retry.',
     );
   }
-  if (request.groups.length === 0 || request.groups.some((group) => !groupReferencePattern.test(group))) {
+  if (
+    request.groups.length === 0 ||
+    request.groups.some((group) => !groupReferencePattern.test(group))
+  ) {
     throw new Error('TestFlight distribution needs one or more group IDs or names (no commas).');
   }
   await assertAppBundle(port, request);
@@ -599,7 +611,9 @@ async function planDistribution(
     }
   }
   const status = review.kind === 'status' ? review.status : 'not-needed';
-  const reviewOpen = status === 'waiting-for-review' || status === 'in-review' || status === 'rejected';
+  const reviewOpen = status === 'waiting-for-review' ||
+    status === 'in-review' ||
+    status === 'rejected';
   const plannedGroups = groups.map(
     (group): PlannedGroup => ({
       group,
@@ -769,7 +783,8 @@ function planReviewDetail(
   // written; apply refuses to run until they are set.
   const unresolved = demo?.unresolvedEnv ?? [];
   const nameUnresolved = demo?.nameEnv !== undefined && unresolved.includes(demo.nameEnv);
-  const passwordUnresolved = demo?.passwordEnv !== undefined && unresolved.includes(demo.passwordEnv);
+  const passwordUnresolved = demo?.passwordEnv !== undefined &&
+    unresolved.includes(demo.passwordEnv);
   const pendingFields = [
     ...(nameUnresolved ? ['demoAccountName'] : []),
     ...(passwordUnresolved ? ['demoAccountPassword'] : []),
@@ -941,7 +956,10 @@ function toReport(plan: DistributionPlan, dryRun: boolean): TestFlightDistributi
   };
 }
 
-async function assertAppBundle(port: TestFlightDistributionPort, target: TestFlightBuildTarget): Promise<void> {
+async function assertAppBundle(
+  port: TestFlightDistributionPort,
+  target: TestFlightBuildTarget,
+): Promise<void> {
   if (await port.readAppBundleId(target.appStoreAppId) !== target.bundleId) {
     throw new Error('App Store Connect app ID does not match the recorded iOS bundle ID.');
   }

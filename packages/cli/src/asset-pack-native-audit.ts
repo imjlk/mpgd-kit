@@ -30,14 +30,18 @@ function expectedNamespace(artifact: string, namespace: string): boolean {
         namespace,
       );
     default:
-      return basename(artifact) === 'capacitor-sync' && namespace === `App/App/public/${assetPackTargetNamespace}/`;
+      return basename(artifact) === 'capacitor-sync' &&
+        namespace === `App/App/public/${assetPackTargetNamespace}/`;
   }
 }
 
 /** Inspect the actual native release, not only its pre-sync web input.
  * Hash one expanded entry at a time without extracting or executing anything.
  * Bounds: 2 GiB archive, 512 MiB/entry, 4 GiB expanded, 100000 entries. */
-export async function assertAssetPackNativeArtifact(report: AssetPackTargetReport, artifact: string): Promise<void> {
+export async function assertAssetPackNativeArtifact(
+  report: AssetPackTargetReport,
+  artifact: string,
+): Promise<void> {
   const path = resolve(artifact);
   const stat = await lstat(path);
   if (stat.isSymbolicLink()) {
@@ -61,7 +65,10 @@ export async function assertAssetPackNativeArtifact(report: AssetPackTargetRepor
         const file = join(directory, entry.name);
         if (entry.isDirectory()) {
           pending.push(file);
-        } else if (entry.name === assetPackTargetManifestName && basename(directory) === assetPackTargetNamespace) {
+        } else if (
+          entry.name === assetPackTargetManifestName &&
+          basename(directory) === assetPackTargetNamespace
+        ) {
           candidates.push(relative(path, directory));
         }
       }
@@ -154,7 +161,10 @@ export async function assertAssetPackNativeArtifact(report: AssetPackTargetRepor
     throw new Error('Native packaged asset namespace has extra, missing or modified bytes');
   }
   for (const name of [assetPackTargetManifestName, assetPackTargetPolicyName]) {
-    if (files.get(namespace + name)?.sha256 !== digest(await readFile(join(report.packagedDir, name)))) {
+    if (
+      files.get(namespace + name)?.sha256 !==
+      digest(await readFile(join(report.packagedDir, name)))
+    ) {
       throw new Error('Native packaged asset metadata changed');
     }
   }

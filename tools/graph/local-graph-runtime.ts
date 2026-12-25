@@ -75,7 +75,11 @@ export function readRequestFile(path: string) {
   return normalizeRequest(request, path, { requireNamedEntrypoints: false });
 }
 
-export function normalizeRequest(value: unknown, source: string, { requireNamedEntrypoints = true } = {}): RequestBundle {
+export function normalizeRequest(
+  value: unknown,
+  source: string,
+  { requireNamedEntrypoints = true } = {},
+): RequestBundle {
   const request = object(value, `Graph request ${source}`);
   const {
     name = source,
@@ -87,7 +91,14 @@ export function normalizeRequest(value: unknown, source: string, { requireNamedE
     ...props
   } = request;
 
-  if (typeof name !== 'string' || typeof description !== 'string' || (tsconfig !== undefined && typeof tsconfig !== 'string') || (cwd !== undefined && typeof cwd !== 'string')) {
+  if (
+    typeof name !== 'string' ||
+    typeof description !== 'string' ||
+    (tsconfig !== undefined &&
+    typeof tsconfig !== 'string') ||
+    (cwd !== undefined &&
+    typeof cwd !== 'string')
+  ) {
     throw new Error(`Graph request metadata must use strings: ${source}`);
   }
 
@@ -149,11 +160,18 @@ export function normalizeRequest(value: unknown, source: string, { requireNamedE
  * is that same list; a request without named entrypoints (an ad-hoc file) must
  * spell it out.
  */
-function tourReinterpretationsOf(graphRequest: JsonObject, namedEntrypoints: readonly NamedEntrypoint[], source: string): string[] {
+function tourReinterpretationsOf(
+  graphRequest: JsonObject,
+  namedEntrypoints: readonly NamedEntrypoint[],
+  source: string,
+): string[] {
   const explicit = graphRequest.reinterpretations;
 
   if (namedEntrypoints.length === 0) {
-    if (!Array.isArray(explicit) || explicit.some((value) => typeof value !== 'string' || value.trim() === '')) {
+    if (
+      !Array.isArray(explicit) ||
+      explicit.some((value) => typeof value !== 'string' || value.trim() === '')
+    ) {
       throw new Error(
         `Graph tour needs a reinterpretations array of non-empty strings or namedEntrypoints: ${source}`,
       );
@@ -168,7 +186,11 @@ function tourReinterpretationsOf(graphRequest: JsonObject, namedEntrypoints: rea
     const given = Array.isArray(explicit)
       ? explicit.map((value) => String(value).trim())
       : undefined;
-    if (given === undefined || given.length !== derived.length || given.some((value, index) => value !== derived[index])) {
+    if (
+      given === undefined ||
+      given.length !== derived.length ||
+      given.some((value, index) => value !== derived[index])
+    ) {
       throw new Error(
         `Graph tour request.reinterpretations is derived from namedEntrypoints; omit it or list exactly ${derived.join(', ')}: ${source}`,
       );
@@ -186,7 +208,12 @@ function tourReinterpretationsOf(graphRequest: JsonObject, namedEntrypoints: rea
  * details request may use bare-name handles, which are simply not asserted.
  * An entry may carry an optional `kind` to pin the node kind as well.
  */
-function normalizeNamedEntrypoints(namedEntrypoints: unknown, graphRequest: JsonObject, source: string, required: boolean): NamedEntrypoint[] {
+function normalizeNamedEntrypoints(
+  namedEntrypoints: unknown,
+  graphRequest: JsonObject,
+  source: string,
+  required: boolean,
+): NamedEntrypoint[] {
   let declared = namedEntrypoints;
 
   if (declared === undefined && graphRequest.type === 'details') {
@@ -228,7 +255,11 @@ function normalizeNamedEntrypoints(namedEntrypoints: unknown, graphRequest: Json
  * (`required`) must pin `file#name:kind` ids; an ad-hoc request may also use
  * bare names, which are skipped here because there is no file to assert.
  */
-function namedEntrypointsFromHandles(handles: unknown, source: string, required: boolean): NamedEntrypoint[] {
+function namedEntrypointsFromHandles(
+  handles: unknown,
+  source: string,
+  required: boolean,
+): NamedEntrypoint[] {
   if (!Array.isArray(handles) || (required && handles.length === 0)) {
     if (required) {
       throw new Error(`Graph details request needs at least one handle: ${source}`);
@@ -285,7 +316,10 @@ export function dumpGraph({ cwd, tsconfig }: { cwd: string; tsconfig: string }):
   return dump.stdout;
 }
 
-export async function inspectWithDump(dump: string, props: RequestBundle['props']): Promise<unknown> {
+export async function inspectWithDump(
+  dump: string,
+  props: RequestBundle['props'],
+): Promise<unknown> {
   const memory = TtscGraphMemory.from(JSON.parse(dump));
   const app = new TtscGraphApplication(memory);
   return app.inspect_typescript_graph(props);
@@ -395,7 +429,10 @@ export function matchesNamedEntrypoint(symbol: GraphSymbol, entrypoint: NamedEnt
 }
 
 /** The preset's named entrypoints the result does not cite, in declaration order. */
-export function missingNamedEntrypoints(result: JsonObject, namedEntrypoints: readonly NamedEntrypoint[]): NamedEntrypoint[] {
+export function missingNamedEntrypoints(
+  result: JsonObject,
+  namedEntrypoints: readonly NamedEntrypoint[],
+): NamedEntrypoint[] {
   const symbols = graphResultSymbols(result);
   return namedEntrypoints.filter(
     (entrypoint) => !symbols.some((symbol) => matchesNamedEntrypoint(symbol, entrypoint)),
@@ -420,7 +457,11 @@ export function formatNamedEntrypoint(entrypoint: NamedEntrypoint): string {
  * error names every missing symbol and file so the failure points at the
  * preset contract instead of at a heuristic ranking.
  */
-export function assertGraphPresetResponse(presetName: string, preset: Pick<RequestBundle, 'namedEntrypoints'>, response: unknown) {
+export function assertGraphPresetResponse(
+  presetName: string,
+  preset: Pick<RequestBundle, 'namedEntrypoints'>,
+  response: unknown,
+) {
   if (!isObject(response)) {
     throw new Error(`Graph preset ${presetName} returned an invalid response envelope.`);
   }

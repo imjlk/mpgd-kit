@@ -54,7 +54,8 @@ class ReferenceDriver implements AdConformanceDriver {
     if (step.actor === 'game') {
       const id = String(step.invocationId);
       if (step.action === 'prepare') {
-        this.preparation = typeof this.profile.preparation === 'string' ? this.profile.preparation : 'ready';
+        this.preparation =
+          typeof this.profile.preparation === 'string' ? this.profile.preparation : 'ready';
         return;
       }
       if (step.action === 'disposeView') {
@@ -87,7 +88,12 @@ class ReferenceDriver implements AdConformanceDriver {
         }),
         disposed: false,
       });
-      if (!supported || this.profile.configured !== true || this.profile.policyEnabled === false || this.profile.actionRequired === true) {
+      if (
+        !supported ||
+        this.profile.configured !== true ||
+        this.profile.policyEnabled === false ||
+        this.profile.actionRequired === true
+      ) {
         this.unavailableReason = !supported ? 'unsupported'
           : this.profile.configured !== true ? 'configuration-required'
           : this.profile.policyEnabled === false ? 'policy-disabled' : 'action-required';
@@ -149,7 +155,10 @@ class ReferenceDriver implements AdConformanceDriver {
         providerId: 'fixture-provider',
       };
       const payload = flight.snapshot.evidence?.payload;
-      if (payload !== undefined && Object.entries(expectedBinding).some(([key, expected]) => payload[key] !== expected)) {
+      if (
+        payload !== undefined &&
+        Object.entries(expectedBinding).some(([key, expected]) => payload[key] !== expected)
+      ) {
         flight.claim = 'rejected';
         return;
       }
@@ -219,7 +228,10 @@ class ReferenceDriver implements AdConformanceDriver {
     if (flight.claim !== undefined) {
       return;
     }
-    if (flight.snapshot.evidence !== undefined && flight.snapshot.evidence.schema !== 'fixture.reward.v1') {
+    if (
+      flight.snapshot.evidence !== undefined &&
+      flight.snapshot.evidence.schema !== 'fixture.reward.v1'
+    ) {
       flight.normalization = 'rejected';
       return;
     }
@@ -321,7 +333,9 @@ describe('advertising conformance orchestration', () => {
         };
       },
     };
-    const failure = await runAdConformance({ vectors: [vectors[0]], fixtures: [fixture] }).catch((error: unknown) => error);
+    const failure = await runAdConformance({ vectors: [vectors[0]], fixtures: [fixture] }).catch((
+      error: unknown,
+    ) => error);
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).cause).toMatchObject({ message: 'sdk failed' });
     expect(disposed).toBe(true);

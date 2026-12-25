@@ -45,7 +45,9 @@ export async function preparePhaserPackAudio(
     const buffer = await manager.context.decodeAudioData(bytes);
     signal.throwIfAborted();
     checkDuration(buffer.duration);
-    const decodedAudioBytes = buffer.length * buffer.numberOfChannels * Float32Array.BYTES_PER_ELEMENT;
+    const decodedAudioBytes = buffer.length *
+      buffer.numberOfChannels *
+      Float32Array.BYTES_PER_ELEMENT;
     if (!Number.isSafeInteger(decodedAudioBytes) || decodedAudioBytes <= 0
       || decodedAudioBytes > limits.maxDecodedAudioBytes) {
       throw new Error('Decoded audio exceeds the pack sample-byte limit');

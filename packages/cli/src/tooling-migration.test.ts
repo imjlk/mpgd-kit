@@ -30,7 +30,11 @@ const legacyCommands = {
 function alignedTools(manifest: string): string {
   return manifest.replaceAll('0.30.4', '0.41.2').replace('7.0.2', '7.1.2');
 }
-function fixture(): { root: string; game: string; read: (file: string) => string; write: (file: string, text: string) => void; cleanup: () => void } {
+function fixture(): { root: string; game: string; read: (file: string) => string; write: (
+  file: string,
+  text: string,
+) => void; cleanup: () => void
+} {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'mpgd-tooling-migration-')));
   const game = path.join(root, 'game with spaces');
   mkdirSync(path.join(game, 'tools'), { recursive: true });

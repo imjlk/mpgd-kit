@@ -114,7 +114,7 @@ export function inspectCapacitorSecurity(input: {
  * the search starts there when the shell is reached through a link.
  */
 function readInstalledVersion(shellApp: string, packageName: string): string | undefined {
-  for (let directory = realpathSync(shellApp); ; directory = dirname(directory)) {
+  for (let directory = realpathSync(shellApp);; directory = dirname(directory)) {
     const manifest = join(directory, 'node_modules', packageName, 'package.json');
     if (existsSync(manifest)) {
       try {

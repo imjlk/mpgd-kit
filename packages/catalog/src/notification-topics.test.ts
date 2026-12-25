@@ -118,7 +118,10 @@ const krDeployment: NotificationDeployment = {
   advertisingSender: { contact: '080-1234-5678' },
 };
 
-function issuesOf(input: unknown, deployment: NotificationDeployment = plainDeployment): readonly string[] {
+function issuesOf(
+  input: unknown,
+  deployment: NotificationDeployment = plainDeployment,
+): readonly string[] {
   const result = validateNotificationTopicCatalog(input, { targetProviders, deployment });
   return result.issues.map((issue) => `${issue.path}: ${issue.message}`);
 }
@@ -498,7 +501,9 @@ assert.deepEqual(issuesOf(catalogWith({ ...advertising, targets: { ios: {} } }))
 
 // Any topic with the remote channel maps only to a provider whose purposes
 // include its purpose, or gate step 1 refuses every send (`purpose-unsupported`).
-const withPurposes = (purposes: NotificationProviderRegistryEntry['purposes']): NotificationProviderRegistryEntry => ({
+const withPurposes = (
+  purposes: NotificationProviderRegistryEntry['purposes'],
+): NotificationProviderRegistryEntry => ({
   ...referenceNotificationProviders.fcm,
   provider: `fixture.${purposes.join('-')}`,
   purposes,

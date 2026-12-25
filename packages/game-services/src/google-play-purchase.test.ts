@@ -1260,7 +1260,11 @@ function isRecord(input: unknown): input is Record<string, unknown> {
   return typeof input === 'object' && input !== null && !Array.isArray(input);
 }
 
-function assertSequence(actual: readonly string[], expected: readonly string[], message: string): void {
+function assertSequence(
+  actual: readonly string[],
+  expected: readonly string[],
+  message: string,
+): void {
   assertEqual(JSON.stringify(actual), JSON.stringify(expected), message);
 }
 

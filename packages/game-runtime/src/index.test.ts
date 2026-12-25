@@ -77,7 +77,10 @@ describe('game execution controller', () => {
     const block = runtime.acquireBlock({ reason: 'mute', channels: selected });
     selected.push('simulation');
     const snapshot = runtime.getSnapshot();
-    for (const value of [snapshot, snapshot.blocked, snapshot.blocks, block, block.info, block.info.channels]) {
+    for (
+      const value of
+      [snapshot, snapshot.blocked, snapshot.blocks, block, block.info, block.info.channels]
+    ) {
       expect(Object.isFrozen(value)).toBe(true);
     }
     expect(snapshot.blocked.simulation).toBe(false);

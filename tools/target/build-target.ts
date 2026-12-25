@@ -137,7 +137,9 @@ assertDisjointWebTargetOutputs(config.targets, targetPath, [
     name: 'effective target config output',
     path: effectiveTargetConfigOutputDir(configBaseDir),
   },
-  ...Object.entries(config.targets).filter(([, configured]) => configured.assetPacks !== undefined).map(([name]) => ({
+  ...Object.entries(config.targets).filter(([, configured]) => configured.assetPacks !== undefined).map((
+    [name],
+  ) => ({
     name: `remote asset pack output ${name}`, path: targetPath(`artifacts/asset-packs/${name}`),
   })),
 ]);
@@ -423,7 +425,8 @@ try {
         run('pnpm', ['--dir', wrapperApp, 'ait:build'], env);
 
         const aitArtifact = findFileByExtension(wrapperApp, '.ait');
-        releaseArtifact = `release-output/ait/${safeArtifactFileStem(env.MPGD_AIT_APP_NAME ?? 'mpgd-kit')}.ait`;
+        releaseArtifact =
+          `release-output/ait/${safeArtifactFileStem(env.MPGD_AIT_APP_NAME ?? 'mpgd-kit')}.ait`;
         copyFile(aitArtifact, targetPath(releaseArtifact));
       } else {
         releaseArtifact = 'release-output/ait/wrapper-web';

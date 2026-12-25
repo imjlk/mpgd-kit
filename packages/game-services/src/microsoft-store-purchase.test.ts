@@ -1953,7 +1953,8 @@ for (const invalidOrder of invalidOrders) {
       releases += 1;
     },
   });
-  invalidReceiptHarness.client.consumeProduct = async ({ trackingId }) => receiptResponse(trackingId, invalidOrder);
+  invalidReceiptHarness.client.consumeProduct =
+    async ({ trackingId }) => receiptResponse(trackingId, invalidOrder);
   const result = await invalidReceiptHarness.backend.purchases.verifyPurchase(createRequest());
   assert.equal(result.finalization?.reason, 'MICROSOFT_STORE_CONSUMPTION_RECEIPT_INVALID');
   assert.equal(writes, 0);
@@ -1964,7 +1965,8 @@ const wrongReceiptProduct = createHarness({
     throw new Error('Must not be called.');
   },
 });
-wrongReceiptProduct.client.consumeProduct = async ({ trackingId }) => ({ ...receiptResponse(trackingId), productId: 'DIFFERENT-ID' });
+wrongReceiptProduct.client.consumeProduct =
+  async ({ trackingId }) => ({ ...receiptResponse(trackingId), productId: 'DIFFERENT-ID' });
 assert.equal(
   (await wrongReceiptProduct.backend.purchases.verifyPurchase(createRequest())).finalization?.reason,
   'MICROSOFT_STORE_CONSUMPTION_RECEIPT_INVALID',

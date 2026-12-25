@@ -325,7 +325,9 @@ export function createAscReleasePort(run: AscCommandRunner): AscReleasePort {
     },
     async releaseVersion(versionId) {
       const result = await run(['versions', 'release', '--version-id', versionId, '--confirm'], ascLookupTimeoutMs);
-      if (!isRecord(result) || result.versionId !== versionId || typeof result.releaseRequestId !== 'string') {
+      if (
+        !isRecord(result) || result.versionId !== versionId || typeof result.releaseRequestId !== 'string'
+      ) {
         throw new Error('asc versions release returned no release request.');
       }
     },

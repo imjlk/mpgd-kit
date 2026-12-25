@@ -11,7 +11,9 @@ import {
 } from './integrity.js';
 
 // The plugin's own declarations must satisfy the calls the provider makes.
-const pluginShape: (plugin: PublishedPlayIntegrityPlugin) => CapacitorPlayIntegrityPlugin = (plugin) => plugin;
+const pluginShape: (plugin: PublishedPlayIntegrityPlugin) => CapacitorPlayIntegrityPlugin = (
+  plugin,
+) => plugin;
 void pluginShape;
 
 const requestHash = 'n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg';
@@ -195,7 +197,10 @@ describe('createCapacitorIntegrityProvider', () => {
 
   it('refuses a request hash that is not a digest before asking Play', async () => {
     const { provider, plugin } = createProvider();
-    for (const hash of ['', 'short', 'player@example.com-000000', '{"score":1200,"player":1}', 'a'.repeat(129)]) {
+    for (
+      const hash of
+      ['', 'short', 'player@example.com-000000', '{"score":1200,"player":1}', 'a'.repeat(129)]
+    ) {
       await expect(provider.requestToken(hash))
         .resolves.toEqual({ ok: false, provider: capacitorIntegrityProvider, reason: 'invalid-request' });
     }
@@ -290,7 +295,10 @@ describe('createCapacitorIntegrityProvider', () => {
 
   it('answers unavailable when the native side returns no usable token', async () => {
     // A token the server's reader would discard is not handed out as a success.
-    for (const answer of [{}, { token: '' }, { token: 7 }, { token: ' ' }, { token: 'a b' }, { token: 'token\n' }, undefined, null]) {
+    for (
+      const answer of
+      [{}, { token: '' }, { token: 7 }, { token: ' ' }, { token: 'a b' }, { token: 'token\n' }, undefined, null]
+    ) {
       const plugin = createPlugin();
       plugin.requestToken.mockResolvedValueOnce(answer as unknown as { token: string });
       const { provider } = createProvider({ plugin });

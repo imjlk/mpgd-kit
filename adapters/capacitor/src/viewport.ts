@@ -181,7 +181,11 @@ export function createCapacitorViewport(
   };
 }
 
-function clipBounds(bounds: PlatformViewportBounds, width: number, height: number): PlatformViewportBounds {
+function clipBounds(
+  bounds: PlatformViewportBounds,
+  width: number,
+  height: number,
+): PlatformViewportBounds {
   const x = Math.max(0, Math.min(width, bounds.x));
   const y = Math.max(0, Math.min(height, bounds.y));
   return {

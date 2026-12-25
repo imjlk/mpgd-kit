@@ -72,7 +72,9 @@ export function createAscStorePresencePort(run: AscCommandRunner): AscStorePrese
         '--app', appId,
         '--app-info', appInfoId,
         '--paginate',
-      ], ascListTimeoutMs), 'localizations list --type app-info').map((resource): AscAppInfoLocalization => ({
+      ], ascListTimeoutMs), 'localizations list --type app-info').map((
+        resource,
+      ): AscAppInfoLocalization => ({
         id: resource.id,
         locale: requiredString(resource.attributes.locale, 'app info localization locale'),
         ...optionalString('name', resource.attributes.name),
@@ -158,7 +160,9 @@ export function createAscStorePresencePort(run: AscCommandRunner): AscStorePrese
       ], ascUploadTimeoutMs);
       const results = isRecord(result) && Array.isArray(result.results) ? result.results : [];
       const [item] = results;
-      if (results.length !== 1 || !isRecord(item) || typeof item.assetId !== 'string' || item.assetId === '') {
+      if (
+        results.length !== 1 || !isRecord(item) || typeof item.assetId !== 'string' || item.assetId === ''
+      ) {
         throw new Error('asc screenshots upload returned no uploaded screenshot.');
       }
       const state = typeof item.state === 'string' ? item.state.toUpperCase() : '';

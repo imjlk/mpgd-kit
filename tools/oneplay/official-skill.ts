@@ -126,7 +126,9 @@ function skillDigestLength(byteLength: number): Buffer {
 }
 
 /** Offline drift check after explicitly refreshing the official skill. It is not a live latest-version claim. */
-export async function checkOfficialOnePlaySkill(root: string): Promise<{ sdkVersion: string; skillHash: string }> {
+export async function checkOfficialOnePlaySkill(
+  root: string,
+): Promise<{ sdkVersion: string; skillHash: string }> {
   const lock: unknown = JSON.parse(readFileSync(join(root, 'skills-lock.json'), 'utf8'));
   if (!object(lock) || !object(lock.skills) || !object(lock.skills['onestore-web-sdk'])) {
     throw new Error('Install the official ONEstore skill first.');
@@ -148,7 +150,10 @@ export async function checkOfficialOnePlaySkill(root: string): Promise<{ sdkVers
   });
   let runtimeUrl: unknown;
   for (const statement of program.body) {
-    if (statement.type !== 'ExportNamedDeclaration' || statement.declaration?.type !== 'VariableDeclaration') {
+    if (
+      statement.type !== 'ExportNamedDeclaration' ||
+      statement.declaration?.type !== 'VariableDeclaration'
+    ) {
       continue;
     }
     for (const declaration of statement.declaration.declarations) {
@@ -159,7 +164,11 @@ export async function checkOfficialOnePlaySkill(root: string): Promise<{ sdkVers
     }
   }
   // Only the exported literal counts; comments and legacy fallback URLs do not.
-  if (!version || entryVersion !== version || runtimeUrl !== `https://h5sdk.onestore.net/lib/v${version}/onestore-h5-sdk.min.js`) {
+  if (
+    !version ||
+    entryVersion !== version ||
+    runtimeUrl !== `https://h5sdk.onestore.net/lib/v${version}/onestore-h5-sdk.min.js`
+  ) {
     throw new Error(
       'Official skill and adapter SDK versions differ. Review upstream changes before updating the adapter.',
     );

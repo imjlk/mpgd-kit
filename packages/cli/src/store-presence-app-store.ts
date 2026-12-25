@@ -307,7 +307,9 @@ async function planWithLocal(
     );
   }
   const named = new Set(locales.map((locale) => locale.toLowerCase()));
-  const remoteOnlyLocales = [...new Set([...appInfoLocalizations, ...versionLocalizations].map((entry) => entry.locale))]
+  const remoteOnlyLocales = [...new Set([...appInfoLocalizations, ...versionLocalizations].map((
+    entry,
+  ) => entry.locale))]
     .filter((locale) => !named.has(locale.toLowerCase()))
     .sort();
   manual.push(
@@ -327,7 +329,8 @@ async function planWithLocal(
       + locale.screenshots.filter((set) => set.blocked === true).length,
     0,
   );
-  const writes = (action: AppStorePresenceAction): boolean => action === 'create' || action === 'update';
+  const writes = (action: AppStorePresenceAction): boolean => action === 'create' ||
+    action === 'update';
   const changed = planned.some((locale) =>
     writes(locale.appInfo.action) || writes(locale.version.action)
     || locale.screenshots.some((set) => set.action !== 'unchanged'),
@@ -428,7 +431,9 @@ function planLocale(input: {
   }
   // A new locale needs its app information (the name) first: without an
   // editable record it would be half added, so its version part waits too.
-  const waitsForAppInfo = remoteInfo === undefined && !input.appInfoEditable && remoteVersion === undefined;
+  const waitsForAppInfo = remoteInfo === undefined &&
+    !input.appInfoEditable &&
+    remoteVersion === undefined;
   if (waitsForAppInfo && input.version !== undefined) {
     input.notes.push(
       `${locale}: not on App Store Connect yet and no app information record is editable, so its version `
@@ -541,7 +546,9 @@ function planLocale(input: {
   };
 }
 
-function indexByLocale<T extends { readonly locale: string }>(entries: readonly T[]): Map<string, T> {
+function indexByLocale<T extends { readonly locale: string }>(
+  entries: readonly T[],
+): Map<string, T> {
   return new Map(entries.map((entry) => [entry.locale.toLowerCase(), entry]));
 }
 
@@ -651,7 +658,11 @@ export async function applyAppStorePresence(input: {
       if (locale.version.action === 'create' && versionWrite !== undefined) {
         localizationId = await step(`${locale.locale} version localization create`, () =>
           port.createVersionLocalization({ versionId, locale: locale.locale, fields: versionWrite }));
-      } else if (locale.version.action === 'update' && versionWrite !== undefined && localizationId !== undefined) {
+      } else if (
+        locale.version.action === 'update' &&
+        versionWrite !== undefined &&
+        localizationId !== undefined
+      ) {
         const id = localizationId;
         await step(`${locale.locale} version localization update`, () =>
           port.updateVersionLocalization({ localizationId: id, fields: versionWrite }),
@@ -734,7 +745,12 @@ export async function applyAppStorePresence(input: {
  * failures), 5xx codes, a timeout or an abort leave the result unknown.
  */
 function isDefinitiveAscFailure(error: unknown): boolean {
-  if (!(error instanceof ReleaseProcessError) || error.reason !== 'exit' || error.exitCode === undefined) {
+  if (
+    !(error instanceof
+    ReleaseProcessError) ||
+    error.reason !== 'exit' ||
+    error.exitCode === undefined
+  ) {
     return false;
   }
   const code = error.exitCode;
@@ -752,7 +768,11 @@ export function formatAppStorePresencePlan(plan: AppStorePresencePlan): string {
   ];
   for (const locale of plan.locales) {
     lines.push(`  ${locale.locale}`);
-    const part = (label: string, action: AppStorePresenceAction, text: readonly StorePresenceTextChange[]): void => {
+    const part = (
+      label: string,
+      action: AppStorePresenceAction,
+      text: readonly StorePresenceTextChange[],
+    ): void => {
       if (action === 'unchanged') {
         return;
       }

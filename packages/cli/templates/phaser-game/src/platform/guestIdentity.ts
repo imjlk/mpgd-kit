@@ -97,7 +97,11 @@ export async function startStarterGuestIdentity(input: {
     try {
       started = await start();
     } catch (error) {
-      if (!(error instanceof GuestSessionCoordinatorError) || error.code !== 'GUEST_SESSION_REJECTED') {
+      if (
+        !(error instanceof
+        GuestSessionCoordinatorError) ||
+        error.code !== 'GUEST_SESSION_REJECTED'
+      ) {
         throw error;
       }
       warn(
@@ -190,7 +194,9 @@ export function createStarterGuestSignIn(input: Parameters<typeof startStarterGu
   readonly onOnline?: (callback: () => void) => () => void;
 }): StarterGuestSignIn {
   const identityUrl = input.identityUrl?.trim();
-  const configured = identityUrl !== undefined && identityUrl !== '' && input.credentials !== undefined;
+  const configured = identityUrl !== undefined &&
+    identityUrl !== '' &&
+    input.credentials !== undefined;
   const schedule = input.schedule ?? ((callback: () => void, delayMs: number) => {
     const timer = setTimeout(callback, delayMs);
     return () => clearTimeout(timer);

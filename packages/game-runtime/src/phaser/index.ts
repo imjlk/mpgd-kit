@@ -106,7 +106,13 @@ export function bindPhaserGameScene(input: BindPhaserGameSceneInput): PhaserGame
       });
     }
     ownedInput.clear();
-    if (resumeScene && !sceneEnded && ownedVisibility && (scene.sys.isActive() || scene.sys.isPaused())) {
+    if (
+      resumeScene &&
+      !sceneEnded &&
+      ownedVisibility &&
+      (scene.sys.isActive() ||
+      scene.sys.isPaused())
+    ) {
       attempt(() => {
         scene.sys.setVisible(true);
       });
@@ -237,7 +243,9 @@ export function bindPhaserGameScene(input: BindPhaserGameSceneInput): PhaserGame
         );
         const blocked = snapshot.blocked;
         const simulationUnsupported = blocked.simulation && !blocked['gameplay-input'];
-        const audioUnsupported = blocked.audio && audio === undefined && input.audioOwner !== 'game';
+        const audioUnsupported = blocked.audio &&
+          audio === undefined &&
+          input.audioOwner !== 'game';
         const notifySimulation = simulationUnsupported && !reportedSimulation;
         const notifyAudio = audioUnsupported && !reportedAudio;
         reportedSimulation = simulationUnsupported;

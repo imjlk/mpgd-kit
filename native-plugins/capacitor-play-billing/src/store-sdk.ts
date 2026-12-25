@@ -551,7 +551,9 @@ export function createCapacitorPlayBillingStoreSdk(
       // An adapter that reads sheet facts over a native build without them
       // would refuse every purchase: report the store as needing a rebuild,
       // so the shop sells nothing and no idempotency key is spent.
-      if (presentation !== undefined && presentation.followed() && !(await presentation.supported())) {
+      if (
+        presentation !== undefined && presentation.followed() && !(await presentation.supported())
+      ) {
         return 'configuration-required';
       }
       try {
@@ -731,7 +733,10 @@ function purchaseStateOf(purchase: Readonly<Record<string, unknown>>): unknown {
   return purchase.purchaseState ?? purchase.state;
 }
 
-function isUnfinished(purchase: Readonly<Record<string, unknown>>, includePending: boolean): boolean {
+function isUnfinished(
+  purchase: Readonly<Record<string, unknown>>,
+  includePending: boolean,
+): boolean {
   const state = purchaseStateOf(purchase);
   if (state === 'purchased') {
     // A 0.1 native build reports no flag; an absent flag is unfinished so a

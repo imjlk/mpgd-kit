@@ -583,7 +583,9 @@ async function runPauseResumeAction(
 
   if (
     expectSameSession
-    && (before.sessionId === null || resumed.sessionId === null || before.sessionId !== resumed.sessionId)
+    && (before.sessionId === null ||
+      resumed.sessionId === null ||
+      before.sessionId !== resumed.sessionId)
   ) {
     throw new Error(`State ${state.id} did not preserve its session across pause and resume.`);
   }

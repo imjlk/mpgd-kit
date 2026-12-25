@@ -13,7 +13,10 @@ import productCatalogJson from '@mpgd/catalog/catalog.json';
 import type { PlatformGateway } from '@mpgd/platform';
 import type { RuntimeConfig } from '../runtimeDetector';
 
-export async function createBuildGateway(runtime: RuntimeConfig, ports: Pick<OnePlayGatewayOptions, 'rewardRequests' | 'commerceServer'> = {}): Promise<PlatformGateway> {
+export async function createBuildGateway(
+  runtime: RuntimeConfig,
+  ports: Pick<OnePlayGatewayOptions, 'rewardRequests' | 'commerceServer'> = {},
+): Promise<PlatformGateway> {
   const placementIds = Object.fromEntries(
     (adPlacementsJson as AdPlacements).placements.flatMap((placement) => {
       const platformId = resolveAdPlacementPlatformId(placement, runtime.configTarget);

@@ -31,7 +31,9 @@ const products = [
 ] as const;
 const request = { logicalId: 'COINS_100', idempotencyKey: 'op-1', source: 'shop' } as const;
 
-function item(input: Partial<Verse8CommerceShopItem> & { readonly productId: string }): Verse8CommerceShopItem {
+function item(
+  input: Partial<Verse8CommerceShopItem> & { readonly productId: string },
+): Verse8CommerceShopItem {
   return {
     name: input.productId,
     description: `Item ${input.productId}`,

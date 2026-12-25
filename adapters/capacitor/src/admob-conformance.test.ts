@@ -79,7 +79,12 @@ const fixture: AdConformanceFixture = {
       app: { addListener: async () => ({ remove: async () => {} }), getState: async () => ({ isActive: true }), getLaunchUrl: async () => undefined, exitApp: async () => {} },
       bridge: { async request(request) { return { id: request.id, ok: true, data: createUnsupportedCapabilities() }; } },
     });
-    const gateway = createCoordinatedPlatformGateway({ gateway: original, provider: provider.adProvider, presentation, classifyPurchasePresentation: () => 'closed', onObserverError: (error) => { observerErrors.push(error); }, canShow: () => profile.policyEnabled !== false, deadline: { milliseconds: 30000, schedule(callback, milliseconds) { const timer = setTimeout(callback, milliseconds); return () => clearTimeout(timer); } } });
+    const gateway = createCoordinatedPlatformGateway({ gateway: original, provider: provider.adProvider, presentation, classifyPurchasePresentation: () => 'closed', onObserverError: (
+      error,
+    ) => { observerErrors.push(error); }, canShow: () => profile.policyEnabled !== false, deadline: { milliseconds: 30000, schedule(
+      callback,
+      milliseconds,
+    ) { const timer = setTimeout(callback, milliseconds); return () => clearTimeout(timer); } } });
     const ads = gateway.ads.provider;
     if (ads === undefined) { throw new Error('Installed AdMob event surface is missing.'); }
     const sessions = new Map<string, AdSessionSnapshot>();
@@ -98,12 +103,21 @@ const fixture: AdConformanceFixture = {
     return {
       async step(step) {
         if (step.actor === 'game') {
-          if (step.action === 'prepare') { preparation = (await ads.preload({ placementId: String(step.placementId), format: 'rewarded' })).status; } else if (step.action === 'start') {
+          if (step.action === 'prepare') { preparation = (await ads.preload({ placementId: String(step.placementId), format: 'rewarded' })).status; } else if (
+            step.action === 'start'
+          ) {
             const id = String(step.invocationId);
             last = id;
             if (step.format === 'purchase') {
               if (gateway.commerce === undefined) { throw new Error('Installed commerce provider is missing.'); }
-              void gateway.commerce.requestPurchase({ logicalId: String(step.placementId), source: 'shop', idempotencyKey: id }).then((result) => { if (result.outcome === 'failed' && result.error.storeCode?.startsWith('PRESENTATION_') === true) { outcomes.set(id, 'unavailable'); reasons.set(id, result.error.storeCode === 'PRESENTATION_BUSY' ? 'busy' : result.error.storeCode.slice('PRESENTATION_'.length).toLowerCase()); return; } outcomes.set(id, 'shown'); }, (error: unknown) => {
+              void gateway.commerce.requestPurchase({ logicalId: String(step.placementId), source: 'shop', idempotencyKey: id }).then((
+                result,
+              ) => { if (
+                result.outcome === 'failed' && result.error.storeCode?.startsWith('PRESENTATION_') === true
+              ) { outcomes.set(id, 'unavailable'); reasons.set(id, result.error.storeCode === 'PRESENTATION_BUSY' ? 'busy' : result.error.storeCode.slice('PRESENTATION_'.length).toLowerCase()); return; }
+                outcomes.set(id, 'shown'); }, (
+                error: unknown,
+              ) => {
                 if (!(error instanceof Error) || !('code' in error)) { throw error; }
                 outcomes.set(id, 'unavailable');
                 reasons.set(id, String(error.code));
@@ -111,19 +125,31 @@ const fixture: AdConformanceFixture = {
             } else {
               const format = step.format === 'interstitial' ? 'interstitial' : 'rewarded';
               sessions.set(id, createAdSession({ providerId: ads.id, invocationId: id, format, rewardSignal: ads.rewardSignal }));
-              void ads.show({ placementId: String(step.placementId), invocationId: id, idempotencyKey: id, format }).then((result) => { outcomes.set(id, result.outcome); if (result.reason !== undefined) { reasons.set(id, result.reason); } });
+              void ads.show({ placementId: String(step.placementId), invocationId: id, idempotencyKey: id, format }).then((
+                result,
+              ) => { outcomes.set(id, result.outcome); if (
+                result.reason !== undefined
+              ) { reasons.set(id, result.reason); } });
             }
           } else { throw new Error('View disposal is outside this presentation-only fixture.'); }
         } else if (step.actor === 'sdk') {
           if (presentation.getSnapshot().owner?.invocationId !== step.invocationId) { throw new Error('Native global callback does not identify the requested invocation.'); }
-          if (step.action === 'started') { sdk.emit(RewardAdPluginEvents.Showed); } else if (step.action === 'closed') { sdk.emit(RewardAdPluginEvents.Dismissed); } else if (step.action === 'rewardEarned') {
+          if (step.action === 'started') { sdk.emit(RewardAdPluginEvents.Showed); } else if (
+            step.action === 'closed'
+          ) { sdk.emit(RewardAdPluginEvents.Dismissed); } else if (
+            step.action === 'rewardEarned'
+          ) {
             const resolve = earnedPromises.get(String(step.invocationId));
             if (resolve === undefined) { throw new Error('Reward without a native show promise.'); }
             resolve({ type: 'coin', amount: 1 });
           } else { sdk.emit(RewardAdPluginEvents.FailedToShow); }
-        } else if (step.actor === 'clock') { await vi.advanceTimersByTimeAsync(Number(step.milliseconds)); } else if (step.actor === 'runtime') {
+        } else if (step.actor === 'clock') { await vi.advanceTimersByTimeAsync(Number(step.milliseconds)); } else if (
+          step.actor === 'runtime'
+        ) {
           const owner = String(step.owner);
-          if (step.action === 'block') { blocks.set(owner, execution.acquireBlock({ reason: owner, channels: ['simulation', 'gameplay-input', 'audio'] })); } else if (step.action === 'release') { blocks.get(owner)?.release(); blocks.delete(owner); } else { throw new Error('Financial recovery is outside this presentation-only fixture.'); }
+          if (step.action === 'block') { blocks.set(owner, execution.acquireBlock({ reason: owner, channels: ['simulation', 'gameplay-input', 'audio'] })); } else if (
+            step.action === 'release'
+          ) { blocks.get(owner)?.release(); blocks.delete(owner); } else { throw new Error('Financial recovery is outside this presentation-only fixture.'); }
         } else { throw new Error('No backend claim or grant port is installed in this presentation fixture.'); }
         await flush();
         if (observerErrors.length > 0) { throw observerErrors[0]; }

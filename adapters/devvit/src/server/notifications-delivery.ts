@@ -180,7 +180,8 @@ function readsAsRateLimit(message: string): boolean {
   }
   return /\blimits?\b/iu.test(message)
     && /\b(?:exceed(?:s|ed)?|reach(?:es|ed)?|hit)\b/iu.test(message)
-    && (dailyLimitWords.test(message) || /\b(?:notifications?|user|app|send(?:s|ing)?)\b/iu.test(message));
+    && (dailyLimitWords.test(message) ||
+      /\b(?:notifications?|user|app|send(?:s|ing)?)\b/iu.test(message));
 }
 
 /** The words that name a daily period, once: Devvit's limits are per user per day and per app per day. */
@@ -220,7 +221,9 @@ function readsAsUserRefusal(message: string): boolean {
 }
 
 /** The reason a report names: only the two reasons this provider answers. */
-function reasonOf(answer: NotificationRemoteDeliveryAnswer): Pick<DevvitEnqueueErrorReport, 'reason'> {
+function reasonOf(
+  answer: NotificationRemoteDeliveryAnswer,
+): Pick<DevvitEnqueueErrorReport, 'reason'> {
   if (answer.status !== 'rejected') {
     return {};
   }
@@ -818,7 +821,9 @@ export const devvitNotificationPurgeBatch = 200;
 export const devvitNotificationDispatchBudgetMs = 20_000;
 
 /** The task an internal scheduler endpoint names, or `undefined` for any other path. */
-export function devvitNotificationTaskForEndpoint(pathname: string): DevvitNotificationTask | undefined {
+export function devvitNotificationTaskForEndpoint(
+  pathname: string,
+): DevvitNotificationTask | undefined {
   for (const [task, declared] of Object.entries(devvitNotificationSchedulerTasks)) {
     if (declared.endpoint === pathname) {
       return task as DevvitNotificationTask;

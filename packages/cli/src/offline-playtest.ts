@@ -1339,7 +1339,8 @@ function inlineStaticFetchArguments(
   let output = source;
 
   for (const replacement of replacements.sort((left, right) => right.start - left.start)) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output;
@@ -1580,7 +1581,8 @@ function inlineStaticAudioArguments(
   let output = source;
 
   for (const replacement of replacements.sort((left, right) => right.start - left.start)) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output;
@@ -1649,7 +1651,8 @@ function inlineStaticFontFaceSources(
   let output = source;
 
   for (const replacement of replacements.sort((left, right) => right.start - left.start)) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output;
@@ -1890,7 +1893,8 @@ function inlineStaticElementSourceAssignments(
   let output = source;
 
   for (const replacement of replacements.sort((left, right) => right.start - left.start)) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output;
@@ -2099,7 +2103,8 @@ function inlineStaticStyleAssetReferences(
   let output = source;
 
   for (const replacement of replacements.sort((left, right) => right.start - left.start)) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output;
@@ -2402,7 +2407,8 @@ function inlineStaticXmlHttpRequestOpenCalls(
   let output = source;
 
   for (const replacement of replacements.reverse()) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output;
@@ -2735,7 +2741,8 @@ function inlinePhaserAssetReferences(
   for (const replacement of [...uniqueReplacements.values()].sort(
     (left, right) => right.start - left.start,
   )) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output;
@@ -5001,7 +5008,9 @@ function inlineHtmlAssetFragment(
   htmlFile: string,
   context: InliningContext,
 ): string {
-  const htmlWithInlineStyles = html.replace(/<[a-z][\w:-]*(?=[\s>"'\/])(?:"[^"]*"|'[^']*'|[^'">])*>/giu, (tag) => {
+  const htmlWithInlineStyles = html.replace(/<[a-z][\w:-]*(?=[\s>"'\/])(?:"[^"]*"|'[^']*'|[^'">])*>/giu, (
+    tag,
+  ) => {
     let output = tag;
 
     for (const attributeName of ['style', ...svgFunctionalUrlAttributeNames]) {
@@ -5213,7 +5222,8 @@ function assembleOfflineHtml(
   if (headTag === undefined) {
     throw new Error('Offline playtest source index.html must contain a head element.');
   }
-  output = `${output.slice(0, headTag.end)}\n${offlineCharsetDeclaration}\n${banner}\n<meta name="mpgd-purpose" content="test-play-only">\n<meta http-equiv="Content-Security-Policy" content="${csp}">\n${guardScript}${bundledStyle}${output.slice(headTag.end)}`;
+  output =
+    `${output.slice(0, headTag.end)}\n${offlineCharsetDeclaration}\n${banner}\n<meta name="mpgd-purpose" content="test-play-only">\n<meta http-equiv="Content-Security-Policy" content="${csp}">\n${guardScript}${bundledStyle}${output.slice(headTag.end)}`;
 
   if (
     !output.includes(offlineEntryPlaceholder)
@@ -6772,7 +6782,11 @@ function assertNoDynamicImport(
 
     const previousCode = findPreviousJavaScriptCodeIndex(source, match.index - 1, codePositions);
 
-    if (previousCode !== undefined && (source[previousCode] === '.' || source[previousCode] === '#')) {
+    if (
+      previousCode !== undefined &&
+      (source[previousCode] === '.' ||
+      source[previousCode] === '#')
+    ) {
       continue;
     }
 
@@ -7807,7 +7821,8 @@ function normalizeRuntimeGlobalAliases(source: string): string {
   let output = source;
 
   for (const replacement of replacements.reverse()) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output;
@@ -7839,7 +7854,8 @@ function normalizeJavaScriptIdentifierEscapes(source: string): string {
   let output = source;
 
   for (const replacement of replacements.reverse()) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output;
@@ -7877,7 +7893,8 @@ function normalizeStaticJavaScriptPropertyAccess(source: string): string {
   let output = source;
 
   for (const replacement of replacements.reverse()) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output
@@ -7939,7 +7956,8 @@ function normalizeStaticJavaScriptPropertyKeys(source: string): string {
   let output = source;
 
   for (const replacement of replacements.reverse()) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    output =
+      `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
   }
 
   return output;

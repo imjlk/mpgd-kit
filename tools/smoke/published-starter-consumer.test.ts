@@ -51,7 +51,10 @@ await test('consumer drops source loaders, credentials and checkout executables'
 
 await test('only immutable stable versions are accepted', () => {
   assert.equal(exactVersion('0.50.0'), '0.50.0');
-  for (const version of ['latest', '^0.50.0', '0.50.0;echo nope', '../local', '01.2.3', '1.0.0-beta.1']) {
+  for (
+    const version of
+    ['latest', '^0.50.0', '0.50.0;echo nope', '../local', '01.2.3', '1.0.0-beta.1']
+  ) {
     assert.throws(() => exactVersion(version));
   }
 });
@@ -300,7 +303,9 @@ await test('generated caret specs wait for the highest matching tarball', async 
     ]);
     const tarball = 'https://registry.npmjs.org/@mpgd/adapter-browser/-/adapter-browser-0.11.4.tgz';
     let misses = 0;
-    await awaitPublishedPackageSpecs(collectPublishedPackageSpecs(fixture).filter((spec) => spec.name === '@mpgd/adapter-browser'), async (input) => {
+    await awaitPublishedPackageSpecs(collectPublishedPackageSpecs(fixture).filter((spec) => spec.name === '@mpgd/adapter-browser'), async (
+      input,
+    ) => {
       if (String(input) === tarball) {
         misses++;
         return new Response('', { status: misses < 2 ? 404 : 200 });

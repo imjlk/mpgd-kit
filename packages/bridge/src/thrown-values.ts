@@ -19,7 +19,10 @@ export function readThrownField(value: unknown, key: string): unknown {
 }
 
 /** `value instanceof type`, or `false` when the check throws (a `Proxy` whose `getPrototypeOf` trap throws). */
-export function isThrownInstance<T>(value: unknown, type: abstract new (...args: never[]) => T): value is T {
+export function isThrownInstance<T>(
+  value: unknown,
+  type: abstract new (...args: never[]) => T,
+): value is T {
   try {
     return value instanceof type;
   } catch {

@@ -136,7 +136,9 @@ const bothPlatforms: ReadonlySet<CapacitorGatewayPlatform> = new Set(['android',
  * Other strings in the file (`Capacitor.getPlatform() === 'ios'`) decide
  * nothing.
  */
-export function capacitorGatewayPlatformsOf(content: string): ReadonlySet<CapacitorGatewayPlatform> {
+export function capacitorGatewayPlatformsOf(
+  content: string,
+): ReadonlySet<CapacitorGatewayPlatform> {
   const code = withoutSourceComments(content);
   const literal = new Set<CapacitorGatewayPlatform>();
   let open = /[{,]\s*target\s*[,}]/u.test(code);

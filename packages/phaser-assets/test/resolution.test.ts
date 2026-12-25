@@ -32,11 +32,16 @@ describe('external runtime quality validation', () => {
     first.maxBackingPixels = 100;
     expect(validated.qualities[0]?.maxBackingPixels).toBe(1_800_000);
   });
-  it.each<unknown>([null, [], {}, { defaultQualityId: 'missing', qualities: [balanced] }, { ...presets(), unknown: true }])('rejects malformed catalogs %j', (value) => {
+  it.each<unknown>([null, [], {}, { defaultQualityId: 'missing', qualities: [balanced] }, { ...presets(), unknown: true }])('rejects malformed catalogs %j', (
+    value,
+  ) => {
     expect(() => validateRenderQualities(value)).toThrow(TypeError);
   });
   it('rejects empty, duplicate, sparse, and excessive preset lists', () => {
-    for (const qualities of [[], [balanced, balanced], new Array(1), Array.from({ length: 17 }, () => balanced)]) {
+    for (
+      const qualities of
+      [[], [balanced, balanced], new Array(1), Array.from({ length: 17 }, () => balanced)]
+    ) {
       expect(() => validateRenderQualities({ defaultQualityId: 'balanced', qualities })).toThrow(TypeError);
     }
   });
@@ -127,12 +132,16 @@ describe('bounded backing-store resolution', () => {
       }
     }
   });
-  it.each([0, -1, NaN, Infinity, 1_000_000_001])('rejects invalid logical or CSS dimensions %s', (width) => {
+  it.each([0, -1, NaN, Infinity, 1_000_000_001])('rejects invalid logical or CSS dimensions %s', (
+    width,
+  ) => {
     expect(() => resolveRenderBackingSize({ width, height: 100 }, viewport, balanced)).toThrow(TypeError);
     expect(() => resolveRenderBackingSize({ width: 100, height: width }, viewport, balanced)).toThrow(TypeError);
     expect(() => resolveRenderBackingSize({ width: 100, height: 100 }, { ...viewport, width }, balanced)).toThrow(TypeError);
   });
-  it.each([0, -1, NaN, Infinity, 65])('rejects invalid device pixel ratios %s', (devicePixelRatio) => {
+  it.each([0, -1, NaN, Infinity, 65])('rejects invalid device pixel ratios %s', (
+    devicePixelRatio,
+  ) => {
     expect(() => resolveRenderBackingSize({ width: 100, height: 100 }, { ...viewport, devicePixelRatio }, balanced)).toThrow(TypeError);
   });
 });

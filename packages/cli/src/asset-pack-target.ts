@@ -181,7 +181,10 @@ export async function stageAssetPackTarget(options: {
     0,
   );
   const packagedBytes = packagedAssetBytes + manifestBytes.length + policyBytes.length;
-  if (options.policy.maxPackagedBytes !== undefined && packagedBytes > options.policy.maxPackagedBytes) {
+  if (
+    options.policy.maxPackagedBytes !== undefined &&
+    packagedBytes > options.policy.maxPackagedBytes
+  ) {
     throw new Error(
       `Packaged asset namespace exceeds its budget: ${packagedBytes} > ${options.policy.maxPackagedBytes}`,
     );
@@ -321,7 +324,10 @@ export async function assertAssetPackTargetArtifact(
     throw new Error('Packaged asset namespace has extra, missing or modified bytes');
   }
   for (const name of [assetPackTargetManifestName, assetPackTargetPolicyName]) {
-    if (await fileDigest(join(namespace, name)) !== await fileDigest(join(report.packagedDir, name))) {
+    if (
+      await fileDigest(join(namespace, name)) !==
+      await fileDigest(join(report.packagedDir, name))
+    ) {
       throw new Error(`Packaged asset metadata changed: ${name}`);
     }
   }

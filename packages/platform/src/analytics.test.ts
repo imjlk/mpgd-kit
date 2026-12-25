@@ -119,11 +119,17 @@ describe('readPlatformAnalyticsLog', () => {
       expect(readPlatformAnalyticsLog({ logName: 'nem_play', logType: 'event', params: { kind: value } }), value)
         .toBeUndefined();
     }
-    for (const value of ['daily', 'stage-12', '2026-11-01', 'numbered', 'help_hint', 'NoDigitsButQuiteALongWordForAnalyticsValue']) {
+    for (
+      const value of
+      ['daily', 'stage-12', '2026-11-01', 'numbered', 'help_hint', 'NoDigitsButQuiteALongWordForAnalyticsValue']
+    ) {
       expect(readPlatformAnalyticsLog({ logName: 'nem_play', logType: 'event', params: { kind: value } }), value)
         .toBeDefined();
     }
-    for (const key of ['kind', 'theme', 'stage', 'outcome', 'idle', 'keyboard', 'player_count', 'level_band', 'tokenless', 'idle_seconds']) {
+    for (
+      const key of
+      ['kind', 'theme', 'stage', 'outcome', 'idle', 'keyboard', 'player_count', 'level_band', 'tokenless', 'idle_seconds']
+    ) {
       expect(readPlatformAnalyticsLog({ logName: 'nem_play', logType: 'event', params: { [key]: 1 } }), key)
         .toBeDefined();
     }

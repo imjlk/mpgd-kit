@@ -89,7 +89,10 @@ export function createOnePlayPnsReceiver(input: {
     throw new TypeError('ONE play PNS requires an authoritative cancellation handler.');
   }
   return {
-    async receive(rawBody: Uint8Array<ArrayBuffer>, suppliedSignal?: AbortSignal): Promise<OnePlayPnsResult> {
+    async receive(
+      rawBody: Uint8Array<ArrayBuffer>,
+      suppliedSignal?: AbortSignal,
+    ): Promise<OnePlayPnsResult> {
       const signal = suppliedSignal ?? AbortSignal.timeout(10_000);
       signal.throwIfAborted();
       const notification = await verifyOnePlayPns({ rawBody, publicKey: input.publicKey, client: input.client });

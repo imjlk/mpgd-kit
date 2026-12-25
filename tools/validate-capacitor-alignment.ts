@@ -244,7 +244,8 @@ for (const attribute of [
 // lifecycle; a BridgeActivity recreated by a configuration change while the
 // sheet is up would lose the web view and those observations.
 const bridgeActivity = androidManifest.match(/<activity\b[^>]*>/u)?.[0] ?? '';
-const configChanges = bridgeActivity.match(/android:configChanges="([^"]*)"/u)?.[1]?.split('|') ?? [];
+const configChanges = bridgeActivity.match(/android:configChanges="([^"]*)"/u)?.[1]?.split('|') ??
+  [];
 for (const change of [
   'orientation',
   'keyboardHidden',

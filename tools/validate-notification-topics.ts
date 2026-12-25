@@ -33,7 +33,8 @@ export function selectNotificationTopicsFile(
   argv: readonly string[] = process.argv.slice(2),
   env: NodeJS.ProcessEnv = process.env,
 ): NotificationTopicsFileSelection {
-  const named = readConfiguredPath(argv[0]) ?? readConfiguredPath(env.MPGD_NOTIFICATION_TOPICS_FILE);
+  const named = readConfiguredPath(argv[0]) ??
+    readConfiguredPath(env.MPGD_NOTIFICATION_TOPICS_FILE);
   return named === undefined
     ? { path: defaultNotificationTopicsFile, explicit: false }
     : { path: named, explicit: true };
@@ -47,7 +48,8 @@ export function selectNotificationDeploymentFile(
   argv: readonly string[] = process.argv.slice(2),
   env: NodeJS.ProcessEnv = process.env,
 ): NotificationTopicsFileSelection {
-  const named = readConfiguredPath(argv[1]) ?? readConfiguredPath(env.MPGD_NOTIFICATION_DEPLOYMENT_FILE);
+  const named = readConfiguredPath(argv[1]) ??
+    readConfiguredPath(env.MPGD_NOTIFICATION_DEPLOYMENT_FILE);
   return named === undefined
     ? { path: defaultNotificationDeploymentFile, explicit: false }
     : { path: named, explicit: true };

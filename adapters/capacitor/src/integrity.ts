@@ -58,7 +58,8 @@ let registeredPlugin: CapacitorPlayIntegrityPlugin | undefined;
  * second registration with the same object, but warns about it.
  */
 function playIntegrityPlugin(): CapacitorPlayIntegrityPlugin {
-  registeredPlugin ??= registerPlugin<CapacitorPlayIntegrityPlugin>(capacitorPlayIntegrityPluginName);
+  registeredPlugin ??=
+    registerPlugin<CapacitorPlayIntegrityPlugin>(capacitorPlayIntegrityPluginName);
   return registeredPlugin;
 }
 
@@ -147,7 +148,8 @@ export function createCapacitorIntegrityProvider(input: {
     ?? ((name: string) => Capacitor.isPluginAvailable(name));
   let pluginAvailable = false;
   try {
-    pluginAvailable = input.target === 'android' && isPluginAvailable(capacitorPlayIntegrityPluginName);
+    pluginAvailable =
+      input.target === 'android' && isPluginAvailable(capacitorPlayIntegrityPluginName);
   } catch {
     // A runtime that cannot say is one without the plugin.
   }

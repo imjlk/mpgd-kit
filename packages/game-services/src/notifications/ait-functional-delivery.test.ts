@@ -630,7 +630,10 @@ assert.equal(defaultAitFunctionalMessageTimeoutMs, defaultAppsInTossPartnerApiTi
 
 // The bulk API (send-bulk-message): one call per template, recipients in the body, answered as a whole.
 {
-  const bulkRequest = (id: string, extra: Partial<AitFunctionalMessageDeliveryRequest> = {}): AitFunctionalMessageDeliveryRequest => ({
+  const bulkRequest = (
+    id: string,
+    extra: Partial<AitFunctionalMessageDeliveryRequest> = {},
+  ): AitFunctionalMessageDeliveryRequest => ({
     recipient: { kind: 'platform-user', id },
     topic: { id: 'energy-full', mapping: { templateSetCode: 'energy-template' } },
     templateData: { name: id },

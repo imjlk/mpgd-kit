@@ -29,7 +29,9 @@ function post(path: string, body: unknown, headers: Record<string, string> = {})
   });
 }
 
-async function read(response: Response): Promise<{ status: number; body: Record<string, unknown> }> {
+async function read(
+  response: Response,
+): Promise<{ status: number; body: Record<string, unknown> }> {
   return { status: response.status, body: await response.json() as Record<string, unknown> };
 }
 

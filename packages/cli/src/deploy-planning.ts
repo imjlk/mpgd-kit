@@ -359,7 +359,9 @@ export function doctorNativeDeployment(input: {
   return { checks, healthy: checks.every((check) => check.status !== 'missing') };
 }
 
-export function parseDeployTargets(value: string | undefined): readonly NativeDeployTarget[] | undefined {
+export function parseDeployTargets(
+  value: string | undefined,
+): readonly NativeDeployTarget[] | undefined {
   if (value === undefined) {
     return undefined;
   }

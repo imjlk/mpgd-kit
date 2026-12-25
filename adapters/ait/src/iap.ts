@@ -2888,7 +2888,9 @@ export function createAitIapController(options: AitIapControllerOptions): AitIap
   };
 }
 
-function areAitIapNativeMethodsSupported(dependencies: Pick<AitIapHostDependencies, 'iap'>): boolean {
+function areAitIapNativeMethodsSupported(
+  dependencies: Pick<AitIapHostDependencies, 'iap'>,
+): boolean {
   return isAitNativeMethodSupported(dependencies.iap.createOneTimePurchaseOrder)
     && isAitNativeMethodSupported(dependencies.iap.getProductItemList)
     && isAitNativeMethodSupported(dependencies.iap.getPendingOrders)

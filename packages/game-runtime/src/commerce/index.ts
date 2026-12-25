@@ -41,9 +41,14 @@ export interface CoordinatedCommerceOptions {
   readonly provider: CommerceProviderSource;
   readonly presentation: FullScreenPresentationScope;
   /** Native surface facts, never transaction updates or generic application resume events. */
-  readonly purchasePresentation?: { subscribe(listener: (event: PlatformPurchasePresentationEvent) => void): () => void };
+  readonly purchasePresentation?: { subscribe(
+    listener: (event: PlatformPurchasePresentationEvent) => void,
+  ): () => void
+  };
   /** Only use where the provider contract independently proves UI closure/non-launch. */
-  readonly classifyPurchasePresentation?: (result: PurchaseOutcome) => 'closed' | 'not-started' | 'unknown';
+  readonly classifyPurchasePresentation?: (
+    result: PurchaseOutcome,
+  ) => 'closed' | 'not-started' | 'unknown';
   readonly maxRememberedInvocations?: number;
   /**
    * Hears each call this coordinator refuses itself, before the provider runs
@@ -62,7 +67,9 @@ export interface CoordinatedPurchaseRefusal {
  * Missing native facts disable new purchases; recovery and finalization still forward.
  * This owns UI exclusion, not authoritative fulfillment or persisted idempotency.
  */
-export function createCoordinatedCommerceProvider(input: CoordinatedCommerceOptions): CoordinatedCommerceProvider {
+export function createCoordinatedCommerceProvider(
+  input: CoordinatedCommerceOptions,
+): CoordinatedCommerceProvider {
   const source = input.provider;
   const purchasePresentation = input.purchasePresentation ?? source.presentation;
   const capacity = input.maxRememberedInvocations ?? 1024;
@@ -71,13 +78,20 @@ export function createCoordinatedCommerceProvider(input: CoordinatedCommerceOpti
   }
   const history = new Map<string, HistoryEntry>();
   const listeners = new Set<(event: PlatformPurchasePresentationEvent) => void>();
-  function emit(key: string, sequence: number, state: PlatformPurchasePresentationEvent['state']): void {
+  function emit(
+    key: string,
+    sequence: number,
+    state: PlatformPurchasePresentationEvent['state'],
+  ): void {
     const event = Object.freeze({ idempotencyKey: key, sequence, state });
     for (const listener of [...listeners]) {
       observe(() => listener(event), input.onObserverError);
     }
   }
-  function publish(flight: PurchaseFlight, state: PlatformPurchasePresentationEvent['state']): void {
+  function publish(
+    flight: PurchaseFlight,
+    state: PlatformPurchasePresentationEvent['state'],
+  ): void {
     const entry = history.get(flight.key);
     if (entry !== undefined) {
       emit(flight.key, ++entry.sequence, state);
@@ -88,7 +102,11 @@ export function createCoordinatedCommerceProvider(input: CoordinatedCommerceOpti
    * a provider's own pre-launch refusal: a `not-started` fact first, then a
    * retryable failure, so a reconciler keeps the key for a same-key retry.
    */
-  function refuse(key: string, entry: HistoryEntry | undefined, reason: CoordinatorRefusal): PurchaseFailure {
+  function refuse(
+    key: string,
+    entry: HistoryEntry | undefined,
+    reason: CoordinatorRefusal,
+  ): PurchaseFailure {
     const onRefusal = input.onRefusal;
     if (onRefusal !== undefined) {
       const refusal = Object.freeze({ idempotencyKey: key, reason });
@@ -122,7 +140,11 @@ export function createCoordinatedCommerceProvider(input: CoordinatedCommerceOpti
   let disposed = false;
   let detached = false;
   function maybeDetach(): void {
-    if (!disposed || detached || [...purchases.values()].some((flight) => flight.called && !flight.closed)) {
+    if (
+      !disposed ||
+      detached ||
+      [...purchases.values()].some((flight) => flight.called && !flight.closed)
+    ) {
       return;
     }
     detached = true;
@@ -245,7 +267,9 @@ export function createCoordinatedCommerceProvider(input: CoordinatedCommerceOpti
             try {
               flight.lease = input.presentation.acquire({ kind: 'purchase', invocationId: key });
             } catch (error) {
-              if (error instanceof PresentationExecutionError && (error.code === 'busy' || error.code === 'disposed')) {
+              if (
+                error instanceof PresentationExecutionError && (error.code === 'busy' || error.code === 'disposed')
+              ) {
                 return refuse(key, entry, error.code);
               }
               throw error;
@@ -310,7 +334,10 @@ export function createCoordinatedCommerceProvider(input: CoordinatedCommerceOpti
 }
 
 function explicitlyRetryable(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'retryable' in error && error.retryable === true;
+  return typeof error === 'object' &&
+    error !== null &&
+    'retryable' in error &&
+    error.retryable === true;
 }
 
 export {

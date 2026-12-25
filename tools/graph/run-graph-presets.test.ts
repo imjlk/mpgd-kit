@@ -41,7 +41,12 @@ function tourPreset(overrides: Record<string, unknown> = {}) {
   );
 }
 
-function node(file: string, name: string, kind = 'function', line = 1): { id: string; name: string; kind: string; file: string; line: number; calls?: unknown[] } {
+function node(
+  file: string,
+  name: string,
+  kind = 'function',
+  line = 1,
+): { id: string; name: string; kind: string; file: string; line: number; calls?: unknown[] } {
   return { id: `${file}#${name}:${kind}`, name: name.split('.').at(-1) ?? name, kind, file, line };
 }
 

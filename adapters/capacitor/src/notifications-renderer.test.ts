@@ -264,7 +264,10 @@ describe('Capacitor notifications provider: Android advertising rendering', () =
   });
 
   it('announces nothing extra without the renderer input, or on iOS', async () => {
-    for (const options of [{ platform: 'android' as const }, { platform: 'ios' as const, renderer: async () => true }]) {
+    for (
+      const options of
+      [{ platform: 'android' as const }, { platform: 'ios' as const, renderer: async () => true }]
+    ) {
       const sdks = createFakeNotificationSdks({ platform: options.platform, now: () => '2026-10-25T03:00:00Z' });
       sdks.osState = 'granted';
       sdks.issueEndpoint({ kind: 'fcm-token', value: 'token-1' });

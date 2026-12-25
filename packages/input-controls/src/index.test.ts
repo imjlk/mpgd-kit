@@ -213,7 +213,10 @@ describe('dynamic virtual joystick', () => {
 
   // 12. The browser wiring fixture zeroes movement on cancel, blur, and teardown.
   it('clears movement through the documented browser wiring', () => {
-    for (const teardownTrigger of ['pointercancel', 'lostpointercapture', 'blur', 'teardown'] as const) {
+    for (
+      const teardownTrigger of
+      ['pointercancel', 'lostpointercapture', 'blur', 'teardown'] as const
+    ) {
       const joystick = createDynamicJoystick({ deadZone: 10, radius: 50 });
       const binding = createBrowserJoystickFixture(joystick);
 

@@ -47,7 +47,10 @@ export default defineConfig(({ mode }) => {
   const hybrid = mode === 'hybrid';
   const origin = new URL(process.env.ASSET_PACK_REMOTE_ORIGIN ?? 'http://127.0.0.1:5196/');
   const loopback = ['127.0.0.1', '[::1]', 'localhost'].includes(origin.hostname);
-  if (!(origin.protocol === 'https:' || origin.protocol === 'http:' && loopback) || origin.username || origin.password || origin.search || origin.hash) throw new Error('Asset origin requires HTTPS (or loopback HTTP), without credentials, query or fragment.');
+  if (
+    !(origin.protocol === 'https:' || origin.protocol === 'http:' && loopback) || origin.username || origin.password || origin.search || origin.hash
+  )
+    throw new Error('Asset origin requires HTTPS (or loopback HTTP), without credentials, query or fragment.');
   if (!origin.pathname.endsWith('/')) origin.pathname += '/';
   const payloads = new Map<string, Buffer>();
   const catalog: DeliveryPack[] = sources.map((source) => {
@@ -69,9 +72,11 @@ export default defineConfig(({ mode }) => {
       const audio = files[0]!;
       asset = { kind: 'audio', key: 'chime', url: audio.path, mediaType: audio.mediaType, integrity: { audio: { bytes: audio.bytes, sha256: audio.sha256 } } };
     } else {
-    if (png.length !== 1 || !image || (source.id === 'grove' && json.length !== 1)) throw new Error(`Pack ${source.id} requires one PNG and, for an atlas, one JSON file`);
+    if (png.length !== 1 || !image || (source.id === 'grove' && json.length !== 1))
+      throw new Error(`Pack ${source.id} requires one PNG and, for an atlas, one JSON file`);
     const texture = { bytes: image.bytes, sha256: image.sha256 };
-    if (source.id === 'shared') asset = { kind: 'spritesheet', key: 'pilot', url: image.path, frameConfig: { frameWidth: 64, frameHeight: 64 }, integrity: { texture } };
+    if (source.id === 'shared')
+      asset = { kind: 'spritesheet', key: 'pilot', url: image.path, frameConfig: { frameWidth: 64, frameHeight: 64 }, integrity: { texture } };
     else if (source.id === 'grove') {
       const atlas = json[0];
       if (!atlas) throw new Error('Missing grove atlas metadata');
@@ -82,7 +87,10 @@ export default defineConfig(({ mode }) => {
   });
   const report = {
     mode: hybrid ? 'hybrid' : 'bundled', remoteOrigin: origin.href,
-    packagedAssetBytes: catalog.filter((pack) => pack.packaged).reduce((sum, pack) => sum + pack.files.reduce((n, file) => n + file.bytes, 0), 0),
+    packagedAssetBytes: catalog.filter((pack) => pack.packaged).reduce((sum, pack) => sum + pack.files.reduce((
+      n,
+      file,
+    ) => n + file.bytes, 0), 0),
     packs: catalog.map((pack) => ({ ...pack, rgbaEstimate: pack.files.reduce((sum, file) => sum + file.width * file.height * 4, 0) })),
   };
   const plugin: Plugin = {
@@ -98,7 +106,9 @@ export default defineConfig(({ mode }) => {
       });
     },
     generateBundle() {
-      for (const pack of catalog.filter((entry) => entry.packaged)) for (const file of pack.files) this.emitFile({ type: 'asset', fileName: file.path, source: payloads.get(file.path)! });
+      for (const pack of catalog.filter((entry) => entry.packaged))
+        for (const file of pack.files)
+        this.emitFile({ type: 'asset', fileName: file.path, source: payloads.get(file.path)! });
       this.emitFile({ type: 'asset', fileName: 'asset-pack-report.json', source: JSON.stringify(report, null, 2) });
     },
     writeBundle() {
@@ -108,7 +118,8 @@ export default defineConfig(({ mode }) => {
         const bytes = payloads.get(file.path)!;
         mkdirSync(dirname(destination), { recursive: true });
         if (existsSync(destination)) {
-          if (!readFileSync(destination).equals(bytes)) throw new Error('Existing immutable revision has different bytes');
+          if (!readFileSync(destination).equals(bytes))
+            throw new Error('Existing immutable revision has different bytes');
         } else writeFileSync(destination, bytes, { flag: 'wx' });
       }
     },

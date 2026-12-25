@@ -50,7 +50,11 @@ const limits = (overrides: Partial<ZipDecodeLimits> = {}): ZipDecodeLimits => ({
   ...defaultArchiveWorkerLimits(),
   ...overrides,
 });
-const collect = async (fixture: { archive: Uint8Array; expected: ExpectedZipArchive }, options: Parameters<typeof decodeZipV1Entries>[3] = {}, limitOverrides: Partial<ZipDecodeLimits> = {}): Promise<{ path: string; bytes: Uint8Array }[]> => {
+const collect = async (
+  fixture: { archive: Uint8Array; expected: ExpectedZipArchive },
+  options: Parameters<typeof decodeZipV1Entries>[3] = {},
+  limitOverrides: Partial<ZipDecodeLimits> = {},
+): Promise<{ path: string; bytes: Uint8Array }[]> => {
   const output: { path: string; bytes: Uint8Array }[] = [];
   for await (const entry of decodeZipV1Entries(
     fixture.archive,
@@ -101,18 +105,24 @@ describe('bounded ZIP decode core', () => {
   });
 
   it.each([
-    ['encrypted entry flag', (fixture: { archive: Uint8Array; expected: ExpectedZipArchive }): { archive: Uint8Array; expected: ExpectedZipArchive } => {
+    ['encrypted entry flag', (
+      fixture: { archive: Uint8Array; expected: ExpectedZipArchive },
+    ): { archive: Uint8Array; expected: ExpectedZipArchive } => {
       const mutated = fixture.archive.slice();
       mutated[fullOffset(fixture) + 8] = 0x09;
       return { archive: mutated, expected: fixture.expected };
     }],
-    ['unsupported compression method', (fixture: { archive: Uint8Array; expected: ExpectedZipArchive }): { archive: Uint8Array; expected: ExpectedZipArchive } => {
+    ['unsupported compression method', (
+      fixture: { archive: Uint8Array; expected: ExpectedZipArchive },
+    ): { archive: Uint8Array; expected: ExpectedZipArchive } => {
       const mutated = fixture.archive.slice();
       const offset = fullOffset(fixture);
       mutated[offset + 10] = 12;
       return { archive: mutated, expected: fixture.expected };
     }],
-    ['ZIP64 marker counts', (fixture: { archive: Uint8Array; expected: ExpectedZipArchive }): { archive: Uint8Array; expected: ExpectedZipArchive } => {
+    ['ZIP64 marker counts', (
+      fixture: { archive: Uint8Array; expected: ExpectedZipArchive },
+    ): { archive: Uint8Array; expected: ExpectedZipArchive } => {
       const mutated = fixture.archive.slice();
       const endOffset = mutated.length - 22;
       mutated[endOffset + 10] = 0xff;
@@ -123,17 +133,23 @@ describe('bounded ZIP decode core', () => {
       archive: fixture.archive.slice(0, fixture.archive.length - 30),
       expected: fixture.expected,
     })],
-    ['corrupt end record', (fixture: { archive: Uint8Array; expected: ExpectedZipArchive }): { archive: Uint8Array; expected: ExpectedZipArchive } => {
+    ['corrupt end record', (
+      fixture: { archive: Uint8Array; expected: ExpectedZipArchive },
+    ): { archive: Uint8Array; expected: ExpectedZipArchive } => {
       const mutated = fixture.archive.slice();
       mutated[mutated.length - 22] = 0;
       return { archive: mutated, expected: fixture.expected };
     }],
-    ['central/local size contradiction', (fixture: { archive: Uint8Array; expected: ExpectedZipArchive }): { archive: Uint8Array; expected: ExpectedZipArchive } => {
+    ['central/local size contradiction', (
+      fixture: { archive: Uint8Array; expected: ExpectedZipArchive },
+    ): { archive: Uint8Array; expected: ExpectedZipArchive } => {
       const mutated = fixture.archive.slice();
       mutated[30 + 22] = 0x7f;
       return { archive: mutated, expected: fixture.expected };
     }],
-    ['entry bytes contradicting the central directory', (fixture: { archive: Uint8Array; expected: ExpectedZipArchive }): { archive: Uint8Array; expected: ExpectedZipArchive } => {
+    ['entry bytes contradicting the central directory', (
+      fixture: { archive: Uint8Array; expected: ExpectedZipArchive },
+    ): { archive: Uint8Array; expected: ExpectedZipArchive } => {
       const mutated = fixture.archive.slice();
       mutated[30 + 5] = mutated[30 + 5]! ^ 0xff;
       return { archive: mutated, expected: fixture.expected };

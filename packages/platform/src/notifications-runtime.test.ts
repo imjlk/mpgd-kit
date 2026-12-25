@@ -50,7 +50,10 @@ const energy: NotificationTopicDeclaration = {
 };
 
 /** A device player's fake host and backend, and a runtime over `storage`. */
-function setup(storage?: NotificationRuntimeStorage, options: { readonly onError?: (error: unknown) => void } = {}) {
+function setup(
+  storage?: NotificationRuntimeStorage,
+  options: { readonly onError?: (error: unknown) => void } = {},
+) {
   const clock = createNotificationConformanceClock(now);
   const host = createNotificationConformanceHost({
     profile: osProfile,
@@ -706,7 +709,10 @@ describe('createNotificationRuntime storage', () => {
 
   /** A runtime with three pending local reminders of the topic, over a provider whose cancelLocal `cancel` decides. */
   async function withThreeReminders(
-    cancel: (keys: readonly string[], cancelLocal: (keys: readonly string[]) => Promise<void>) => Promise<void>,
+    cancel: (
+      keys: readonly string[],
+      cancelLocal: (keys: readonly string[]) => Promise<void>,
+    ) => Promise<void>,
   ) {
     const { host, backend } = setup();
     const errors: unknown[] = [];
@@ -734,7 +740,10 @@ describe('createNotificationRuntime storage', () => {
     await runtime.requestPermission({ topics: ['energy-full'], gesture: true });
     await runtime.setTopicPreference({ topic: 'energy-full', enabled: true });
     // Pending in this order: early, stuck, late.
-    for (const [key, fireAt] of [['early', '05:00'], ['stuck', '06:00'], ['late', '07:00']] as const) {
+    for (
+      const [key, fireAt] of
+      [['early', '05:00'], ['stuck', '06:00'], ['late', '07:00']] as const
+    ) {
       await runtime.reminders.set({ key, topic: 'energy-full', fireAt: `2026-10-12T${fireAt}:00Z` });
     }
     await runtime.runUntilIdle();
@@ -918,7 +927,10 @@ describe('createNotificationRuntime storage', () => {
     };
     const revocable = Proxy.revocable({}, {});
     revocable.revoke();
-    for (const stored of [new Proxy({}, { get: hostile, getPrototypeOf: hostile }), revocable.proxy]) {
+    for (
+      const stored of
+      [new Proxy({}, { get: hostile, getPrototypeOf: hostile }), revocable.proxy]
+    ) {
       const { host, backend, create } = setup({ load: () => stored, save: () => undefined });
       backend.authenticate('p-1');
       host.issueEndpoint({ kind: 'fcm-token', value: 'tok-1' });
@@ -986,7 +998,10 @@ describe('createNotificationRuntime registry entry', () => {
     if (entry === undefined) {
       return;
     }
-    const create = (loadRegistryEntry: () => Promise<typeof entry | undefined>, onError?: (error: unknown) => void) =>
+    const create = (
+      loadRegistryEntry: () => Promise<typeof entry | undefined>,
+      onError?: (error: unknown) => void,
+    ) =>
       createNotificationRuntime({
         provider: host.provider,
         backend,

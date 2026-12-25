@@ -39,7 +39,9 @@ function createFake(input: {
 }
 
 describe('scoped Capacitor native JSON transport', () => {
-  it.each(['android', 'ios'] as const)('sends GET and POST JSON through %s native Http', async (target) => {
+  it.each(['android', 'ios'] as const)('sends GET and POST JSON through %s native Http', async (
+    target,
+  ) => {
     const { transport, calls } = createFake({ target });
     const backendTransport: GameServicesBackendTransport = transport;
     await expect(transport.request({ method: 'GET', path: '/health?kind=read' }))

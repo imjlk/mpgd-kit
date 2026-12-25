@@ -107,7 +107,10 @@ export interface GameActionCoordinator {
   createRewardedAdController(): GameActionController<'rewarded-ad'>;
   getPendingOperation(): GameActionPendingOperation | undefined;
   /** Trusted journal recovery only. Retire a matching non-grant reward without reopening SDK UI. */
-  confirmRecoveredRewardResult(idempotencyKey: string, result: GameServicesRewardedAdResult): boolean;
+  confirmRecoveredRewardResult(
+    idempotencyKey: string,
+    result: GameServicesRewardedAdResult,
+  ): boolean;
   /** Concurrent callers join one recovery query; only a matching committed grant unlocks new keys. */
   reconcile(): Promise<GameActionReconciliationResult>;
   getAvailability(): GameActionAvailability;
@@ -214,7 +217,12 @@ export function createGameActionCoordinator(options: {
   }
   const recoveryPlayerId = options.reconciliation?.playerId;
   const recoveryPort = options.reconciliation;
-  if (recoveryPort && (typeof recoveryPlayerId !== 'string' || recoveryPlayerId.trim() === '' || typeof recoveryPort.recover !== 'function')) {
+  if (
+    recoveryPort &&
+    (typeof recoveryPlayerId !== 'string' ||
+    recoveryPlayerId.trim() === '' ||
+    typeof recoveryPort.recover !== 'function')
+  ) {
     throw new GameActionExecutionError('invalid-input');
   }
   if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 10000) {
@@ -277,7 +285,11 @@ export function createGameActionCoordinator(options: {
     }
   }
 
-  function reserve<K extends GameActionKind>(kind: K, supplied: Inputs[K], canStart: () => boolean): Flight<K> {
+  function reserve<K extends GameActionKind>(
+    kind: K,
+    supplied: Inputs[K],
+    canStart: () => boolean,
+  ): Flight<K> {
     if (isDisposed()) {
       throw new GameActionExecutionError('disposed');
     }
@@ -290,7 +302,9 @@ export function createGameActionCoordinator(options: {
     if (typeof key !== 'string' || key.trim() === ''
       || (kind === 'purchase' && (typeof productId !== 'string' || productId.trim() === ''
         || !Object.hasOwn(purchaseSources, source ?? '')))
-      || (kind === 'rewarded-ad' && (typeof placementId !== 'string' || placementId.trim() === ''))) {
+      || (kind === 'rewarded-ad' &&
+        (typeof placementId !== 'string' ||
+        placementId.trim() === ''))) {
       throw new GameActionExecutionError('invalid-input');
     }
     // Copy only the flat public input; later caller mutation cannot change this invocation.
@@ -345,7 +359,13 @@ export function createGameActionCoordinator(options: {
 
     function finish(status: Results[K]['status'] | 'exception'): void {
       flight.settled = true;
-      if (invoked && (status === 'pending' || status === 'exception') && !(kind === 'rewarded-ad' && recoveredNonGrants.has(key))) {
+      if (
+        invoked &&
+        (status === 'pending' ||
+        status === 'exception') &&
+        !(kind === 'rewarded-ad' &&
+        recoveredNonGrants.has(key))
+      ) {
         unconfirmed = Object.freeze({ kind, operationId: id, input }) as GameActionPendingOperation;
       }
       recoveredNonGrants.delete(key);
@@ -448,7 +468,9 @@ export function createGameActionCoordinator(options: {
                 observe(stopRefusals, onObserverError);
               }
             }
-            if (refused !== undefined && coordinatorRefusalOf(result as GameServicesPurchaseResult) === refused) {
+            if (
+              refused !== undefined && coordinatorRefusalOf(result as GameServicesPurchaseResult) === refused
+            ) {
               // Nothing reached the store: answer as the preflight would, and keep the key.
               invoked = false;
               finish('exception');
@@ -657,13 +679,19 @@ export function createGameActionCoordinator(options: {
       const rejected = result.status === 'rejected' && result.claim?.granted === false && result.claim.disposition === 'rejected';
       const noCandidate = ['failed', 'skipped', 'unavailable'].includes(result.status) && result.reward.status === result.status
         && result.reward.rewardGranted === false && result.reward.evidence === undefined && result.reward.ledgerEntryId === undefined && result.claim === undefined;
-      if ((!rejected && !noCandidate) || result.ledgerEntryId !== undefined || result.claim?.ledgerEntryId !== undefined || result.reward.ledgerEntryId !== undefined || result.reward.rewardGranted !== false) { throw new GameActionExecutionError('invalid-reconciliation'); }
-      if (unconfirmed?.kind === 'rewarded-ad' && unconfirmed.input.idempotencyKey === idempotencyKey) {
+      if (
+        (!rejected && !noCandidate) || result.ledgerEntryId !== undefined || result.claim?.ledgerEntryId !== undefined || result.reward.ledgerEntryId !== undefined || result.reward.rewardGranted !== false
+      ) { throw new GameActionExecutionError('invalid-reconciliation'); }
+      if (
+        unconfirmed?.kind === 'rewarded-ad' && unconfirmed.input.idempotencyKey === idempotencyKey
+      ) {
         unconfirmed = undefined;
         refreshAvailability();
         return true;
       }
-      if (current !== undefined && current.key === idempotencyKey && current.bridge.getSnapshot().kind === 'rewarded-ad' && !current.settled) {
+      if (
+        current !== undefined && current.key === idempotencyKey && current.bridge.getSnapshot().kind === 'rewarded-ad' && !current.settled
+      ) {
         recoveredNonGrants.add(idempotencyKey);
         return true;
       }
@@ -711,10 +739,14 @@ export function createGameActionCoordinator(options: {
   });
 }
 
-export function createPurchaseActionController(input: { coordinator: GameActionCoordinator }): GameActionController<'purchase'> {
+export function createPurchaseActionController(
+  input: { coordinator: GameActionCoordinator },
+): GameActionController<'purchase'> {
   return input.coordinator.createPurchaseController();
 }
 
-export function createRewardedAdActionController(input: { coordinator: GameActionCoordinator }): GameActionController<'rewarded-ad'> {
+export function createRewardedAdActionController(
+  input: { coordinator: GameActionCoordinator },
+): GameActionController<'rewarded-ad'> {
   return input.coordinator.createRewardedAdController();
 }

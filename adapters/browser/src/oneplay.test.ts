@@ -102,10 +102,15 @@ function commerceFixture() {
   };
   return { sdk, purchase, products, server, emit: f.emit, listeners: f.listeners };
 }
-function purchaseInput(idempotencyKey: string, overrides: Partial<RequestPurchaseInput> = {}): RequestPurchaseInput {
+function purchaseInput(
+  idempotencyKey: string,
+  overrides: Partial<RequestPurchaseInput> = {},
+): RequestPurchaseInput {
   return { logicalId: 'COINS', source: 'shop', idempotencyKey, ...overrides };
 }
-function recordPresentation(commerce: OnePlayCommerceProvider): PlatformPurchasePresentationEvent[] {
+function recordPresentation(
+  commerce: OnePlayCommerceProvider,
+): PlatformPurchasePresentationEvent[] {
   const events: PlatformPurchasePresentationEvent[] = [];
   commerce.presentation.subscribe((event) => events.push(event));
   return events;
@@ -376,7 +381,10 @@ describe('ONE play H5 adapter', () => {
     ['purchase token', { purchaseToken: ' ' }],
     ['product id', { productId: 'other-sku' }],
     ['developer payload', { developerPayload: 'other-intent' }],
-  ])('treats an SDK answer with a mismatched %s as an unknown outcome, never a purchase', async (_label, override) => {
+  ])('treats an SDK answer with a mismatched %s as an unknown outcome, never a purchase', async (
+    _label,
+    override,
+  ) => {
     const f = commerceFixture();
     const sdk: OnePlaySdk = {
       ...f.sdk,

@@ -1051,7 +1051,9 @@ export function createCommerceReconciler(input: CreateCommerceReconcilerInput): 
     for (const record of [...listed, ...records.values()]) {
       if (
         record.ledgerEntryId !== undefined
-        && (record.state === 'granted' || record.state === 'finishing' || record.state === 'finished')
+        && (record.state === 'granted' ||
+          record.state === 'finishing' ||
+          record.state === 'finished')
       ) {
         granted.set(record.idempotencyKey, record);
       }
@@ -1718,7 +1720,9 @@ export function createCommerceReconciler(input: CreateCommerceReconcilerInput): 
     }
     if (
       purchase.state === 'purchased'
-      && (record.state === 'launched' || (record.state === 'pending' && record.request === undefined))
+      && (record.state === 'launched' ||
+        (record.state === 'pending' &&
+        record.request === undefined))
     ) {
       await write(record, 'purchased', { purchase });
     }
@@ -2138,7 +2142,8 @@ export function createCommerceReconciler(input: CreateCommerceReconcilerInput): 
     // available purchases. An event provider whose start-time read failed is
     // read again until it succeeds, so a purchase that predates the
     // subscription is not missed for the session.
-    if (capabilitiesNow !== undefined && (!capabilitiesNow.lifecycle.events || initialScanPending)) {
+    if (capabilitiesNow !== undefined && (!capabilitiesNow.lifecycle.events ||
+      initialScanPending)) {
       initialScanPending = !(await readAvailable(capabilitiesNow, options.restore === true))
         && capabilitiesNow.lifecycle.events;
     }
@@ -2511,7 +2516,9 @@ export function createCommerceReconciler(input: CreateCommerceReconcilerInput): 
         let notStarted = false;
         let presentationSequence = 0;
         const unsubscribePresentation = provider.presentation?.subscribe((event) => {
-          if (event.idempotencyKey === request.idempotencyKey && event.sequence > presentationSequence) {
+          if (
+            event.idempotencyKey === request.idempotencyKey && event.sequence > presentationSequence
+          ) {
             presentationSequence = event.sequence;
             notStarted = event.state === 'not-started';
           }
@@ -2547,7 +2554,8 @@ export function createCommerceReconciler(input: CreateCommerceReconcilerInput): 
             notStarted = true;
           }
         }
-        result = await withLock(() => recordAnswer(request, prepared.record, prepared.product, answer, notStarted));
+        result =
+          await withLock(() => recordAnswer(request, prepared.record, prepared.product, answer, notStarted));
       }
     } finally {
       if (owned) {

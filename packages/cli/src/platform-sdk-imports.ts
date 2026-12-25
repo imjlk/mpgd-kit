@@ -256,7 +256,10 @@ function listSourceFiles(directory: string): string[] {
       if (entry.name !== 'node_modules') {
         files.push(...listSourceFiles(entryPath));
       }
-    } else if (entry.isFile() && sourceExtensions.some((extension) => entry.name.endsWith(extension))) {
+    } else if (
+      entry.isFile() &&
+      sourceExtensions.some((extension) => entry.name.endsWith(extension))
+    ) {
       files.push(entryPath);
     }
   }

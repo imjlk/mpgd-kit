@@ -146,7 +146,11 @@ await test('the kit never reads the mise secrets directory', () => {
  * answers empty, and each call in `failing` exits non-zero with adb's own
  * complaint on stderr.
  */
-function fakeAdb(answers: Readonly<Record<string, string>>, calls: string[][], failing: readonly string[] = []) {
+function fakeAdb(
+  answers: Readonly<Record<string, string>>,
+  calls: string[][],
+  failing: readonly string[] = [],
+) {
   return (args: readonly string[]): AdbResult => {
     calls.push([...args]);
     const key = (args[0] === '-s' ? args.slice(2) : args).join(' ');
@@ -437,7 +441,10 @@ await test('the env file never lands in a repository, through a link, or under a
       assert.equal(statSync(out).mode & 0o777, 0o600);
     }
     // Every line is one quoted value wrangler reads back.
-    for (const line of readFileSync(out, 'utf8').split('\n').filter((entry) => entry.length > 0 && !entry.startsWith('#'))) {
+    for (
+      const line of
+      readFileSync(out, 'utf8').split('\n').filter((entry) => entry.length > 0 && !entry.startsWith('#'))
+    ) {
       assert.match(line, /^[A-Z_]+='[^'\n]*'$/u);
     }
     // Without --format it is the .dev.vars form, which keeps `$` as it is.
@@ -486,7 +493,7 @@ await test('the mise directory is refused through links and case', () => {
 
 /** Whether a directory is inside a git checkout (the env file refuses to be written there). */
 function insideGitCheckout(directory: string): boolean {
-  for (let current = directory; ; current = dirname(current)) {
+  for (let current = directory;; current = dirname(current)) {
     if (existsSync(join(current, '.git'))) {
       return true;
     }

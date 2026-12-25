@@ -220,7 +220,9 @@ function crashFrameFileName(file: string): string {
  * It cannot tell a player id from a build id, so games pass only build and
  * device-independent facts here.
  */
-export function sanitizeCrashContext(context: Readonly<Record<string, unknown>>): CrashReporterContext {
+export function sanitizeCrashContext(
+  context: Readonly<Record<string, unknown>>,
+): CrashReporterContext {
   const kept: Record<string, CrashContextValue> = {};
   for (const [key, value] of Object.entries(context)) {
     if (Object.keys(kept).length >= crashContextKeyLimit) {
@@ -231,7 +233,8 @@ export function sanitizeCrashContext(context: Readonly<Record<string, unknown>>)
     }
     if (typeof value === 'string') {
       kept[key] = redactCrashText(value, contextValueMaxLength);
-    } else if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) {
+    } else if (typeof value === 'boolean' || (typeof value === 'number' &&
+      Number.isFinite(value))) {
       kept[key] = value;
     }
   }
@@ -269,7 +272,10 @@ export type CrashErrorEventListener = (event: unknown) => void;
  */
 export interface CrashErrorEventTarget {
   addEventListener(type: 'error' | 'unhandledrejection', listener: CrashErrorEventListener): void;
-  removeEventListener(type: 'error' | 'unhandledrejection', listener: CrashErrorEventListener): void;
+  removeEventListener(
+    type: 'error' | 'unhandledrejection',
+    listener: CrashErrorEventListener,
+  ): void;
 }
 
 export interface CrashErrorCaptureOptions {

@@ -43,7 +43,12 @@ function verifySignature(request: IncomingMessage, bytes: Buffer): void {
   assert.equal(service, 's3');
   assert.equal(terminator, 'aws4_request');
   const url = new URL(request.url!, 'http://fixture');
-  const query = [...url.searchParams].map(([key, value]) => [encode(key), encode(value)]).sort(([a, b], [c, d]) => a!.localeCompare(c!) || b!.localeCompare(d!)).map(([key, value]) => `${key}=${value}`).join(
+  const query = [...url.searchParams].map(([key, value]) => [encode(key), encode(value)]).sort((
+    [a, b],
+    [c, d],
+  ) => a!.localeCompare(c!) || b!.localeCompare(d!)).map((
+    [key, value],
+  ) => `${key}=${value}`).join(
     '&',
   );
   const headers = match[3]!.split(';').map((key) => `${key}:${String(request.headers[key]).trim().replace(/\s+/g, ' ')}\n`).join(
@@ -189,7 +194,10 @@ const reset = (next: Mode): void => {
   requests.length = 0;
   firstPut = true;
 };
-const rejects = async (input: AssetPackPublicationOptions, code: AssetPackPublicationError['code']): Promise<void> => {
+const rejects = async (
+  input: AssetPackPublicationOptions,
+  code: AssetPackPublicationError['code'],
+): Promise<void> => {
   await assert.rejects(publishAssetPacks(input), (error: unknown) => {
     assert.ok(error instanceof AssetPackPublicationError);
     assert.equal(error.code, code);

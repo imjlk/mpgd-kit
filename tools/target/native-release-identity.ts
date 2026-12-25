@@ -970,7 +970,12 @@ function readPbxReference(source: string, expression: RegExp, label: string, fil
   return value;
 }
 
-function readBracedBlock(source: string, openingBrace: number, label: string, file: string): string {
+function readBracedBlock(
+  source: string,
+  openingBrace: number,
+  label: string,
+  file: string,
+): string {
   if (openingBrace === -1) {
     throw new Error(`Native release preflight could not find ${label} in ${file}.`);
   }

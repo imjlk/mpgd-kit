@@ -239,9 +239,14 @@ function assertUniqueNormalizedPlatformIdentifiers(
         continue;
       }
 
-      const targetIdentifiers = identifiersByTarget.get(target) ?? new Map<string, { readonly logicalId: string; readonly format?: string }>();
+      const targetIdentifiers = identifiersByTarget.get(target) ??
+        new Map<string, { readonly logicalId: string; readonly format?: string }>();
       const existing = targetIdentifiers.get(normalized);
-      if (existing !== undefined && (!sharingTargets.has(target) || existing.format !== entry.format)) {
+      if (
+        existing !== undefined &&
+        (!sharingTargets.has(target) ||
+        existing.format !== entry.format)
+      ) {
         throw new Error(
           `Duplicate normalized ${kind} platform identifier ${normalized} for target ${target}: `
             + `${existing.logicalId} and ${entry.logicalId}.`,

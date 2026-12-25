@@ -264,7 +264,9 @@ export interface CreditWalletClient {
   }): Promise<{ readonly redeemed: boolean }>;
   getBalance(input: { readonly titleId: string }): Promise<CreditBalance>;
   /** Memberships the wallet service reports as active for the title; absent when the wallet sells none. */
-  getActiveSubscriptions?(input: { readonly titleId: string }): Promise<readonly ActiveSubscription[]>;
+  getActiveSubscriptions?(
+    input: { readonly titleId: string },
+  ): Promise<readonly ActiveSubscription[]>;
   /** With `input.titleId`, only events that concern that title (platform memberships concern every title). */
   subscribe?(
     listener: (event: CommerceEvent) => void,

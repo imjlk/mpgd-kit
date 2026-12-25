@@ -34,9 +34,15 @@ export interface OnePlayRewardStore {
   /** Atomically insert or return the row for application/deployment/player/idempotency. */
   issue(binding: OnePlayRewardBinding): Promise<OnePlayRewardBinding>;
   findByClaim(input: OnePlayRewardClaimIdentity): Promise<OnePlayRewardBinding | undefined>;
-  findByRequest(input: { readonly applicationId: string; readonly requestId: string }): Promise<OnePlayRewardBinding | undefined>;
-  recordReceipt(input: { readonly applicationId: string; readonly requestId: string; readonly receipt: OnePlaySsvReceipt }): Promise<void>;
-  findReceipt(input: { readonly applicationId: string; readonly requestId: string }): Promise<OnePlaySsvReceipt | undefined>;
+  findByRequest(
+    input: { readonly applicationId: string; readonly requestId: string },
+  ): Promise<OnePlayRewardBinding | undefined>;
+  recordReceipt(
+    input: { readonly applicationId: string; readonly requestId: string; readonly receipt: OnePlaySsvReceipt },
+  ): Promise<void>;
+  findReceipt(
+    input: { readonly applicationId: string; readonly requestId: string },
+  ): Promise<OnePlaySsvReceipt | undefined>;
 }
 export interface OnePlaySsvInput {
   readonly rawBody: Uint8Array<ArrayBuffer>;
@@ -61,7 +67,9 @@ export function createOnePlayRewardRequestIssuer(input: {
   const now = input.now ?? Date.now;
   return {
     /** playerId MUST come from authenticated server context, not SDK identity or the request body. */
-    async issue(request: { readonly playerId: string; readonly placementId: string; readonly idempotencyKey: string }): Promise<{ readonly requestId: string }> {
+    async issue(
+      request: { readonly playerId: string; readonly placementId: string; readonly idempotencyKey: string },
+    ): Promise<{ readonly requestId: string }> {
       const playerId = identifier(request.playerId);
       const idempotencyKey = identifier(request.idempotencyKey);
       const placement = input.placements.placements.find((entry) => entry.id === request.placementId);
@@ -115,7 +123,12 @@ export async function verifyOnePlaySsv(input: OnePlaySsvInput, options: {
     const body: unknown = JSON.parse(
       new TextDecoder('utf-8', { fatal: true }).decode(input.rawBody),
     );
-    if (!record(body) || body.status !== 'SUCCESS' || body.reason !== '' || !isIdentifier(body.requestId)) {
+    if (
+      !record(body) ||
+      body.status !== 'SUCCESS' ||
+      body.reason !== '' ||
+      !isIdentifier(body.requestId)
+    ) {
       return {
         status: 'rejected',
         reason: 'ONEPLAY_SSV_INVALID',
@@ -197,7 +210,9 @@ export function createOnePlayAdRewardVerifier(input: {
       const receipt = await input.store.findReceipt({ applicationId, requestId: binding.requestId });
       signal.throwIfAborted();
       if (receipt === undefined) { return { status: 'pending', reason: 'ONEPLAY_SSV_PENDING' }; }
-      if (!Number.isSafeInteger(receipt.receivedAt) || receipt.receivedAt < binding.issuedAt - 300_000 || receipt.receivedAt > binding.expiresAt + 300_000 || receipt.receivedAt > now() + 300_000) {
+      if (
+        !Number.isSafeInteger(receipt.receivedAt) || receipt.receivedAt < binding.issuedAt - 300_000 || receipt.receivedAt > binding.expiresAt + 300_000 || receipt.receivedAt > now() + 300_000
+      ) {
         return { status: 'rejected', reason: 'ONEPLAY_SSV_BINDING_INVALID' };
       }
       const verified = await verifyOnePlaySsv({ ...receipt, apiKey: input.apiKey }, {
@@ -220,7 +235,11 @@ function matchesClaim(binding: OnePlayRewardBinding, request: OnePlayRewardClaim
     && binding.playerId === request.playerId && binding.idempotencyKey === request.idempotencyKey;
 }
 function isIdentifier(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 256 && value.trim() === value && !/[\u0000-\u001f\u007f]/u.test(value);
+  return typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 256 &&
+    value.trim() === value &&
+    !/[\u0000-\u001f\u007f]/u.test(value);
 }
 function identifier(value: unknown): string {
   if (!isIdentifier(value)) {

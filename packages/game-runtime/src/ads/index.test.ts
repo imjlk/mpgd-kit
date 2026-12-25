@@ -104,7 +104,10 @@ const cancelledOutcome: FixturePurchaseOutcome = {
 function commerceFixture(
   requestPurchase: (input: FixturePurchaseRequest) => Promise<FixturePurchaseOutcome> =
     async () => cancelledOutcome,
-): FixtureCommerce & { readonly requestPurchase: ReturnType<typeof vi.fn<(input: FixturePurchaseRequest) => Promise<FixturePurchaseOutcome>>> } {
+): FixtureCommerce & { readonly requestPurchase: ReturnType<typeof vi.fn<(
+  input: FixturePurchaseRequest,
+) => Promise<FixturePurchaseOutcome>>>
+} {
   return {
     store: 'fixture',
     getCapabilities: async () => createUnsupportedCommerceCapabilities(),
@@ -343,7 +346,9 @@ describe('coordinated advertising', () => {
       provider: native.provider,
       ...state,
     });
-    let grant!: (result: { granted: boolean; ledgerEntryId: string; alreadyProcessed: boolean }) => void;
+    let grant!: (
+      result: { granted: boolean; ledgerEntryId: string; alreadyProcessed: boolean },
+    ) => void;
     const claim = vi.fn(
       () => new Promise<{ granted: boolean; ledgerEntryId: string; alreadyProcessed: boolean }>(
         (resolve) => {
@@ -598,7 +603,9 @@ describe('coordinated purchase presentation', () => {
     let finish!: (result: FixturePurchaseOutcome) => void;
     const original = gateway(commerceFixture(() => new Promise((resolve) => { finish = resolve; })));
     let callback!: (event: PurchasePresentationEvent) => void;
-    const controlled = createCoordinatedPlatformGateway({ gateway: original, provider: native.provider, ...state, classifyPurchasePresentation: () => 'closed', purchasePresentation: { subscribe(listener) { callback = listener; return () => {}; } } });
+    const controlled = createCoordinatedPlatformGateway({ gateway: original, provider: native.provider, ...state, classifyPurchasePresentation: () => 'closed', purchasePresentation: { subscribe(
+      listener,
+    ) { callback = listener; return () => {}; } } });
     const purchase = controlled.commerce?.requestPurchase({ logicalId: 'COINS', source: 'shop', idempotencyKey: 'p' });
     await flush();
     callback({ idempotencyKey: 'p', sequence: 1, state: 'open' });
@@ -630,7 +637,9 @@ describe('coordinated purchase presentation', () => {
       async getCapabilities() { return this.#capabilities; }
     }
     const callbacks = new Set<(event: PurchasePresentationEvent) => void>();
-    const controlled = createCoordinatedPlatformGateway({ gateway: Object.freeze(new Gateway()), provider: sdk().provider, ...state, purchasePresentation: { subscribe(callback) { callbacks.add(callback); return () => { callbacks.delete(callback); }; } } });
+    const controlled = createCoordinatedPlatformGateway({ gateway: Object.freeze(new Gateway()), provider: sdk().provider, ...state, purchasePresentation: { subscribe(
+      callback,
+    ) { callbacks.add(callback); return () => { callbacks.delete(callback); }; } } });
     expect(await controlled.getCapabilities()).toEqual(createUnsupportedCapabilities());
     const input = { logicalId: 'COINS', source: 'shop', idempotencyKey: 'p' } as const;
     const first = controlled.commerce?.requestPurchase(input);
