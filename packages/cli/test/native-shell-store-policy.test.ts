@@ -7,12 +7,18 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  capacitorSecurityAdvisories,
+  capacitorSecurityFix,
+  inspectCapacitorSecurity,
+} from '../src/capacitor-security.js';
 import {
   addIosAppResource,
   androidAppKeepRulesFile,
@@ -2333,5 +2339,190 @@ try {
     } finally {
       rmSync(extracted, { recursive: true, force: true });
     }
+  }
+}
+
+// Capacitor releases with a known security flaw. Each line of the table is
+// checked at its edges, and the fix named is one "or later" holds for: 8.4 to
+// 8.6 come after 8.3.9 and are still affected.
+{
+  const bridgeFlaw = capacitorSecurityAdvisories.find(
+    (entry) => entry.id === 'GHSA-7h4g-wwcm-g79w',
+  );
+  assert.ok(bridgeFlaw);
+  for (const [version, fix] of [
+    ['7.6.4', undefined],
+    ['8.0.0-alpha.1', '8.7.0'],
+    ['8.0.0', '8.7.0'],
+    ['8.3.8', '8.7.0'],
+    ['8.3.9', undefined],
+    ['8.3.10', undefined],
+    ['8.4.0-dev-20260319T162951.0', '8.7.0'],
+    ['8.4.0', '8.7.0'],
+    ['8.6.3', '8.7.0'],
+    ['8.7.0-beta.0', '8.7.0'],
+    ['8.7.0', undefined],
+    ['8.7.2', undefined],
+    ['9.0.0-alpha.0', '9.2.0'],
+    ['9.0.0', '9.2.0'],
+    ['9.1.1', '9.2.0'],
+    ['9.2.0-rc.0', '9.2.0'],
+    ['9.2.0', undefined],
+    ['9.2.1', undefined],
+    ['10.0.0', undefined],
+  ] as const) {
+    assert.equal(capacitorSecurityFix(bridgeFlaw, version), fix, version);
+  }
+  assert.equal(
+    new Set(capacitorSecurityAdvisories.map((entry) => entry.id)).size,
+    capacitorSecurityAdvisories.length,
+  );
+  // An entry whose own fix is affected would send the game round in a circle.
+  for (const advisory of capacitorSecurityAdvisories) {
+    for (const line of advisory.affected) {
+      const fix = capacitorSecurityFix(advisory, line.from);
+      assert.ok(fix !== undefined, `${advisory.id} covers ${line.from}`);
+      assert.equal(
+        capacitorSecurityFix(advisory, fix),
+        undefined,
+        `${advisory.id}: ${fix} is fixed`,
+      );
+    }
+  }
+
+  const game = mkdtempSync(path.join(tmpdir(), 'mpgd-capacitor-security-'));
+  try {
+    const shell = path.join(game, 'apps/mobile-capacitor');
+    mkdirSync(shell, { recursive: true });
+    const install = (directory: string, name: string, manifest: string): void => {
+      const packageDirectory = path.join(directory, 'node_modules', name);
+      mkdirSync(packageDirectory, { recursive: true });
+      writeFileSync(path.join(packageDirectory, 'package.json'), manifest);
+    };
+    const inspect = (
+      platform: 'android' | 'ios',
+      specifier?: string,
+    ): readonly NativeShellPolicyIssue[] => inspectCapacitorSecurity({
+      platform,
+      shellApp: shell,
+      shellPackage: specifier === undefined
+        ? undefined
+        : { dependencies: { [`@capacitor/${platform}`]: specifier } },
+    });
+
+    // Before an install only an exact version names a release.
+    assert.deepEqual(inspect('android'), [], 'no package.json');
+    assert.deepEqual(inspect('android', '9.2.1'), []);
+    assert.deepEqual(inspect('android', '^9.0.0'), [], 'a range');
+    assert.deepEqual(inspect('android', 'catalog:'), [], 'a catalog reference');
+    const listed = inspect('android', '8.6.3');
+    assert.deepEqual(
+      listed.map((issue) => issue.level),
+      ['warning'],
+    );
+    assert.match(
+      listed[0]?.message ?? '',
+      /^The shell's listed @capacitor\/android 8\.6\.3 has .*8\.7\.0 fixes: .*Raise @capacitor\/core in the game, .* to 8\.7\.0 or later\..*GHSA-7h4g-wwcm-g79w\)\.$/u,
+    );
+    // Each platform is told what the flaw allows there.
+    assert.doesNotMatch(listed[0]?.message ?? '', /call its native plugins/u);
+    assert.match(inspect('ios', '9.1.1')[0]?.message ?? '', /call its native plugins/u);
+
+    // The installed package is what the project is built from, wherever the
+    // package manager put it, and each platform reads its own.
+    install(game, '@capacitor/ios', '{"version":"9.1.1"}');
+    assert.match(
+      inspect('ios', 'catalog:')[0]?.message ?? '',
+      /^The shell's installed @capacitor\/ios 9\.1\.1 has .*to 9\.2\.0 or later\./u,
+    );
+    assert.deepEqual(inspect('android', '9.2.1'), []);
+    install(shell, '@capacitor/ios', '{"version":"9.2.1"}');
+    assert.deepEqual(inspect('ios', 'catalog:'), [], 'the copy next to the shell comes first');
+    // pnpm installs a listed version that differs before the build syncs.
+    assert.match(
+      inspect('ios', '9.1.1')[0]?.message ?? '',
+      /^The shell's listed @capacitor\/ios 9\.1\.1 has .*Raise .* to 9\.2\.0 or later/u,
+    );
+    // Raised by hand and not installed yet: the message asks for the install only.
+    install(shell, '@capacitor/ios', '{"version":"9.1.1"}');
+    const raised = inspect('ios', '9.2.1')[0]?.message ?? '';
+    assert.match(raised, /already lists 9\.2\.1, so install the shell's dependencies\./u);
+    assert.doesNotMatch(raised, /Raise @capacitor\/core/u);
+    // Raised, but not far enough, also from another major: the fix named is
+    // the one for the version that will be installed.
+    assert.match(inspect('ios', '9.2.0-rc.0')[0]?.message ?? '', /Raise .* to 9\.2\.0 or later/u);
+    install(shell, '@capacitor/ios', '{"version":"8.6.3"}');
+    assert.match(
+      inspect('ios', '9.1.1')[0]?.message ?? '',
+      /^The shell's listed @capacitor\/ios 9\.1\.1 has .*Raise .* to 9\.2\.0 or later/u,
+    );
+    // An installed copy that cannot be read leaves the listed version.
+    for (const manifest of ['{', '[]', '{"version":9}', '{"version":"latest"}']) {
+      install(shell, '@capacitor/ios', manifest);
+      assert.deepEqual(inspect('ios', '9.2.1'), [], manifest);
+      assert.match(inspect('ios', '9.1.1')[0]?.message ?? '', /^The shell's listed /u, manifest);
+    }
+
+    // A build works beside the real directory of a shell reached through a
+    // link, so the packages above that directory are the ones that ship.
+    const realShell = path.join(game, 'real/mobile');
+    const linkedShell = path.join(game, 'linked/mobile');
+    mkdirSync(realShell, { recursive: true });
+    mkdirSync(path.dirname(linkedShell));
+    symlinkSync(realShell, linkedShell, 'junction');
+    install(path.dirname(realShell), '@capacitor/android', '{"version":"9.1.1"}');
+    install(path.dirname(linkedShell), '@capacitor/android', '{"version":"9.2.1"}');
+    assert.match(
+      inspectCapacitorSecurity({
+        platform: 'android',
+        shellApp: linkedShell,
+        shellPackage: undefined,
+      })[0]?.message ?? '',
+      /^The shell's installed @capacitor\/android 9\.1\.1 has /u,
+    );
+
+    // The store inspection both the doctor and a native build run reports it,
+    // and a production build goes on.
+    for (const platform of ['android', 'ios'] as const) {
+      const securityIssues = (): readonly NativeShellPolicyIssue[] =>
+        inspectNativeStorePolicy({ platform, shellApp: shell })
+          .filter((issue) => issue.message.includes('GHSA-'));
+      writeFileSync(
+        path.join(shell, 'package.json'),
+        JSON.stringify({ dependencies: { [`@capacitor/${platform}`]: '8.6.3' } }),
+      );
+      rmSync(path.join(shell, 'node_modules'), { recursive: true, force: true });
+      rmSync(path.join(game, 'node_modules'), { recursive: true, force: true });
+      // A build adds a missing project to its stage, so the release still ships.
+      const withoutProject = securityIssues();
+      const project = platform === 'android'
+        ? 'android/app/src/main/AndroidManifest.xml'
+        : 'ios/App/App.xcodeproj/project.pbxproj';
+      mkdirSync(path.dirname(path.join(shell, project)), { recursive: true });
+      writeFileSync(
+        path.join(shell, project),
+        readFileSync(path.join(referenceShell, project), 'utf8'),
+      );
+      const issue = securityIssues();
+      assert.deepEqual(
+        issue.map((entry) => entry.level),
+        ['warning'],
+      );
+      assert.deepEqual(withoutProject, issue, `the ${platform} project is not there yet`);
+      const printed: string[] = [];
+      reportNativeStorePolicy(issue, true, (message) => printed.push(message));
+      assert.match(
+        printed.join('\n'),
+        /^\[native-store-policy\] warning: The shell's listed @capacitor\//u,
+      );
+      assert.deepEqual(
+        inspectNativeStorePolicy({ platform, shellApp: referenceShell })
+          .filter((entry) => entry.message.includes('GHSA-')),
+        [],
+        'the reference shell is on a fixed release',
+      );
+    }
+  } finally {
+    rmSync(game, { recursive: true, force: true });
   }
 }

@@ -75,7 +75,7 @@ function createGame(): string {
   writeJson('package.json', {
     name: '@game/shell',
     private: true,
-    dependencies: { '@capacitor/core': '8.6.3', '@capacitor/app': '8.1.2' },
+    dependencies: { '@capacitor/core': '8.7.2', '@capacitor/app': '8.1.2' },
   });
   writeJson('node_modules/@mpgd/adapter-capacitor/package.json', {
     name: '@mpgd/adapter-capacitor',
@@ -1727,6 +1727,48 @@ try {
           + '(add --dry-run to see its plan first)',
       ),
       lines.join('\n'),
+    );
+  }
+
+  // A Capacitor release with a known security flaw is a warning on each
+  // platform, in the report and in its JSON. Only the game can raise it.
+  {
+    const root = createShell();
+    roots.push(root);
+    const securityFindings = (): ReturnType<typeof inspectNativeShell>['findings'] =>
+      inspectNativeShell({ gameRoot: root }).findings.filter((finding) =>
+        finding.message.includes('GHSA-7h4g-wwcm-g79w'),
+      );
+    assert.deepEqual(securityFindings(), [], 'the shell is on a fixed release');
+    for (const platform of ['android', 'ios']) {
+      const installed = shellFile(root, `node_modules/@capacitor/${platform}/package.json`);
+      mkdirSync(path.dirname(installed), { recursive: true });
+      writeFileSync(installed, JSON.stringify({ version: '8.6.3' }));
+    }
+    const expected = [
+      ['store-release', 'warning', 'android', 'manual'],
+      ['store-release', 'warning', 'ios', 'manual'],
+    ];
+    const findings = securityFindings();
+    assert.deepEqual(
+      findings.map((finding) => [finding.source, finding.level, finding.platform, finding.fix]),
+      expected,
+    );
+    assert.match(
+      findings[0]?.message ?? '',
+      /^The shell's installed @capacitor\/android 8\.6\.3 has .*8\.7\.0 fixes: .*already lists 8\.7\.2/u,
+    );
+    const printed = await runCli(['target', 'shell', 'doctor', '--game', root]);
+    assert.match(printed, /warning \[ios\][^\n]*The shell's installed @capacitor\/ios 8\.6\.3/u);
+    assert.notEqual(process.exitCode, 1, 'a warning does not fail the command');
+    const json = JSON.parse(
+      await runCli(['target', 'shell', 'doctor', '--game', root, '--json']),
+    ) as Pick<ReturnType<typeof inspectNativeShell>, 'findings'>;
+    assert.deepEqual(
+      json.findings
+        .filter((finding) => finding.message.includes('GHSA-7h4g-wwcm-g79w'))
+        .map((finding) => [finding.source, finding.level, finding.platform, finding.fix]),
+      expected,
     );
   }
 

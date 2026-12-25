@@ -24,18 +24,26 @@ cookies and be granted the camera and microphone.
 | Capacitor line | Vulnerable | Move to |
 | --- | --- | --- |
 | 9.x | below 9.2.0 | 9.2.0 or later |
-| 8.4 to 8.6 | all releases | 8.7.0 or later |
-| 8.0 to 8.3 | below 8.3.9 | 8.3.9 or later |
+| 8.x | below 8.7.0, except 8.3.9 and later 8.3.x releases | 8.7.0 or later |
 
 The kit's peer ranges still accept the vulnerable releases, so installing a
-kit update does not move a game off them. Raise `@capacitor/core` in the game
-and `@capacitor/core`, `@capacitor/android`, `@capacitor/ios` and
-`@capacitor/cli` in its shell, install both, run `cap sync`, and ship a new
-store build: the fix is native code, so a web update does not deliver it.
+kit update does not move a game off them. `mpgd target shell doctor` and every
+`mpgd target build android` and `mpgd target build ios` warn about a shell
+that ships one, and name the release to move to; the build goes on.
+`pnpm audit` says nothing: the advisory is published in Capacitor's own
+repository only.
+
+Raise `@capacitor/core` in the game and `@capacitor/core`,
+`@capacitor/android`, `@capacitor/ios` and `@capacitor/cli` in its shell,
+install both, run `cap sync`, and ship a new store build: the fix is native
+code, so a web update does not deliver it.
 
 The shell `mpgd target init capacitor` generates sets no `server.url` and no
-`allowNavigation`, so the fix changes nothing for a game that embeds no
-frames. A game that added `allowNavigation` itself has to test those pages: on
+`allowNavigation`, and the page policy a kit build adds blocks frames from
+other origins unless the game declares its own `Content-Security-Policy`. A
+game that keeps both embeds no page that could use the flaw, and the fix
+changes nothing it can see. Upgrade it all the same: one frame added later is
+enough. A game that added `allowNavigation` itself has to test those pages: on
 iOS, `http` pages lose the native bridge, and on Android, `https` pages get it.
 
 ## What Capacitor 9 changes
