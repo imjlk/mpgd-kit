@@ -12,7 +12,7 @@ import { isDeepStrictEqual } from 'node:util';
  * version, so a Devvit bump moves the keys together with the pins.
  *
  * The entries come from an audit of every `devvit` and `@devvit/*` 0.15.4
- * package, repeated for 0.15.6 and 0.15.7 with the same result: each bare
+ * package, repeated for 0.15.6, 0.15.7 and 0.15.9 with the same result: each bare
  * `import`, `export … from`, `import()`, `require()` and `require.resolve()`
  * in its published JavaScript, compared with its dependencies,
  * peerDependencies and optionalDependencies. Left out because no build,

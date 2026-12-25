@@ -17,7 +17,7 @@ allowBuilds:
   workerd: true
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
-# Devvit 0.15.7 packages import these at runtime without declaring them. A
+# Devvit 0.15.9 packages import these at runtime without declaring them. A
 # hoisted node_modules resolves them by accident; pnpm's global virtual store
 # and other isolated layouts fail the Devvit build or upload instead. Keep the
 # keys on the Devvit version the Devvit apps pin: `pnpm validate:starter-workflow`
@@ -25,17 +25,17 @@ minimumReleaseAgeStrict: true
 packageExtensions:
   # `devvit upload` and `devvit playtest` bundle build-pack's devvit.json entry
   # template, which imports these; build-pack lists them only as devDependencies.
-  '@devvit/build-pack@0.15.7':
+  '@devvit/build-pack@0.15.9':
     dependencies:
-      '@devvit/public-api': 0.15.7
-      '@devvit/scheduler': 0.15.7
+      '@devvit/public-api': 0.15.9
+      '@devvit/scheduler': 0.15.9
   # MediaClient imports @devvit/shared-types, which media lists only as a devDependency.
-  '@devvit/media@0.15.7':
+  '@devvit/media@0.15.9':
     dependencies:
-      '@devvit/shared-types': 0.15.7
+      '@devvit/shared-types': 0.15.9
   # Generated protobuf modules, the Redis client among them, import long
   # directly; 5.3.2 is the long that protos' protobufjs resolves in this lockfile.
-  '@devvit/protos@0.15.7':
+  '@devvit/protos@0.15.9':
     dependencies:
       long: 5.3.2
 overrides:
@@ -52,10 +52,5 @@ overrides:
   'zod@4': '4.6.6' # appstore-connect-sdk ^4.3.5, @modelcontextprotocol/sdk ^3.25 || ^4.0; miniflare 5 already resolves 4.6.6
   'semver@6': '6.3.2' # @babel/core and its helpers declare ^6.3.1
   'semver@5': '5.7.3' # make-dir 2 declares ^5.6.0
-  # @devvit/cli pins semver to exactly 7.6.3, so the 7.x patch names the two
-  # dependents that declare a range (^7.8.5 and ^7.3.5).
-  '@apps-in-toss/web-framework>semver': '7.8.6'
-  'npm-package-arg>semver': '7.8.6'
-  # @devvit/protos pins protobufjs to exactly 7.6.5, so only the Apps in Toss
-  # path (declared ^7.5.4) is patched here.
-  '@apps-in-toss/ait-format-proto>protobufjs': '7.6.6'
+  'semver@7': '7.8.6' # @devvit/cli pins 7.8.6, @apps-in-toss/web-framework ^7.8.5, npm-package-arg ^7.3.5
+  'protobufjs@7': '7.6.6' # @devvit/protos pins 7.6.6, @apps-in-toss/ait-format-proto ^7.5.4
