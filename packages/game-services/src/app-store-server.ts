@@ -1,3 +1,6 @@
+// Apple's verifier takes `Buffer` roots, and its own types do not load Node's.
+/// <reference types="node" />
+
 import {
   Environment,
   SignedDataVerifier,
@@ -37,7 +40,7 @@ export interface CreateAppleSignedTransactionVerifierOptions {
 export function createAppleSignedTransactionVerifier(
   options: CreateAppleSignedTransactionVerifierOptions,
 ): AppStoreSignedTransactionVerifier {
-  const verifier = createSignedDataVerifier(options);
+  const verifiers = createAppleVerifiers(options);
 
   return {
     async verifyAndDecode(input) {
@@ -50,7 +53,8 @@ export function createAppleSignedTransactionVerifier(
         return { status: 'rejected', reason: 'APP_STORE_SIGNED_TRANSACTION_INVALID' };
       }
       const decoded = await verifyWithApple(
-        () => verifier.verifyAndDecodeTransaction(input.signedTransaction),
+        verifiers,
+        (verifier) => verifier.verifyAndDecodeTransaction(input.signedTransaction),
         input.signal,
       );
       if (decoded.status === 'rejected') {
@@ -73,7 +77,7 @@ export function createAppleSignedTransactionVerifier(
 export function createAppleServerNotificationVerifier(
   options: CreateAppleSignedTransactionVerifierOptions,
 ): AppStoreServerNotificationVerifier {
-  const verifier = createSignedDataVerifier(options);
+  const verifiers = createAppleVerifiers(options);
 
   return {
     async verifyAndDecodeNotification(input) {
@@ -86,7 +90,8 @@ export function createAppleServerNotificationVerifier(
         return { status: 'rejected', reason: 'APP_STORE_NOTIFICATION_PAYLOAD_INVALID' };
       }
       const decoded = await verifyWithApple(
-        () => verifier.verifyAndDecodeNotification(input.signedPayload),
+        verifiers,
+        (verifier) => verifier.verifyAndDecodeNotification(input.signedPayload),
         input.signal,
       );
       if (decoded.status === 'rejected') {
@@ -113,7 +118,8 @@ export function createAppleServerNotificationVerifier(
       if (data?.signedTransactionInfo !== undefined) {
         const signedTransaction = data.signedTransactionInfo;
         const decodedTransaction = await verifyWithApple(
-          () => verifier.verifyAndDecodeTransaction(signedTransaction),
+          verifiers,
+          (verifier) => verifier.verifyAndDecodeTransaction(signedTransaction),
           input.signal,
         );
         if (decodedTransaction.status === 'rejected') {
@@ -145,9 +151,16 @@ export function createAppleServerNotificationVerifier(
   };
 }
 
-function createSignedDataVerifier(
+interface AppleVerifiers {
+  /** Runs every check the options ask for. */
+  readonly configured: SignedDataVerifier;
+  /** The same checks without the online certificate status; absent when that is off anyway. */
+  readonly offline?: SignedDataVerifier;
+}
+
+function createAppleVerifiers(
   options: CreateAppleSignedTransactionVerifierOptions,
-): SignedDataVerifier {
+): AppleVerifiers {
   if (!Array.isArray(options.rootCertificates)
     || options.rootCertificates.length === 0
     || options.rootCertificates.some((certificate) => !(certificate instanceof Uint8Array)
@@ -167,23 +180,29 @@ function createSignedDataVerifier(
   if (options.environment === 'Production' && options.enableOnlineChecks === false) {
     throw new TypeError('Production App Store verification requires online certificate checks.');
   }
-  return new SignedDataVerifier(
+  const create = (onlineChecks: boolean): SignedDataVerifier => new SignedDataVerifier(
     options.rootCertificates.map((certificate) => Buffer.from(certificate)),
-    options.enableOnlineChecks ?? true,
+    onlineChecks,
     options.environment === 'Production' ? Environment.PRODUCTION : Environment.SANDBOX,
     options.bundleId,
     options.appAppleId,
   );
+  if (options.enableOnlineChecks === false) {
+    return { configured: create(false) };
+  }
+  return { configured: create(true), offline: create(false) };
 }
 
 /**
  * Runs one Apple verification. A failed check is a rejection, the
  * environment mismatch is named so the purchase verifier can retry the JWS in
- * the sandbox, Apple's retryable status is a transient dependency error, and
- * cancellation and unexpected library faults propagate.
+ * the sandbox, a certificate status that Apple's service could not confirm is
+ * a transient dependency error, and cancellation and unexpected library faults
+ * propagate.
  */
 async function verifyWithApple<T>(
-  operation: () => Promise<T>,
+  verifiers: AppleVerifiers,
+  operation: (verifier: SignedDataVerifier) => Promise<T>,
   signal: AbortSignal,
 ): Promise<
   | { readonly status: 'verified'; readonly value: T }
@@ -191,32 +210,68 @@ async function verifyWithApple<T>(
 > {
   signal.throwIfAborted();
   try {
-    const value = await waitForVerification(operation(), signal);
+    const value = await waitForVerification(operation(verifiers.configured), signal);
     signal.throwIfAborted();
     return { status: 'verified', value };
   } catch (error) {
     if (signal.aborted) {
       throw signal.reason;
     }
-    if (error instanceof VerificationException) {
-      if (error.status === VerificationStatus.RETRYABLE_VERIFICATION_FAILURE) {
-        throw new AppStoreDependencyUnavailableError(
-          'Apple signature checks are temporarily unavailable.',
-          error,
-        );
-      }
-      // The signature checked out but the JWS belongs to the other
-      // environment: the evidence verifier may retry it in the sandbox.
-      return {
-        status: 'rejected',
-        reason: error.status === VerificationStatus.INVALID_ENVIRONMENT
-          ? 'APP_STORE_ENVIRONMENT_MISMATCH'
-          : 'APP_STORE_SIGNATURE_INVALID',
-      };
+    if (!(error instanceof VerificationException)) {
+      // Unexpected adapter/library faults must reach the caller.
+      throw error;
     }
-    // Only Apple's explicit retryable status is a transient dependency
-    // failure. Unexpected adapter/library faults must reach the caller.
-    throw error;
+    const fault = await findJwsFault(error, verifiers, operation, signal);
+    if (fault === undefined) {
+      throw new AppStoreDependencyUnavailableError(
+        'Apple signature checks are temporarily unavailable.',
+        error,
+      );
+    }
+    // The signature checked out but the JWS belongs to the other
+    // environment: the evidence verifier may retry it in the sandbox.
+    return {
+      status: 'rejected',
+      reason: fault.status === VerificationStatus.INVALID_ENVIRONMENT
+        ? 'APP_STORE_ENVIRONMENT_MISMATCH'
+        : 'APP_STORE_SIGNATURE_INVALID',
+    };
+  }
+}
+
+/**
+ * What is wrong with the JWS itself, or `undefined` when it passes every check
+ * but Apple's online certificate status.
+ *
+ * Apple's library calls only a failed request retryable. A status response that
+ * has expired, is dated ahead of a slow server clock, says "try later", or
+ * cannot be read ends with the same statuses as a forged JWS, and a rejection
+ * closes a paid purchase for good. Repeating the check without the online part
+ * tells the two apart. A revoked certificate is left unconfirmed this way too:
+ * that grants nothing either.
+ */
+async function findJwsFault<T>(
+  error: VerificationException,
+  verifiers: AppleVerifiers,
+  operation: (verifier: SignedDataVerifier) => Promise<T>,
+  signal: AbortSignal,
+): Promise<VerificationException | undefined> {
+  if (error.status === VerificationStatus.RETRYABLE_VERIFICATION_FAILURE) {
+    return undefined;
+  }
+  if (verifiers.offline === undefined
+    || (error.status !== VerificationStatus.FAILURE
+      && error.status !== VerificationStatus.VERIFICATION_FAILURE)) {
+    return error;
+  }
+  try {
+    await waitForVerification(operation(verifiers.offline), signal);
+    return undefined;
+  } catch (offlineError) {
+    if (signal.aborted || !(offlineError instanceof VerificationException)) {
+      throw offlineError;
+    }
+    return offlineError;
   }
 }
 

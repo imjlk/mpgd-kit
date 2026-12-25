@@ -261,7 +261,7 @@
     "@orpc/server": "2.0.0-beta.52"
   },
   "peerDependencies": {
-    "@apple/app-store-server-library": "^3.1.0"
+    "@apple/app-store-server-library": "^3.1.0 || ^4.0.0"
   },
   "peerDependenciesMeta": {
     "@apple/app-store-server-library": {
@@ -269,7 +269,7 @@
     }
   },
   "devDependencies": {
-    "@apple/app-store-server-library": "3.1.0",
+    "@apple/app-store-server-library": "4.0.0",
     "@opentelemetry/api": "1.10.0",
     "ttsc": "0.39.3",
     "typescript": "7.0.2",

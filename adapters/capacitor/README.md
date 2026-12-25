@@ -596,7 +596,7 @@ Setup, request binding, the observe-only start and the privacy answers are in
 
 The server-side verifier lives in `@mpgd/game-services/app-store-server`
 (see the [game-services README](../../packages/game-services/README.md)):
-install the optional `@apple/app-store-server-library@3.1.0` peer next to
+install the optional `@apple/app-store-server-library@4.0.0` peer next to
 `@mpgd/game-services` and import `createAppleSignedTransactionVerifier` from
 there. The former `@mpgd/adapter-capacitor/app-store-server` subpath, a
 deprecated re-export, was removed. Supply DER-encoded Apple root certificates from the
@@ -610,9 +610,9 @@ library.
 The server fetches the transaction from Apple's API, verifies its JWS, checks
 the product, bundle, environment, account token and transaction ID, then
 writes the game-services grant. A StoreKit device callback is only provisional
-evidence; it never grants a product. Retryable certificate-status failures
-remain pending, while invalid signatures are rejected. Mock verification does
-not prove a real App Store purchase or device delivery.
+evidence; it never grants a product. A purchase stays pending while Apple's
+certificate status cannot be confirmed, and an invalid signature is rejected.
+Mock verification does not prove a real App Store purchase or device delivery.
 
 ### Migrating from v1
 
