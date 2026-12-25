@@ -1,5 +1,15 @@
 # @mpgd/create-game
 
+## 0.80.0 — 2026-12-25
+
+### Minor changes
+
+- Bumped due to fixed dependency group policy
+
+### Patch changes
+
+- Updated dependencies: @mpgd/cli@0.81.0
+
 ## 0.79.2 — 2026-12-21
 
 ### Patch changes
