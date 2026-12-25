@@ -24,7 +24,7 @@
     "@mpgd/platform": "workspace:*",
     "@mpgd/phaser-minigame-runtime": "workspace:*",
     "@mpgd/target-config": "workspace:*",
-    "phaser": "4.2.1",
+    "phaser": "4.3.0",
     "@mpgd/game-runtime": "workspace:*"
   },
   "devDependencies": {

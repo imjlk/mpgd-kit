@@ -29,7 +29,7 @@ loaded a TS config under the default macOS temporary directory; see
 ## Phase 1 - Phaser 4 App
 
 - [x] examples/phaser-starter created
-- [x] Phaser 4.2.1 exact pinned
+- [x] Phaser 4.3.0 exact pinned
 - [x] Vite configured
 - [x] @ttsc/unplugin/vite connected
 - [x] BootScene created

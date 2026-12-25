@@ -83,9 +83,6 @@ try {
   install();
   copyFileSync(join(repoRoot, 'packages/game-runtime/test/phaser-types.ts'), join(consumer, 'phaser-types.ts'));
   config.compilerOptions.lib.push('DOM');
-  // Phaser 4.2.1's own declarations require the starter's skipLibCheck setting.
-  // Keep the headless pass above strict so DOM/schema leaks cannot hide behind it.
-  config.compilerOptions.skipLibCheck = true;
   config.include.push('phaser-types.ts');
   writeJson(join(consumer, 'tsconfig.json'), config);
   run(compiler, ['-p', 'tsconfig.json'], consumer);
