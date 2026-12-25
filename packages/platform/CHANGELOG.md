@@ -1,5 +1,30 @@
 # @mpgd/platform
 
+## 0.42.0 — 2026-12-25
+
+### Added
+
+- [f6902ee3](https://github.com/imjlk/mpgd-kit/commit/f6902ee341c96fccbbec51f2e558c697f9aa2324) Haptic feedback on Apps in Toss, Android, iOS and phone browsers. A game names what happened and each target plays its own closest vibration:
+  
+  ```ts
+  import { createHaptics } from '@mpgd/platform/haptics';
+  
+  const haptics = createHaptics({ provider: gateway.haptics, enabled: settings.vibration });
+  haptics.play('success');
+  ```
+  
+  - `@mpgd/platform/haptics` has the seven effects (`selection`, `impact-light`, `impact-medium`, `impact-heavy`, `success`, `warning`, `error`), the `PlatformHapticsProvider` port behind the new optional `gateway.haptics`, and `createHaptics`, which adds the player's setting and a limit on rapid calls. It does nothing where a target has no vibration, and never throws.
+  - Apps in Toss plays them through the SDK over the host bridge (`haptics.getStatus`, `haptics.play`); rebuild the game and its wrapper together. Browsers use the Vibration API on phones that have it.
+  - `mpgd target init capacitor --providers haptics` installs the official `@capacitor/haptics` into the shell for Android and iOS. The game's `package.json` does not change.
+  
+  `getCapabilities().haptics` now follows the provider: on Android and iOS it is `true` only when the shell has the plugin and the device is not an iPad, on Apps in Toss it is `true`, and in a browser it is `true` on phones that can vibrate.
+  
+  Setup, the effect table and what to check on a device are in [haptic feedback](https://github.com/imjlk/mpgd-kit/blob/main/docs/HAPTICS.md). — Thanks @imjlk!
+
+### Changed
+
+- [3b1ad1a7](https://github.com/imjlk/mpgd-kit/commit/3b1ad1a7261a601144400afd94835d30b5dcb40a) The runtime `typia` dependency moves from 15.5.0 to 15.7.0, and the shipped validators are rebuilt with typia 15.7.0 through ttsc 0.41.2. They make the same checks: apart from line breaks the built JavaScript is the same program, except that the notification test vectors in `@mpgd/platform` no longer repeat one record check. The notification JSON schemas drop the same duplicates. — Thanks @imjlk!
+
 ## 0.41.0 — 2026-12-21
 
 ### Added

@@ -1,5 +1,52 @@
 # @mpgd/cli
 
+## 0.81.0 — 2026-12-25
+
+### Added
+
+- [f6902ee3](https://github.com/imjlk/mpgd-kit/commit/f6902ee341c96fccbbec51f2e558c697f9aa2324) Haptic feedback on Apps in Toss, Android, iOS and phone browsers. A game names what happened and each target plays its own closest vibration:
+  
+  ```ts
+  import { createHaptics } from '@mpgd/platform/haptics';
+  
+  const haptics = createHaptics({ provider: gateway.haptics, enabled: settings.vibration });
+  haptics.play('success');
+  ```
+  
+  - `@mpgd/platform/haptics` has the seven effects (`selection`, `impact-light`, `impact-medium`, `impact-heavy`, `success`, `warning`, `error`), the `PlatformHapticsProvider` port behind the new optional `gateway.haptics`, and `createHaptics`, which adds the player's setting and a limit on rapid calls. It does nothing where a target has no vibration, and never throws.
+  - Apps in Toss plays them through the SDK over the host bridge (`haptics.getStatus`, `haptics.play`); rebuild the game and its wrapper together. Browsers use the Vibration API on phones that have it.
+  - `mpgd target init capacitor --providers haptics` installs the official `@capacitor/haptics` into the shell for Android and iOS. The game's `package.json` does not change.
+  
+  `getCapabilities().haptics` now follows the provider: on Android and iOS it is `true` only when the shell has the plugin and the device is not an iPad, on Apps in Toss it is `true`, and in a browser it is `true` on phones that can vibrate.
+  
+  Setup, the effect table and what to check on a device are in [haptic feedback](https://github.com/imjlk/mpgd-kit/blob/main/docs/HAPTICS.md). — Thanks @imjlk!
+
+### Changed
+
+- [31dbd6c5](https://github.com/imjlk/mpgd-kit/commit/31dbd6c5e14978b04b3fc3beaec89183654e8315) The Phaser game template now pins `phaser` 4.3.0 (from 4.2.1). In WebGL, shapes and `Graphics` are drawn with signed distance fields, so circles, rounded rectangles and stroke joins look smoother and slightly different. A camera's follow `lerp` no longer depends on the frame rate, the Loader waits before it retries a file and tries up to five times, and Matter bodies with `restitution` bounce for longer. Phaser's type declarations now pass without `skipLibCheck`. The engine is larger: its minified build grows from 1.38 MB to 1.56 MB, about 56 KB more after gzip. Existing games keep their own pin: read the breaking changes in Phaser's 4.3.0 release notes before moving it. — Thanks @imjlk!
+- [0dc0abe5](https://github.com/imjlk/mpgd-kit/commit/0dc0abe5880fd741545a721ef1075928b3b49e99) Refresh the CLI's runtime dependencies: `vite` 8.4.4 → 8.4.5, `@aws-sdk/client-s3` 3.1193.0 → 3.1196.0 and `entities` 8.1.0 → 9.0.0, which decodes HTML attributes the same way. Games created from the Phaser and lite starters now pin Vite 8.4.5 in the game root, the Apps in Toss host and the Cloudflare Pages host, and `wrangler` `^4.177.0` with `@cloudflare/workers-types` `^5.20261217.1` in the game root and the Cloudflare Pages target. Devvit hosts keep Vite 7. The native deploy workflow that `mpgd deploy workflow init` writes now installs pnpm 11.29.1, a security release, when the repository root `package.json` does not pin pnpm. — Thanks @imjlk!
+- [84d36c07](https://github.com/imjlk/mpgd-kit/commit/84d36c0723c36979bec342f8c067d5c3e42890a4) Align the tested Apps in Toss WebView SDK and CLI baseline on 3.13.0 in the adapter, generated AIT hosts and lite/Phaser starters. SDK 3.13.0 adds gyroscope and gravity events, a code scanner and screen brightness, none of which the adapter uses, and groups the ad functions under `Ads`. The adapter keeps calling `loadFullScreenAd`, `showFullScreenAd` and `TossAds`, which the SDK now marks as deprecated but still ships unchanged, so its peer range still admits SDK versions without `Ads`. Existing games upgrade their game and wrapper pins together; Kit upgrades do not silently replace an uploaded game bundle. — Thanks @imjlk!
+- [3b1ad1a7](https://github.com/imjlk/mpgd-kit/commit/3b1ad1a7261a601144400afd94835d30b5dcb40a) Generated games and `mpgd kit migrate-tools` now pin `ttsc` and the `@ttsc/*` packages to 0.41.2 (from 0.39.3) and TypeScript to 7.1.2 (from 7.0.2), and the CLI's runtime `typia` dependency moves to 15.7.0. ttsc 0.41 accepts only TypeScript 7.1 or later, so a game moves both together. ttsc still builds its plugins with Go 1.27 or later and bundles Go 1.27.5. An existing Capacitor shell keeps the exact TypeScript 7.x it pins; a new shell gets 7.1.2.
+  
+  A game that uses `@ttsc/paths`, `@ttsc/lint` and typia in one project must add `--noCheck false` to its `ttsc` and `ttsx` commands before it moves; `mpgd kit migrate-tools` says so when it finds the three. From ttsc 0.39.4, that combination turns validators for types imported through a path alias into ones that accept every value, without an error. Generated games do not use the three together. See [the toolchain notes](https://github.com/imjlk/mpgd-kit/blob/main/docs/TTSC_TOOLCHAIN.md#keep-the-type-check-in-every-emitting-command). — Thanks @imjlk!
+- [f7e26067](https://github.com/imjlk/mpgd-kit/commit/f7e260670049d61857d60b4bf1dc22779c736d5b) The Phaser game template's Devvit target now pins `@devvit/web`, `@devvit/start`, and the `devvit` CLI to 0.15.9, the current stable Devvit release; Vite stays at 7.3.8. The template's `pnpm-workspace.yaml` moves its Devvit `packageExtensions` keys and versions to 0.15.9: an audit of the 0.15.9 packages found the same undeclared imports as in 0.15.7. — Thanks @imjlk!
+
+### Security
+
+- [dc591e39](https://github.com/imjlk/mpgd-kit/commit/dc591e391c0abc1c859ffa89e622b14b7517b34f) New games start on Capacitor 9.2.1 (from 9.1.1), which fixes a critical flaw in the native bridge ([GHSA-7h4g-wwcm-g79w](https://github.com/ionic-team/capacitor/security/advisories/GHSA-7h4g-wwcm-g79w)): on iOS, a frame embedded in the app could call its native plugins and run script at the app's origin. The game template pins `@capacitor/core` 9.2.1 and `@capacitor/app` 9.0.3, so `mpgd target init capacitor` generates the shell at 9.2.1.
+  
+  An existing game keeps the Capacitor version it pins, so it has to move by itself: to 9.2.0 or later on Capacitor 9, and on Capacitor 8 to 8.7.0 or later (8.3.9 or later on 8.3). The fix is native code and needs a new store build. See "Security floor for both majors" in `docs/CAPACITOR_9_MIGRATION.md`.
+  
+  `--providers notifications` now adds `@capacitor/local-notifications` 9.0.1 on Capacitor 9 and 8.3.2 on Capacitor 8 (from 9.0.0 and 8.3.1) when the game does not list it yet. These releases wake an Android device for a scheduled notification, where the earlier ones held it until the device woke for another reason. When a game mixes AdMob and Capacitor majors, the initializer now names `@capacitor-community/admob` 9.1.2 as the version to pin for Capacitor 9. — Thanks @imjlk!
+- [0dc0abe5](https://github.com/imjlk/mpgd-kit/commit/0dc0abe5880fd741545a721ef1075928b3b49e99) The CLI no longer installs `parse5`, `postcss` and `postcss-value-parser`. No published CLI file imports them; they serve a Devvit check that runs only in the kit repository. Games that install the CLI therefore no longer receive `parse5` 7.3.0, which has a high-severity denial-of-service advisory (GHSA-wp8c-jm64-5g84). — Thanks @imjlk!
+- [527b5675](https://github.com/imjlk/mpgd-kit/commit/527b56758e268e3bddfcf667e94b9342fcbd519b) `mpgd target shell doctor`, `mpgd target build android` and `mpgd target build ios` warn about a shell that ships a Capacitor release with a known security flaw, and name the release to move to. The first entry is [GHSA-7h4g-wwcm-g79w](https://github.com/ionic-team/capacitor/security/advisories/GHSA-7h4g-wwcm-g79w), fixed in 9.2.0 and 8.7.0. `pnpm audit` does not report it, because the advisory is published in Capacitor's own repository only.
+  
+  The check reads the installed `@capacitor/android` or `@capacitor/ios`, and the exact version the shell's `package.json` lists, which pnpm installs before the build when it differs. It is a warning: production builds go on, and the doctor's exit status does not change. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-ait@0.24.0, @mpgd/adapter-browser@0.13.0, @mpgd/adapter-capacitor@0.25.0, @mpgd/adapter-devvit@0.15.12, @mpgd/adapter-verse8@0.7.32, @mpgd/analytics@0.6.5, @mpgd/bridge@0.21.0, @mpgd/capacitor-play-billing@0.7.8, @mpgd/capacitor-storekit@0.8.8, @mpgd/catalog@0.15.11, @mpgd/game-runtime@0.10.13, @mpgd/game-services@0.39.1, @mpgd/i18n@0.6.40, @mpgd/platform@0.42.0, @mpgd/target-config@0.24.20
+
 ## 0.80.2 — 2026-12-21
 
 ### Patch changes

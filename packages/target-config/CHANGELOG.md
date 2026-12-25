@@ -1,5 +1,15 @@
 # @mpgd/target-config
 
+## 0.24.20 — 2026-12-25
+
+### Changed
+
+- [3b1ad1a7](https://github.com/imjlk/mpgd-kit/commit/3b1ad1a7261a601144400afd94835d30b5dcb40a) The runtime `typia` dependency moves from 15.5.0 to 15.7.0, and the shipped validators are rebuilt with typia 15.7.0 through ttsc 0.41.2. They make the same checks: apart from line breaks the built JavaScript is the same program, except that the notification test vectors in `@mpgd/platform` no longer repeat one record check. The notification JSON schemas drop the same duplicates. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/catalog@0.15.11, @mpgd/i18n@0.6.40, @mpgd/platform@0.42.0
+
 ## 0.24.19 — 2026-12-21
 
 ### Patch changes

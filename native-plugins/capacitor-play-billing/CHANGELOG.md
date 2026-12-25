@@ -1,5 +1,11 @@
 # @mpgd/capacitor-play-billing
 
+## 0.7.8 — 2026-12-25
+
+### Patch changes
+
+- Updated dependencies: @mpgd/adapter-capacitor@0.25.0, @mpgd/bridge@0.21.0, @mpgd/game-services@0.39.1, @mpgd/platform@0.42.0
+
 ## 0.7.7 — 2026-12-21
 
 ### Patch changes

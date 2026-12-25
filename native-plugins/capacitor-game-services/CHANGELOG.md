@@ -1,5 +1,11 @@
 # @mpgd/capacitor-game-services
 
+## 0.10.4 — 2026-12-25
+
+### Patch changes
+
+- Updated dependencies: @mpgd/bridge@0.21.0
+
 ## 0.10.3 — 2026-12-21
 
 ### Patch changes

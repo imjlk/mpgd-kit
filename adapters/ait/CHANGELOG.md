@@ -1,5 +1,34 @@
 # @mpgd/adapter-ait
 
+## 0.24.0 — 2026-12-25
+
+### Added
+
+- [f6902ee3](https://github.com/imjlk/mpgd-kit/commit/f6902ee341c96fccbbec51f2e558c697f9aa2324) Haptic feedback on Apps in Toss, Android, iOS and phone browsers. A game names what happened and each target plays its own closest vibration:
+  
+  ```ts
+  import { createHaptics } from '@mpgd/platform/haptics';
+  
+  const haptics = createHaptics({ provider: gateway.haptics, enabled: settings.vibration });
+  haptics.play('success');
+  ```
+  
+  - `@mpgd/platform/haptics` has the seven effects (`selection`, `impact-light`, `impact-medium`, `impact-heavy`, `success`, `warning`, `error`), the `PlatformHapticsProvider` port behind the new optional `gateway.haptics`, and `createHaptics`, which adds the player's setting and a limit on rapid calls. It does nothing where a target has no vibration, and never throws.
+  - Apps in Toss plays them through the SDK over the host bridge (`haptics.getStatus`, `haptics.play`); rebuild the game and its wrapper together. Browsers use the Vibration API on phones that have it.
+  - `mpgd target init capacitor --providers haptics` installs the official `@capacitor/haptics` into the shell for Android and iOS. The game's `package.json` does not change.
+  
+  `getCapabilities().haptics` now follows the provider: on Android and iOS it is `true` only when the shell has the plugin and the device is not an iPad, on Apps in Toss it is `true`, and in a browser it is `true` on phones that can vibrate.
+  
+  Setup, the effect table and what to check on a device are in [haptic feedback](https://github.com/imjlk/mpgd-kit/blob/main/docs/HAPTICS.md). — Thanks @imjlk!
+
+### Changed
+
+- [84d36c07](https://github.com/imjlk/mpgd-kit/commit/84d36c0723c36979bec342f8c067d5c3e42890a4) Align the tested Apps in Toss WebView SDK and CLI baseline on 3.13.0 in the adapter, generated AIT hosts and lite/Phaser starters. SDK 3.13.0 adds gyroscope and gravity events, a code scanner and screen brightness, none of which the adapter uses, and groups the ad functions under `Ads`. The adapter keeps calling `loadFullScreenAd`, `showFullScreenAd` and `TossAds`, which the SDK now marks as deprecated but still ships unchanged, so its peer range still admits SDK versions without `Ads`. Existing games upgrade their game and wrapper pins together; Kit upgrades do not silently replace an uploaded game bundle. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/bridge@0.21.0, @mpgd/catalog@0.15.11, @mpgd/game-runtime@0.10.13, @mpgd/platform@0.42.0
+
 ## 0.23.8 — 2026-12-21
 
 ### Patch changes

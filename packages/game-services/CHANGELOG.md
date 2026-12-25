@@ -1,5 +1,17 @@
 # @mpgd/game-services
 
+## 0.39.1 — 2026-12-25
+
+### Changed
+
+- [e13e5277](https://github.com/imjlk/mpgd-kit/commit/e13e52774535043947e0a8c2dd95fa86205607b3) The optional `@apple/app-store-server-library` peer now also accepts 4.x, and 4.0.0 is the version the App Store verifiers are tested with. It uses the built-in `fetch` instead of `node-fetch`, and removes expired entries from its key cache. It also refuses a certificate-status response from Apple that has expired or is dated ahead of the server's clock; 3.1 could not read those times and accepted both. 3.1 still works.
+  
+  `createAppleSignedTransactionVerifier` and `createAppleServerNotificationVerifier` no longer reject a validly signed purchase or notification because Apple's certificate status could not be confirmed. The library reports a status response that has expired, says "try later" or cannot be read like a forged signature, and a rejected purchase is never verified again. The verifiers now repeat the check without the online status. When only that status is missing, they throw `AppStoreDependencyUnavailableError`: the purchase stays pending, and the notification is answered 503 instead of 400. A revoked certificate ends the same way and grants nothing. Keep the server's clock in sync. — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/analytics@0.6.5, @mpgd/catalog@0.15.11, @mpgd/platform@0.42.0
+
 ## 0.39.0 — 2026-12-21
 
 ### Added

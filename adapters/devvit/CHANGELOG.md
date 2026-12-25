@@ -1,5 +1,15 @@
 # @mpgd/adapter-devvit
 
+## 0.15.12 — 2026-12-25
+
+### Changed
+
+- [f7e26067](https://github.com/imjlk/mpgd-kit/commit/f7e260670049d61857d60b4bf1dc22779c736d5b) `@devvit/web` is now pinned to 0.15.9, the current stable Devvit SDK, so a game target that pins Devvit 0.15.9 resolves one SDK version and passes `mpgd kit devvit-check`. The SDK now pins `protobufjs` 7.6.6, which fixes two advisories about malformed protobuf input (GHSA-vr58-973w-rrxh, moderate, and GHSA-85hq-9rm8-3w8q, low). — Thanks @imjlk!
+
+### Patch changes
+
+- Updated dependencies: @mpgd/bridge@0.21.0, @mpgd/game-services@0.39.1, @mpgd/platform@0.42.0
+
 ## 0.15.11 — 2026-12-21
 
 ### Patch changes
