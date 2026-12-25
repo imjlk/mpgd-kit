@@ -20,7 +20,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DOMParser, type Document, type Element } from '@xmldom/xmldom';
-import { minVersion, satisfies, valid, validRange } from 'semver';
+import { major, minVersion, satisfies, valid, validRange } from 'semver';
 
 import {
   capacitorGatewayCalls,
@@ -3731,13 +3731,23 @@ function assertCompatibleExistingPackage(
   }
   const devDependencies = requireObject(value.devDependencies, 'existing shell dev dependencies');
   if (versionOf(devDependencies, '@capacitor/cli') !== capacitorVersion
-    || versionOf(devDependencies, 'typescript') !== typescriptVersion) {
+    || !isUsableShellTypescript(versionOf(devDependencies, 'typescript'), typescriptVersion)) {
     throw new Error(
-      `Existing shell must pin @capacitor/cli ${capacitorVersion} and typescript `
-        + `${typescriptVersion}; it has ${shown(devDependencies, '@capacitor/cli')} and `
-        + `${shown(devDependencies, 'typescript')}.`,
+      `Existing shell must pin @capacitor/cli ${capacitorVersion} and an exact typescript `
+        + `${major(typescriptVersion)}.x (a new shell gets ${typescriptVersion}); it has `
+        + `${shown(devDependencies, '@capacitor/cli')} and ${shown(devDependencies, 'typescript')}.`,
     );
   }
+}
+
+/**
+ * Whether an existing shell keeps its own TypeScript. The shell has the package
+ * only because the Capacitor CLI asks for it to read `capacitor.config.ts`, so
+ * any exact version of the major this CLI pins will do. A CLI release that
+ * moves its own pin must not refuse the shells an earlier one generated.
+ */
+function isUsableShellTypescript(version: unknown, pinned: string): boolean {
+  return typeof version === 'string' && valid(version) !== null && major(version) === major(pinned);
 }
 
 function normalizeBackendUrl(value: string): string {

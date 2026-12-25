@@ -21,7 +21,7 @@ This checklist tracks the Codex roadmap from the initial project brief.
 - [x] AGENTS.md written
 - [x] README.md draft written
 
-Note: `lint.config.ts` uses published config types under ttsc 0.39.3.
+Note: `lint.config.ts` uses published config types under ttsc 0.41.2.
 `strip.config.ts` replaced the checked-JSDoc `strip.config.js` once ttsc 0.39.3
 loaded a TS config under the default macOS temporary directory; see
 `TTSC_TOOLCHAIN.md`.

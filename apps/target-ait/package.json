@@ -19,10 +19,10 @@
   },
   "devDependencies": {
     "@apps-in-toss/cli": "3.13.0",
-    "@ttsc/unplugin": "0.39.3",
+    "@ttsc/unplugin": "0.41.2",
     "@types/node": "^24.19.5",
-    "ttsc": "0.39.3",
-    "typescript": "7.0.2",
+    "ttsc": "0.41.2",
+    "typescript": "7.1.2",
     "vite": "^8.4.5"
   }
 }

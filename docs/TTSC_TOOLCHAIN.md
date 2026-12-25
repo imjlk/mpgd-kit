@@ -27,7 +27,7 @@ loaded machine. `pnpm test:template-tools` runs that command in both templates
 and lints them through the kit's plugin cache (`TTSC_CACHE_DIR`), so the test
 builds no second copy. `pnpm accept` executes the typed acceptance entry
 through that project with no authored JavaScript bootstrap. ttsx 0.32.1 and
-later (the pin is 0.39.3) forward terminal flags such as `--help` after the
+later (the pin is 0.41.2) forward terminal flags such as `--help` after the
 entry; the old 0.30.4 runner intercepted them even after `--`. Keep the argument-forwarding regression
 check when changing the runner.
 `pnpm test:template-tools` creates both templates in
@@ -203,10 +203,10 @@ setting, so a sibling checkout does not inherit the kit's narrower root.
 ## Go and typia requirements
 
 ttsc builds its plugins (typia, lint, strip, paths) from Go source on each
-machine. ttsc 0.39's own module declares `go 1.27` and its platform package
-bundles go1.27.4; typia has stated since 15.2 that its native plugin needs Go 1.27 or
+machine. ttsc 0.41's own module declares `go 1.27` and its platform package
+bundles go1.27.5; typia has stated since 15.2 that its native plugin needs Go 1.27 or
 later, even though typia's own `native/go.mod` still says `go 1.26` (the build
-runs inside ttsc's module). `.mise.toml` therefore pins `go = "1.27.4"`, the
+runs inside ttsc's module). `.mise.toml` therefore pins `go = "1.27.5"`, the
 bundled release, and its `TTSC_GO_BINARY` points ttsc at that SDK so the
 compiler and `GOROOT` agree. With Go 1.26.x and `GOTOOLCHAIN=local` the typia
 plugin build stops with `go.mod requires go >= 1.27`; with the default
@@ -216,7 +216,7 @@ with a message such as `compile: version "go1.26.5" does not match go tool
 version "go1.27.3"` (seen on the 1.27.3 bump);
 run builds through `mise exec --` (or re-activate mise) after a Go bump. Jobs
 without mise leave `TTSC_GO_BINARY` unset and use the bundled compiler. CI's
-mise-action jobs install the `.mise.toml` Go, so they get 1.27.4 too. Games on
+mise-action jobs install the `.mise.toml` Go, so they get 1.27.5 too. Games on
 ttsc 0.34 or later have the same floor: a game whose own mise or CI pins Go for ttsc
 (through `TTSC_GO_BINARY`) must pin Go 1.27 or later; the generated README
 says so. The
