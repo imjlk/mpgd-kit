@@ -34,6 +34,9 @@ optional integration contracts:
   It mirrors product moments; the first-party analytics pipeline stays the
   source of truth. Targets without host analytics report `unsupported`. See
   [platform analytics](PLATFORM_ANALYTICS.md).
+- `haptics` plays a named vibration, such as `selection` or `success`, as the
+  target's own. Games use it through `createHaptics`, which plays nothing on a
+  target without vibration. See [haptic feedback](HAPTICS.md).
 
 These groups are optional so existing adapters remain source compatible.
 Callers must read the target runtime integration state before showing a CTA and

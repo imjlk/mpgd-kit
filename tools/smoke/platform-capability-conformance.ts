@@ -506,6 +506,8 @@ function withoutCapacitorProviders(base: PlatformCapabilities): PlatformCapabili
     interstitialAds: false,
     bannerAds: false,
     nativeLeaderboard: false,
+    // The shell of this fixture has no haptics plugin, whatever the host claims.
+    haptics: false,
     providerAvailability: {
       rewardedAds: 'unsupported',
       interstitialAds: 'unsupported',

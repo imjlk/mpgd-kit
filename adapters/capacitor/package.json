@@ -41,6 +41,10 @@
       "types": "./dist/crash-reporting.d.ts",
       "default": "./dist/crash-reporting.js"
     },
+    "./haptics": {
+      "types": "./dist/haptics.d.ts",
+      "default": "./dist/haptics.js"
+    },
     "./integrity": {
       "types": "./dist/integrity.d.ts",
       "default": "./dist/integrity.js"
@@ -106,6 +110,7 @@
     "@capacitor-firebase/messaging": "8.7.0",
     "@capacitor/app": "9.0.3",
     "@capacitor/core": "9.2.1",
+    "@capacitor/haptics": "9.0.0",
     "@capacitor/local-notifications": "9.0.1",
     "@capawesome/capacitor-app-review": "8.1.0",
     "@mpgd/capacitor-play-integrity": "workspace:*",

@@ -81,6 +81,15 @@ export type BridgeNotificationsBackendMethod =
  */
 export type BridgeAnalyticsMethod = 'analytics.getStatus' | 'analytics.log';
 
+/**
+ * Haptic feedback methods (`@mpgd/platform/haptics`). `haptics.getStatus`
+ * answers a `PlatformHapticsStatus`; `haptics.play` takes `{ effect }` and
+ * answers `{ played: boolean }`, never an error for an effect that was not
+ * played. A host without haptic feedback answers `UNSUPPORTED_METHOD`, which
+ * the gateway reads as `unsupported`.
+ */
+export type BridgeHapticsMethod = 'haptics.getStatus' | 'haptics.play';
+
 export type BridgeMethod =
   | 'runtime.getCapabilities'
   | 'identity.getPlayer'
@@ -113,7 +122,8 @@ export type BridgeMethod =
   | 'credentials.load'
   | 'credentials.save'
   | 'credentials.remove'
-  | BridgeAnalyticsMethod;
+  | BridgeAnalyticsMethod
+  | BridgeHapticsMethod;
 
 export interface BridgeRequest<TPayload = unknown> {
   readonly id: string;

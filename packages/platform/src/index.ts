@@ -6,6 +6,7 @@ import type { PlatformAnalyticsSink } from './analytics.js';
 import type { CommerceProvider } from './commerce-contract.js';
 import { createUnsupportedCommerceCapabilities } from './commerce-capabilities.js';
 import type { CrashReporter } from './crash-reporting.js';
+import type { PlatformHapticsProvider } from './haptics.js';
 import type { PlatformIntegrityProvider } from './integrity.js';
 import type { NotificationCapabilities, NotificationProvider } from './notifications-contract.js';
 
@@ -400,6 +401,7 @@ export interface PlatformCapabilities {
   readonly achievements: boolean;
   readonly cloudSave: boolean;
   readonly socialShare: boolean;
+  /** The gateway's `haptics` provider can play effects (`@mpgd/platform/haptics`). */
   readonly haptics: boolean;
   readonly localizedContent: boolean;
   /** Explains a false capability without claiming an unavailable SDK works. */
@@ -767,6 +769,16 @@ export interface PlatformGateway {
    * `requestToken` rather than the target name.
    */
   readonly integrity?: PlatformIntegrityProvider;
+  /**
+   * Optional haptic feedback (`@mpgd/platform/haptics`): plays a named effect,
+   * such as `selection` or `success`, as the target's own vibration. Games
+   * hand it to `createHaptics`, which also takes a gateway without one and
+   * adds the player's setting and a limit on rapid calls. Absent on targets
+   * without vibration; a provider that is there may still answer `unsupported`
+   * (a desktop browser, an iPad, a shell without the plugin), and
+   * `PlatformCapabilities.haptics` says the same as its `getStatus()`.
+   */
+  readonly haptics?: PlatformHapticsProvider;
 }
 
 export function createUnsupportedCapabilities(): PlatformCapabilities {

@@ -58,6 +58,8 @@ game, such as Firebase; a host that decides collection itself, such as Apps in
 Toss, still receives logs in production builds whatever the player chose.
 [Play Integrity](PLAY_INTEGRITY.md) lets an Android game's server check that a
 request comes from the genuine app on a genuine device, starting observe-only.
+[Haptic feedback](HAPTICS.md) vibrates the phone by effect name on Apps in
+Toss, Android, iOS and phone browsers, with a setting for the player.
 [App Store releases](APP_STORE_RELEASES.md) takes an iOS version from
 TestFlight to App Review and release, as [Google Play releases](GOOGLE_PLAY_RELEASES.md)
 does for Play tracks.

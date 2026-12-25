@@ -1,5 +1,6 @@
 import {
   Analytics,
+  Device,
   Environment,
   getTossShareLink,
   getUserKeyForGame,
@@ -46,6 +47,7 @@ import {
   minimumAitAnalyticsLogTossAppVersion,
   type AitAnalyticsSdk,
 } from './analytics.js';
+import { createAitHapticsHost, type AitHapticsSdk } from './haptics.js';
 
 import type { AitAdPlacementType } from './ad-config.js';
 import { createAitCommerceV2BridgeHandler } from './commerce-bridge.js';
@@ -203,6 +205,8 @@ export interface AitHostDependencies {
   readonly iap: AitIapDependencies;
   /** `Analytics`: platform analytics logs (`analytics.*` bridge methods). */
   readonly analytics: AitAnalyticsSdk;
+  /** `Device`: haptic feedback (`haptics.*` bridge methods). */
+  readonly haptics: AitHapticsSdk;
 }
 
 export interface AitPromotionRewardConfig {
@@ -348,6 +352,7 @@ const defaultDependencies: AitHostDependencies = {
   submitGameCenterLeaderBoardScore,
   iap: IAP,
   analytics: Analytics,
+  haptics: Device,
 };
 
 export function installAitHostBridge(options: InstallAitHostBridgeOptions = {}): GamePlatformBridge {
@@ -455,6 +460,7 @@ export function createAitHostBridge(
         }),
       ),
   });
+  const haptics = createAitHapticsHost(dependencies.haptics);
   const promotionClaims = createPromotionClaimMemory();
   const observePromotionGrant: AitPromotionGrantObserver = async (observation) => {
     if (observation.status === 'granted' && observation.receiptKey) {
@@ -577,7 +583,7 @@ export function createAitHostBridge(
           achievements: false,
           cloudSave: false,
           socialShare: true,
-          haptics: false,
+          haptics: true,
           localizedContent: true,
           commerce,
         });
@@ -914,6 +920,12 @@ export function createAitHostBridge(
 
       case 'analytics.log':
         return ok(request, { sent: analytics.log(request.payload) });
+
+      case 'haptics.getStatus':
+        return ok(request, haptics.getStatus());
+
+      case 'haptics.play':
+        return ok(request, { played: haptics.play(request.payload) });
 
       default:
         return createBridgeError(

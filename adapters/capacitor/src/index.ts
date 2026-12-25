@@ -48,6 +48,7 @@ import {
   type NativeBridge,
 } from './providers.js';
 import { assertNotificationsV2Served, externalActivityMethods } from './request-policy.js';
+import { createCapacitorHapticsProvider, type CapacitorHapticsOptions } from './haptics.js';
 import { createCapacitorIntegrityProvider, type CapacitorIntegrityOptions } from './integrity.js';
 import { createCapacitorViewport } from './viewport.js';
 
@@ -63,6 +64,13 @@ export {
   type CapacitorFirebaseAnalyticsParams,
   type CapacitorFirebaseAnalyticsPlugin,
 } from './analytics.js';
+export {
+  capacitorHapticsPluginName,
+  capacitorHapticsProvider,
+  createCapacitorHapticsProvider,
+  type CapacitorHapticsOptions,
+  type CapacitorHapticsPlugin,
+} from './haptics.js';
 export {
   capacitorIntegrityProvider,
   capacitorPlayIntegrityPluginName,
@@ -265,6 +273,13 @@ export function createCapacitorPlatformGateway(input: {
    * game calls `prepare` or `requestToken`. `false` leaves `integrity` out.
    */
   readonly integrity?: CapacitorIntegrityOptions | false;
+  /**
+   * Haptic feedback (`gateway.haptics`). By default the gateway uses
+   * `@capacitor/haptics` when the shell has the native plugin (`--providers
+   * haptics`); without the plugin, and on an iPad, the provider answers
+   * `unsupported` and plays nothing.
+   */
+  readonly haptics?: CapacitorHapticsOptions;
 }): PlatformGateway {
   const bridge = input.bridge ?? CapacitorGameServices;
   const providers = createCapacitorProviderRegistry(input.providers ?? []);
@@ -342,6 +357,10 @@ export function createCapacitorPlatformGateway(input: {
   const integrity = input.integrity === false
     ? undefined
     : createCapacitorIntegrityProvider({ target: input.target, options: input.integrity ?? {} });
+  const haptics = createCapacitorHapticsProvider({
+    target: input.target,
+    options: input.haptics ?? {},
+  });
   const launchedPurchaseHolds = new Set<() => void>();
   const gatewayLifecycle = {
     ...lifecycle,
@@ -656,6 +675,7 @@ export function createCapacitorPlatformGateway(input: {
         commerce: commerceCapabilities,
         notifications: notificationCapabilities,
       } = await providers.getCapabilitySnapshot();
+      const hapticsStatus = await haptics.getStatus();
       const rewardedAds = states.rewardedAds === 'available';
       const interstitialAds = states.interstitialAds === 'available';
       const bannerAds = states.bannerAds === 'available';
@@ -666,6 +686,8 @@ export function createCapacitorPlatformGateway(input: {
         interstitialAds,
         bannerAds,
         nativeLeaderboard: states.nativeLeaderboard === 'available',
+        // The native shell answers `false`: the plugin is this gateway's, not the shell's.
+        haptics: hapticsStatus.state === 'available',
         providerAvailability: states,
         commerce: commerceCapabilities,
         ...(notificationSurface === undefined || notificationCapabilities === undefined
@@ -676,6 +698,7 @@ export function createCapacitorPlatformGateway(input: {
     ...(commerce === undefined ? {} : { commerce }),
     ...(crashReporting === undefined ? {} : { crashReporter: crashReporting.reporter }),
     ...(integrity === undefined ? {} : { integrity }),
+    haptics,
     identity: {
       getPlayer: () => request('identity.getPlayer', {}),
       getSession: () => request<IdentitySession>('identity.getSession', {}),
