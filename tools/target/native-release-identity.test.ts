@@ -296,6 +296,14 @@ try {
     () => assertNativeReleaseIdentity(localizedInput({ en: 'Other Game', ja: 'Other Game' })),
     /no app_name for ja/u,
   );
+  const appGradle = join(shellRoot, 'android/app/build.gradle');
+  const unfilteredGradle = readFileSync(appGradle, 'utf8');
+  writeFileSync(appGradle, `${unfilteredGradle}\nandroid { resConfigs 'ko' }\n`);
+  assert.throws(
+    () => assertNativeReleaseIdentity(localizedInput({ en: 'Other Game' })),
+    /filters the packaged languages/u,
+  );
+  writeFileSync(appGradle, unfilteredGradle);
   rmSync(qualifiedValues);
   writeShellFiles(shellRoot);
   const launcherManifest = join(shellRoot, 'android/app/src/main/AndroidManifest.xml');

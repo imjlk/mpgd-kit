@@ -6,6 +6,7 @@
  * the native checks then accept exactly those values in the matching `res/values-<locale>` folders.
  */
 
+import { maskGradleStrings, stripGradleComments } from './native-shell-identity.js';
 import { isRecord } from './native-shell-store-policy.js';
 
 const localePattern = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\d{3}))?$/u;
@@ -56,6 +57,12 @@ export function readLocalizedDisplayNames(metadata: unknown): ReadonlyMap<string
       throw new Error(`android metadata.localizedDisplayNames.${key} must be a string.`);
     }
     assertNativeDisplayNameText(name, `android metadata.localizedDisplayNames.${key}`);
+    // Android reads such a value as a resource or theme reference, not as text.
+    if (/^[@?]/u.test(name)) {
+      throw new Error(
+        `android metadata.localizedDisplayNames.${key} cannot start with "@" or "?".`,
+      );
+    }
     names.set(locale, name);
   }
   return names;
@@ -77,6 +84,13 @@ export function androidResourceLocale(directory: string): string | undefined {
     return undefined;
   }
   return canonicalLocale(match?.[2] === undefined ? language : `${language}-${match[2]}`);
+}
+
+/** True when an app Gradle file limits the languages it packages, which can drop a name. */
+export function hasAndroidLanguageFilter(source: string): boolean {
+  return /\b(?:resConfigs?|resourceConfigurations|localeFilters)\b/u.test(
+    maskGradleStrings(stripGradleComments(source)),
+  );
 }
 
 function canonicalLocale(value: string): string | undefined {

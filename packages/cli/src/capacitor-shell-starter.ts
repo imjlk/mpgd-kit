@@ -104,6 +104,7 @@ import {
 import {
   androidResourceLocale,
   assertNativeDisplayNameText,
+  hasAndroidLanguageFilter,
   readLocalizedDisplayNames,
 } from './android-localized-name.js';
 import { readIosPushWiringInput } from './native-shell-ios-push-files.js';
@@ -958,6 +959,8 @@ export function planCapacitorShellStarter(
       }),
     });
   }
+  // Also without an android project yet, so a bad declaration fails before anything is written.
+  readGameLocalizedDisplayNames(gameRoot);
   const nativePlatformsToAdd = (['android', 'ios'] as const).filter((platform) => {
     const nativeDirectory = path.join(gameRoot, shellPath, platform);
     if (!existsSync(nativeDirectory)) {
@@ -3268,6 +3271,16 @@ function assertNativeDisplayName(
     throw new Error(`Existing ${platform} project display name differs or cannot be read safely.`);
   }
   if (platform === 'android') {
+    if (localizedNames.size > 0
+      && ['app/build.gradle', 'app/build.gradle.kts']
+        .map((file) => path.join(nativeDirectory, file))
+        .some((file) => existsSync(file)
+          && hasAndroidLanguageFilter(readFileSync(file, 'utf8')))) {
+      throw new Error(
+        'Existing android project filters the packaged languages in Gradle, which can drop a '
+        + 'name of metadata.localizedDisplayNames.',
+      );
+    }
     const main = readAndroidApplication(
       path.join(nativeDirectory, 'app/src/main/AndroidManifest.xml'),
     );

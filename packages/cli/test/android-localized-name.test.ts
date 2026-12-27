@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 
-import { androidResourceLocale, readLocalizedDisplayNames } from '../src/android-localized-name.js';
+import {
+  androidResourceLocale,
+  hasAndroidLanguageFilter,
+  readLocalizedDisplayNames,
+} from '../src/android-localized-name.js';
 
 // A folder counts only when language alone selects it.
 for (const [folder, locale] of [
@@ -39,10 +43,21 @@ for (const [names, message] of [
   [{ iw: 'A', he: 'B' }, /names he more than once/u],
   [{ ja: 1 }, /localizedDisplayNames\.ja must be a string/u],
   [{ ja: '' }, /localizedDisplayNames\.ja must be 1-80 characters/u],
+  [{ ja: '@string/other' }, /cannot start with "@" or "\?"/u],
+  [{ ja: '?attr/other' }, /cannot start with/u],
   [{ ja: ' パズル' }, /without outer whitespace/u],
   [{ ja: 'パ\u0000ズル' }, /invalid in native XML/u],
 ] as const) {
   assert.throws(() => readLocalizedDisplayNames({ localizedDisplayNames: names }), message);
 }
+
+for (const filter of [
+  "resConfigs 'en', 'ko'",
+  'resourceConfigurations += ["en"]',
+  'androidResources { localeFilters += listOf("en") }',
+]) {
+  assert.equal(hasAndroidLanguageFilter(`android { ${filter} }`), true, filter);
+}
+assert.equal(hasAndroidLanguageFilter('// resConfigs "en"\nprintln("localeFilters")'), false);
 
 console.info('Android localized app name tests passed.');

@@ -298,6 +298,17 @@ try {
   writeJson('mpgd.targets.json', baseTargets);
   assert.throws(() => planCapacitorShellStarter(options), /gameApp must select this game root/u);
   initialAndroidTarget.gameApp = '.';
+  // A bad declaration fails in the plan, before an android project exists.
+  const initialMetadata = initialAndroidTarget.metadata;
+  initialAndroidTarget.metadata = { localizedDisplayNames: { japanese_name: 'パズル' } };
+  writeJson('mpgd.targets.json', baseTargets);
+  assert.throws(() => planCapacitorShellStarter(options), /unsupported locale/u);
+  if (initialMetadata === undefined) {
+    delete initialAndroidTarget.metadata;
+  } else {
+    initialAndroidTarget.metadata = initialMetadata;
+  }
+  writeJson('mpgd.targets.json', baseTargets);
   writeJson('mpgd.targets.json', baseTargets);
   delete initialAndroidTarget.adapter;
   writeJson('mpgd.targets.json', baseTargets);

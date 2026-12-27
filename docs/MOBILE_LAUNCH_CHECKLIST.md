@@ -96,7 +96,7 @@ Cloudflare:
       `metadata.bundleId`, `displayName` for both. A game with another
       launcher name in some languages declares each one in the android
       target's `metadata.localizedDisplayNames`
-      ([Android names by language](./GAME_DEVELOPMENT.md#android-names-by-language)).
+      (see "Android names by language" in [game development](./GAME_DEVELOPMENT.md)).
 - [ ] Catalog products (`packages/catalog/catalog.json` or the game's copy)
       with the store SKUs, and `mpgd.store-listings.json` with each
       product's titles, descriptions and prices. `mpgd store products plan`
