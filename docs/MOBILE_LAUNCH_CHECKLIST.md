@@ -93,7 +93,10 @@ Cloudflare:
       screenshots and test on an iPad (layout, letterboxing, rotation
       prompt); App Review uses an iPad for universal apps.
 - [ ] `mpgd.targets.json` → android `metadata.packageId`, ios
-      `metadata.bundleId`, `displayName` for both.
+      `metadata.bundleId`, `displayName` for both. A game with another
+      launcher name in some languages declares each one in the android
+      target's `metadata.localizedDisplayNames`
+      ([Android names by language](./GAME_DEVELOPMENT.md#android-names-by-language)).
 - [ ] Catalog products (`packages/catalog/catalog.json` or the game's copy)
       with the store SKUs, and `mpgd.store-listings.json` with each
       product's titles, descriptions and prices. `mpgd store products plan`
