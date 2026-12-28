@@ -101,6 +101,12 @@ import {
   type NativeShellOrientation,
   type NativeShellPolicyIssue,
 } from './native-shell-store-policy.js';
+import {
+  androidResourceLocale,
+  assertNativeDisplayNameText,
+  hasAndroidLanguageFilter,
+  readLocalizedDisplayNames,
+} from './android-localized-name.js';
 import { readIosPushWiringInput } from './native-shell-ios-push-files.js';
 import { isNonPublicServiceHostname } from './production-target-readiness.js';
 import {
@@ -346,25 +352,7 @@ export function planCapacitorShellStarter(
     throw new Error('Capacitor shell game root must be a directory.');
   }
   assertCapacitorAppId(input.appId);
-  if (input.displayName.trim() !== input.displayName
-    || input.displayName.length === 0 || input.displayName.length > 80) {
-    throw new Error('Capacitor display name must be 1-80 characters without outer whitespace.');
-  }
-  if (/\$\(|\$\{/u.test(input.displayName)) {
-    throw new Error('Capacitor display name cannot contain Xcode build-setting expansions.');
-  }
-  if (/[\t\n]/u.test(input.displayName)) {
-    throw new Error('Capacitor display name cannot contain native whitespace controls.');
-  }
-  for (const scalar of input.displayName) {
-    const point = scalar.codePointAt(0) ?? 0;
-    if (point !== 0x9 && point !== 0xa
-      && !(point >= 0x20 && point <= 0xd7ff)
-      && !(point >= 0xe000 && point <= 0xfffd)
-      && !(point >= 0x10000 && point <= 0x10ffff)) {
-      throw new Error('Capacitor display name contains a character invalid in native XML.');
-    }
-  }
+  assertNativeDisplayNameText(input.displayName);
   const providerIds = [...new Set(input.providerIds ?? [])].sort();
   if (providerIds.some((id) => !providerIdPattern.test(id))) {
     throw new Error('Capacitor provider IDs must be lowercase hyphenated names.');
@@ -971,6 +959,8 @@ export function planCapacitorShellStarter(
       }),
     });
   }
+  // Also without an android project yet, so a bad declaration fails before anything is written.
+  readGameLocalizedDisplayNames(gameRoot);
   const nativePlatformsToAdd = (['android', 'ios'] as const).filter((platform) => {
     const nativeDirectory = path.join(gameRoot, shellPath, platform);
     if (!existsSync(nativeDirectory)) {
@@ -2106,6 +2096,13 @@ function readNativeShellSettings(gameRoot: string): {
   };
 }
 
+/** The android target's names for single languages (`metadata.localizedDisplayNames`). */
+function readGameLocalizedDisplayNames(gameRoot: string): ReadonlyMap<string, string> {
+  const targets = readJsonObject(path.join(gameRoot, 'mpgd.targets.json'));
+  const android = isRecord(targets.targets) ? targets.targets.android : undefined;
+  return readLocalizedDisplayNames(isRecord(android) ? android.metadata : undefined);
+}
+
 function materializeIosArchiveScheme(gameRoot: string): void {
   const schemeRelative = `${shellPath}/ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`;
   const schemeFile = safeDestination(gameRoot, schemeRelative);
@@ -2278,7 +2275,13 @@ function assertNativePlatformComplete(
       throw new Error('Existing android project product flavors are unsupported by the builder.');
     }
     assertAndroidManifestResources(nativeDirectory);
-    assertNativeDisplayName(nativeDirectory, platform, expectedDisplayName);
+    assertNativeDisplayName(
+      nativeDirectory,
+      platform,
+      expectedDisplayName,
+      undefined,
+      readGameLocalizedDisplayNames(gameRoot),
+    );
     assertAndroidLauncherClasses(nativeDirectory, content);
   }
 }
@@ -3248,6 +3251,7 @@ function assertNativeDisplayName(
   platform: 'android' | 'ios',
   expectedDisplayName: string,
   iosInfoRelative?: string,
+  localizedNames: ReadonlyMap<string, string> = new Map(),
 ): void {
   const relative = iosInfoRelative ?? 'App/App/Info.plist';
   if (platform === 'ios' && !isNativeFile(nativeDirectory, relative)) {
@@ -3267,6 +3271,16 @@ function assertNativeDisplayName(
     throw new Error(`Existing ${platform} project display name differs or cannot be read safely.`);
   }
   if (platform === 'android') {
+    if (localizedNames.size > 0
+      && ['app/build.gradle', 'app/build.gradle.kts']
+        .map((file) => path.join(nativeDirectory, file))
+        .some((file) => existsSync(file)
+          && hasAndroidLanguageFilter(readFileSync(file, 'utf8')))) {
+      throw new Error(
+        'Existing android project filters the packaged languages in Gradle, which can drop a '
+        + 'name of metadata.localizedDisplayNames.',
+      );
+    }
     const main = readAndroidApplication(
       path.join(nativeDirectory, 'app/src/main/AndroidManifest.xml'),
     );
@@ -3277,7 +3291,7 @@ function assertNativeDisplayName(
     if (label === null) {
       throw new Error('Existing android project application label is missing.');
     }
-    const effective = resolveAndroidLabel(nativeDirectory, label);
+    const effective = resolveAndroidLabel(nativeDirectory, label, localizedNames);
     if (effective !== expectedDisplayName) {
       throw new Error(
         'Existing android project application label differs from the requested name.',
@@ -3287,7 +3301,7 @@ function assertNativeDisplayName(
     for (const launcher of launchers) {
       const launcherLabel = launcher.getAttribute('android:label');
       if (launcherLabel !== null
-        && resolveAndroidLabel(nativeDirectory, launcherLabel) !== expectedDisplayName) {
+        && resolveAndroidLabel(nativeDirectory, launcherLabel, localizedNames) !== expectedDisplayName) {
         throw new Error('Existing android project launcher label differs from the requested name.');
       }
     }
@@ -3300,7 +3314,7 @@ function assertNativeDisplayName(
         }
         const releaseLabel = release.getAttribute('android:label');
         if (releaseLabel !== null
-          && resolveAndroidLabel(nativeDirectory, releaseLabel) !== expectedDisplayName) {
+          && resolveAndroidLabel(nativeDirectory, releaseLabel, localizedNames) !== expectedDisplayName) {
           throw new Error(
             'Existing android Release application label differs from the requested name.',
           );
@@ -3348,7 +3362,7 @@ function assertNativeDisplayName(
             assertAndroidLauncherEnabled(activity, 'Release launcher');
           }
           if ((sameLauncher || releaseLaunchers.includes(activity)) && activityLabel !== null
-            && resolveAndroidLabel(nativeDirectory, activityLabel) !== expectedDisplayName) {
+            && resolveAndroidLabel(nativeDirectory, activityLabel, localizedNames) !== expectedDisplayName) {
             throw new Error(
               'Existing android Release launcher label differs from the requested name.',
             );
@@ -3362,10 +3376,17 @@ function assertNativeDisplayName(
 export function assertAndroidReleaseDisplayName(
   shellApp: string,
   expectedDisplayName: string,
+  localizedNames: ReadonlyMap<string, string> = new Map(),
 ): void {
   const nativeDirectory = path.join(shellApp, 'android');
   assertAndroidManifestResources(nativeDirectory);
-  assertNativeDisplayName(nativeDirectory, 'android', expectedDisplayName);
+  assertNativeDisplayName(
+    nativeDirectory,
+    'android',
+    expectedDisplayName,
+    undefined,
+    localizedNames,
+  );
 }
 
 export function assertAndroidReleaseLauncherIntegrity(shellApp: string): void {
@@ -3486,17 +3507,30 @@ function readAndroidLaunchers(application: Element): Element[] {
   });
 }
 
-function resolveAndroidLabel(nativeDirectory: string, label: string): string {
+function resolveAndroidLabel(
+  nativeDirectory: string,
+  label: string,
+  localizedNames: ReadonlyMap<string, string>,
+): string {
   if (label.startsWith('@string/')) {
-    return readAndroidString(nativeDirectory, label.slice('@string/'.length));
+    return readAndroidString(nativeDirectory, label.slice('@string/'.length), localizedNames);
   }
   if (label.startsWith('@')) {
     throw new Error('Existing android project application label resource is unsupported.');
   }
+  if (localizedNames.size > 0) {
+    throw new Error(
+      'Existing android project application label must be a string resource to be localized.',
+    );
+  }
   return label;
 }
 
-function readAndroidString(nativeDirectory: string, key: string): string {
+function readAndroidString(
+  nativeDirectory: string,
+  key: string,
+  localizedNames: ReadonlyMap<string, string>,
+): string {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(key)) {
     throw new Error('Existing android project application label is unsupported.');
   }
@@ -3514,16 +3548,40 @@ function readAndroidString(nativeDirectory: string, key: string): string {
   if (values.length !== 1) {
     throw new Error('Existing android project application label resource is missing or ambiguous.');
   }
-  const qualified = ['main', 'release'].flatMap((sourceSet) =>
-    listNativeFiles(nativeDirectory, `app/src/${sourceSet}/res`, '.xml')
-      .filter((relative) => /^values-[^/]+$/u.test(path.basename(path.dirname(relative))))
-      .flatMap((relative) => readAndroidValueResource(
-        path.join(nativeDirectory, relative),
-        'string',
-        key,
-      )));
-  if (qualified.some((value) => value !== values[0])) {
-    throw new Error('Existing android project configuration-qualified application label differs.');
+  const localized = new Set<string>();
+  for (const relative of ['main', 'release'].flatMap((sourceSet) =>
+    listNativeFiles(nativeDirectory, `app/src/${sourceSet}/res`, '.xml'),
+  )) {
+    const folder = path.basename(path.dirname(relative));
+    if (!/^values-[^/]+$/u.test(folder)) {
+      continue;
+    }
+    const locale = androidResourceLocale(folder);
+    const declared = locale === undefined ? undefined : localizedNames.get(locale);
+    for (const value of readAndroidValueResource(
+      path.join(nativeDirectory, relative),
+      'string',
+      key,
+    )) {
+      if (value !== (declared ?? values[0])) {
+        throw new Error(
+          'Existing android project configuration-qualified application label differs '
+          + `(${key} in ${folder}); a name for one language must match the android target's `
+          + 'metadata.localizedDisplayNames.',
+        );
+      }
+      if (locale !== undefined && declared !== undefined) {
+        localized.add(locale);
+      }
+    }
+  }
+  for (const locale of localizedNames.keys()) {
+    if (!localized.has(locale)) {
+      throw new Error(
+        `Existing android project has no ${key} for ${locale}, which the android target's `
+        + 'metadata.localizedDisplayNames declares.',
+      );
+    }
   }
   return values[0] ?? '';
 }

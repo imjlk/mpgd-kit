@@ -437,6 +437,16 @@ needs the same edits by hand:
   QA (see [the mobile launch checklist](./MOBILE_LAUNCH_CHECKLIST.md)). A
   shell whose App target disagrees with a configured family fails a
   production build.
+- **Android names by language.** The launcher
+  shows `displayName` everywhere unless the android target declares other names:
+  `"metadata": { "localizedDisplayNames": { "ja": "...", "pt-BR": "..." } }`.
+  Put the same text in `res/values-ja/strings.xml`, `res/values-pt-rBR/strings.xml`
+  (or `values-b+pt+BR`) under the key the manifest's label uses, and under the
+  launcher activity's label key when it has its own. A production build fails on a
+  language name that is not declared, that differs from its declaration, or that is
+  declared and missing, and when the app's Gradle file filters languages
+  (`resourceConfigurations`, `resConfigs`, `localeFilters`), which could drop a
+  declared name. iOS has no such setting.
 - **R8 keep rules (Android).** A newly generated Android project keeps the
   no-argument constructors WorkManager creates by reflection, in
   `android/app/proguard-rules.pro`. AdMob's Google Mobile Ads SDK brings

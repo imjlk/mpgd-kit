@@ -41,6 +41,8 @@ export interface TargetIconConfig {
 export interface TargetReleaseMetadata {
   readonly appName?: string;
   readonly displayName?: string;
+  /** capacitor-android only: launcher names for single languages, by locale (`ja`, `pt-BR`). */
+  readonly localizedDisplayNames?: Readonly<Record<string, string>>;
   readonly primaryColor?: string;
   readonly packageId?: string;
   readonly bundleId?: string;

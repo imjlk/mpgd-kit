@@ -279,6 +279,31 @@ try {
   mkdirSync(join(shellRoot, 'android/app/src/main/res/values-en'), { recursive: true });
   writeFileSync(qualifiedValues, mismatchedAppName);
   assert.throws(() => assertNativeReleaseIdentity(productionInput), /configuration-qualified/u);
+  const localizedInput = (localizedDisplayNames: Readonly<Record<string, string>>) => ({
+    ...productionInput,
+    metadata: { ...productionInput.metadata, localizedDisplayNames },
+  });
+  assert.doesNotThrow(() => assertNativeReleaseIdentity(localizedInput({ en: 'Other Game' })));
+  assert.throws(
+    () => assertNativeReleaseIdentity(localizedInput({ en: 'Third Game' })),
+    /configuration-qualified.*app_name in values-en/u,
+  );
+  assert.throws(
+    () => assertNativeReleaseIdentity(localizedInput({ ja: 'Other Game' })),
+    /configuration-qualified/u,
+  );
+  assert.throws(
+    () => assertNativeReleaseIdentity(localizedInput({ en: 'Other Game', ja: 'Other Game' })),
+    /no app_name for ja/u,
+  );
+  const appGradle = join(shellRoot, 'android/app/build.gradle');
+  const unfilteredGradle = readFileSync(appGradle, 'utf8');
+  writeFileSync(appGradle, `${unfilteredGradle}\nandroid { resConfigs 'ko' }\n`);
+  assert.throws(
+    () => assertNativeReleaseIdentity(localizedInput({ en: 'Other Game' })),
+    /filters the packaged languages/u,
+  );
+  writeFileSync(appGradle, unfilteredGradle);
   rmSync(qualifiedValues);
   writeShellFiles(shellRoot);
   const launcherManifest = join(shellRoot, 'android/app/src/main/AndroidManifest.xml');
@@ -637,6 +662,14 @@ try {
     required: true,
   };
   assert.doesNotThrow(() => assertNativeReleaseIdentity(productionIosInput));
+  assert.throws(
+    () =>
+      assertNativeReleaseIdentity({
+        ...productionIosInput,
+        metadata: { ...productionIosInput.metadata, localizedDisplayNames: { ja: 'パズル' } },
+      }),
+    /applies to the android target only/u,
+  );
   const disabledExpansionProject = readFileSync(iosProject, 'utf8').replace(
     'INFOPLIST_FILE = App/Info.plist;',
     'INFOPLIST_EXPAND_BUILD_SETTINGS = NO; INFOPLIST_FILE = App/Info.plist;',

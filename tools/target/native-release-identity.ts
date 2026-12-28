@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { isMpgdFinalSemVer } from '@mpgd/target-config';
+import { readLocalizedDisplayNames } from '../../packages/cli/src/android-localized-name.js';
 import {
   assertAndroidReleaseDisplayName,
   assertAndroidReleaseLauncherIntegrity,
@@ -112,7 +113,11 @@ export function assertNativeReleaseIdentity(input: NativeReleaseIdentityInput): 
     );
     if (input.required) {
       const name = requireValue(input.metadata?.displayName, 'Android target metadata displayName');
-      assertAndroidReleaseDisplayName(input.shellApp, name);
+      assertAndroidReleaseDisplayName(
+        input.shellApp,
+        name,
+        readLocalizedDisplayNames(input.metadata),
+      );
       assertAndroidReleaseLauncherIntegrity(input.shellApp);
     }
     return;
@@ -124,6 +129,9 @@ export function assertNativeReleaseIdentity(input: NativeReleaseIdentityInput): 
     checkVersions,
   );
   if (input.required) {
+    if (input.metadata?.localizedDisplayNames !== undefined) {
+      throw new Error('metadata.localizedDisplayNames applies to the android target only.');
+    }
     const name = requireValue(input.metadata?.displayName, 'iOS target metadata displayName');
     assertIosReleaseDisplayName(input.shellApp, name);
     assertIosArchiveScheme(input.shellApp);

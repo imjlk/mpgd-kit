@@ -298,6 +298,17 @@ try {
   writeJson('mpgd.targets.json', baseTargets);
   assert.throws(() => planCapacitorShellStarter(options), /gameApp must select this game root/u);
   initialAndroidTarget.gameApp = '.';
+  // A bad declaration fails in the plan, before an android project exists.
+  const initialMetadata = initialAndroidTarget.metadata;
+  initialAndroidTarget.metadata = { localizedDisplayNames: { japanese_name: 'パズル' } };
+  writeJson('mpgd.targets.json', baseTargets);
+  assert.throws(() => planCapacitorShellStarter(options), /unsupported locale/u);
+  if (initialMetadata === undefined) {
+    delete initialAndroidTarget.metadata;
+  } else {
+    initialAndroidTarget.metadata = initialMetadata;
+  }
+  writeJson('mpgd.targets.json', baseTargets);
   writeJson('mpgd.targets.json', baseTargets);
   delete initialAndroidTarget.adapter;
   writeJson('mpgd.targets.json', baseTargets);
@@ -1795,7 +1806,35 @@ try {
     planCapacitorShellStarter({ ...options, displayName: quotedName }).changedFiles,
     [],
   );
+  const quotedAndroid = quotedTargetMap.android as { metadata: Record<string, unknown> };
+  quotedAndroid.metadata.localizedDisplayNames = { ja: 'パズル' };
+  writeJson('mpgd.targets.json', quotedTargets);
+  assert.throws(
+    () => planCapacitorShellStarter({ ...options, displayName: quotedName }),
+    /must be a string resource to be localized/u,
+  );
   writeFileSync(androidManifest, completeAndroidManifest);
+  assert.throws(
+    () => planCapacitorShellStarter({ ...options, displayName: quotedName }),
+    /no app_name for ja/u,
+  );
+  const japaneseStrings = path.join(
+    path.dirname(path.dirname(androidStrings)),
+    'values-ja/strings.xml',
+  );
+  mkdirSync(path.dirname(japaneseStrings), { recursive: true });
+  writeFileSync(japaneseStrings, '<resources><string name="app_name">パズル</string></resources>');
+  assert.deepEqual(
+    planCapacitorShellStarter({ ...options, displayName: quotedName }).changedFiles,
+    [],
+  );
+  delete quotedAndroid.metadata.localizedDisplayNames;
+  writeJson('mpgd.targets.json', quotedTargets);
+  assert.throws(
+    () => planCapacitorShellStarter({ ...options, displayName: quotedName }),
+    /configuration-qualified/u,
+  );
+  rmSync(path.dirname(japaneseStrings), { recursive: true });
   writeFileSync(manifestFile, originalManifest);
   writeJson('apps/mobile-capacitor/mpgd.native-shell.json', {
     ...(JSON.parse(originalManifest) as Record<string, unknown>),
